@@ -1,0 +1,93 @@
+{
+  "schema": "widac-evidence-snapshot/1",
+  "origin_repository": "https://github.com/techrote/cyd-diviner",
+  "publication_commit": null,
+  "publication_state": "CLOSED_FILES_PENDING_ORIGIN_PUBLICATION",
+  "scope": "Exact selected closed analysis/receipt bytes; physical firmware origins remain inside original evidence",
+  "files": {
+    "evidence/SDR-PROOF.csv": {
+      "origin_path": "evidence/SDR-PROOF.csv",
+      "sha256": "c945a2df1ac7dcf9816287b333316093540aa295c5f39ea890bc7159386a33da",
+      "bytes": 11901,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/SDR-PROOF.csv"
+    },
+    "evidence/METAL-RX-SMOKE-WIFI-FINDINGS.csv": {
+      "origin_path": "evidence/METAL-RX-SMOKE-WIFI-FINDINGS.csv",
+      "sha256": "7414975d989b16a017546618d74ea7fa28424754e4fc8211a72bfbda8470ad16",
+      "bytes": 7364,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-RX-SMOKE-WIFI-FINDINGS.csv"
+    },
+    "evidence/METAL-RX-SMOKE-WIFI-FINDINGS-manifest.json": {
+      "origin_path": "evidence/METAL-RX-SMOKE-WIFI-FINDINGS-manifest.json",
+      "sha256": "9b3b559232795ed5f711045999cf22b5b0e84e790b7182a36cb462c72c26693d",
+      "bytes": 780,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-RX-SMOKE-WIFI-FINDINGS-manifest.json"
+    },
+    "evidence/METAL-RATE-WIFI-FINDINGS.csv": {
+      "origin_path": "evidence/METAL-RATE-WIFI-FINDINGS.csv",
+      "sha256": "dda1f21c2b9da8f2938787155ebcb35b8627be4ec9c0b67b8dc0aee511068ebe",
+      "bytes": 51913,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-RATE-WIFI-FINDINGS.csv"
+    },
+    "evidence/METAL-RATE-WIFI-FINDINGS-manifest.json": {
+      "origin_path": "evidence/METAL-RATE-WIFI-FINDINGS-manifest.json",
+      "sha256": "3dda9b231667daba2f0d4c240561fd1c176b3ae01743a65be68f34c092c70d5f",
+      "bytes": 1382,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-RATE-WIFI-FINDINGS-manifest.json"
+    },
+    "evidence/METAL-FRAMED-WIFI-FINDINGS.json": {
+      "origin_path": "evidence/METAL-FRAMED-WIFI-FINDINGS.json",
+      "sha256": "942c79615ce01960e0c238af9b2a6c5595d03645a20719f6d62eb48010be864f",
+      "bytes": 9687,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-FRAMED-WIFI-FINDINGS.json"
+    },
+    "evidence/METAL-FRAMED-WIFI-FINDINGS.csv": {
+      "origin_path": "evidence/METAL-FRAMED-WIFI-FINDINGS.csv",
+      "sha256": "66d06718517a51fa847cd2567c6d498e084a101011120282bf00058ccf084036",
+      "bytes": 1941,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-FRAMED-WIFI-FINDINGS.csv"
+    },
+    "evidence/METAL-FRAMED-WIFI-FINDINGS-manifest.json": {
+      "origin_path": "evidence/METAL-FRAMED-WIFI-FINDINGS-manifest.json",
+      "sha256": "7cdb644c688da8103ccc6dc3781023160acc3fb795775d92294afae55d9bf759",
+      "bytes": 839,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-FRAMED-WIFI-FINDINGS-manifest.json"
+    },
+    "evidence/METAL-FRAMED-POSITION-COMPARISON.json": {
+      "origin_path": "evidence/METAL-FRAMED-POSITION-COMPARISON.json",
+      "sha256": "5c59336267eafb033dfb13ecd1740d9347a99fd5142664caa0af6044dc871619",
+      "bytes": 126098,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-FRAMED-POSITION-COMPARISON.json"
+    },
+    "evidence/METAL-FRAMED-POSITION-COMPARISON.csv": {
+      "origin_path": "evidence/METAL-FRAMED-POSITION-COMPARISON.csv",
+      "sha256": "886f1c06ded0e688b0c540e7988ffc62470231e821788327525818ea54fa4c5e",
+      "bytes": 5636,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-FRAMED-POSITION-COMPARISON.csv"
+    },
+    "evidence/METAL-FRAMED-POSITION-COMPARISON-windows.csv": {
+      "origin_path": "evidence/METAL-FRAMED-POSITION-COMPARISON-windows.csv",
+      "sha256": "6c579a04d442f2ab5a7bb90f3d20b8dac1655e6a8d9f0eb325e2155e7e8b01d8",
+      "bytes": 32584,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-FRAMED-POSITION-COMPARISON-windows.csv"
+    },
+    "evidence/METAL-FRAMED-POSITION-COMPARISON-manifest.json": {
+      "origin_path": "evidence/METAL-FRAMED-POSITION-COMPARISON-manifest.json",
+      "sha256": "2dd38624c29750b04a0d96ebc7e1a46fbdbe570d218f2e6fe2bd7eb2dfbc40fe",
+      "bytes": 4204,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/METAL-FRAMED-POSITION-COMPARISON-manifest.json"
+    },
+    "evidence/metal-initial-archive-receipt.json": {
+      "origin_path": "evidence/metal-initial-archive-receipt.json",
+      "sha256": "0f5a3cbf5f0697a1dd6804717f3920e1b277059ccc29ca1424c41c40143cad33",
+      "bytes": 3219,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/metal-initial-archive-receipt.json"
+    },
+    "evidence/sdr-archive-receipt.json": {
+      "origin_path": "evidence/sdr-archive-receipt.json",
+      "sha256": "59abf59d93fd0f631a6102be2696360e5ab9034ec994da486f249a3aa0381d7b",
+      "bytes": 53135,
+      "url": "https://github.com/techrote/cyd-diviner/blob/codex/perf-characterisation-001/evidence/sdr-archive-receipt.json"
+    }
+  }
+}

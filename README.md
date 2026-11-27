@@ -1,14 +1,35 @@
 # WiDAC ESP32-S3 SDR
 
-Experimental research into low-latency multichannel audio using ESP32-family
-radio hardware, including a greenfield one-bit transport and isolated SDR probes.
+**Experimental research · Draft / HOLD.** This records work on a greenfield
+multichannel audio transport using ESP32 radio hardware, alongside a tiny
+packetized PCM comparison. The current demonstrations are finite transmit
+stimuli, native IQ snapshots and host reconstruction. Continuous live audio and
+sample-to-analog latency have not been demonstrated.
 
-The initial source, lab notes and evidence record are being prepared on
-[`codex/sdr-prototype-record`](https://github.com/techrote/WiDAC-ESP32S3-SDR/tree/codex/sdr-prototype-record)
-for a **Draft / HOLD** review. No production-ready radio or latency result is
-claimed by this repository's initialization.
+The work began in the [Diviner performance characterisation](https://github.com/techrote/cyd-diviner/pull/7).
+This repository gives the SDR prototypes their own source and lab record;
+Diviner's existing application stays in its original repository.
 
-The work originates in the
-[Diviner performance characterisation](https://github.com/techrote/cyd-diviner/pull/7).
-The record preserves original source commits and firmware hashes; copying code
-here does not make historical measurements results of a new WiDAC build.
+| Start here | Purpose |
+| --- | --- |
+| [Prototype inventory](docs/PROTOTYPES.md) | What is implemented, where it runs, and its limitations |
+| [Physical measurements](docs/MEASUREMENTS.md) | Actual RF observations, acquisition failures and position comparison |
+| [Lab notebook](docs/LAB-NOTEBOOK.md) | Source/image cohorts and decisions, including work awaiting execution |
+| [Build and host checks](docs/BUILD.md) | Reproduce source/model checks without opening devices |
+| [Research directions](docs/RESEARCH-DIRECTIONS.md) | DSP roundtrips, audio/control, video and deliberately imperfect one-bit audio |
+| [Evidence index](evidence/README.md) | Structured results and original raw archive checksums |
+| [Source provenance](provenance/source-snapshot.json) | Original commit, Git blob and SHA256 for every imported file |
+| [Licensing](COPYING.md) | MIT source, GPL receiver code and pinned external dependencies |
+
+The original protocol uses OOK training/sync/header followed by deliberately
+unchecked sigma-delta payload bits. The isolated S3 probes remove Diviner's UI,
+DSP and application workload from the RF experiment. They still use explicitly
+pinned SDK PHY initialization and calibration support; they do not establish
+arbitrary-IQ transmit capability or the radio's ultimate bandwidth.
+
+Physical results retain their **original Diviner source commits and exact image
+hashes**. A new WiDAC source commit does not identify firmware used for an old
+measurement. Source copies initially come from Diviner commit
+`9ce79786cd826c5eabf375ef301b3320a6b23d1f`; its receive-enable and checked-output
+changes have no physical results in this initial record. See the cohort table
+before comparing code with measurements.

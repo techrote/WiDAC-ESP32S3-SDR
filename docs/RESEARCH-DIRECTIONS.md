@@ -1,0 +1,40 @@
+# Research directions and the next discriminating measurements
+
+The owner requested exploration across four directions, with video a lower
+priority. Bare SDR experiments should first expose the hardware path's limits
+without Diviner's display, DSP, radio ownership or ordinary application workload.
+Integration cost can then be measured as a separate comparison.
+
+| Direction | Current implementation / observation | Next measurement that would answer the question |
+| --- | --- | --- |
+| DSP request/result roundtrip | ESP-NOW and other application transports exist in the original mission; raw OOK framing is available. No measured SDR RPC roundtrip. | Small fixed job and result, timestamps on one endpoint for roundtrip, CPU service cost and tail distribution, explicit loss/expiry policy. Compare local compute with communication plus peer compute. |
+| Continuous one-way audio/control | Tiny PCM blocks use bounded local queues, no ARQ and concealment; custom sigma-delta payloads have been recovered from native snapshots. | Continuous generation, receive clock recovery, bounded sample buffer and live sink. Measure input-to-output with a shared electrical or acoustic reference, record missing/late samples separately. |
+| Remote video, lower priority | No video transport, codec or display pipeline has been demonstrated here. | Define image size, scan/update policy and acceptable corruption before choosing an encoder/transport. Finite OOK spectra do not determine video capability. |
+| Deliberately imperfect multichannel one-bit audio | Greenfield TDM sigma-delta framing and independent reconstruction models are implemented. Physical custom payload bits and digital reconstructed blocks exist. | Sustain a known continuous source through receiver and reconstruction, characterize channel isolation, noise/distortion versus OSR, interference and erased/corrupt intervals, and actual latency. |
+
+Analog FPV inspires accepting impairment and minimizing buffering. It is not a
+claim that these ESP32 probes implement an analog FPV standard, wideband FM video,
+or arbitrary continuous IQ transmit. The present transmitter gates a tone using
+fields inferred from the exact target's pinned SDK/ROM path. The receiver exposes
+finite native IQ capture windows. What can be modulated, recovered and streamed
+must be established independently.
+
+The unpaced store loop and received alternating envelope show that the generic
+paced benchmark's approximately 1 MHz software limit is not the final RF question.
+The next isolated paced loop should precompute timing, preserve source order,
+report achieved rate and overload, and verify source memory through PHY startup
+and execution. It must then be tested against independent native captures and
+known payloads. Store rate, envelope periodicity, decoded payload rate and usable
+audio rate remain distinct measurements.
+
+The 16,380-word RX aperture gives only about 1.024/0.410/0.205 ms at nominal
+16/40/80 MS/s. A faster decoder cannot make these snapshots evidence of sustained
+streaming. Continuous RX requires an independently verified capture/drain path
+and overflow accounting. Likewise, asynchronous host serial arrival times cannot
+measure thousands-of-microseconds source-to-sink latency.
+
+Matched hardware, placement and interference controls matter: the stronger
+receiver changed after the owner swapped positions. A future board comparison
+needs repeated position/orientation swaps and calibrated gain or an explicit
+uncalibrated scope. The current observation is a placement effect, not a brand
+ranking.
