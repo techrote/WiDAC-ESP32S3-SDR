@@ -1,7 +1,17 @@
 idf_component_register(SRCS "tx_metal_s3.c" REQUIRES esp_wifi esp_phy esp_driver_usb_serial_jtag esp_driver_tsens esp_timer esp_hw_support app_update)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/tx_metal_s3.c" "${CMAKE_CURRENT_LIST_DIR}/metal_words.h" "${CMAKE_CURRENT_LIST_DIR}/fast_schedule.h")
 execute_process(COMMAND git rev-parse HEAD WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}" OUTPUT_VARIABLE source_sha OUTPUT_STRIP_TRAILING_WHITESPACE)
-execute_process(COMMAND git diff --quiet WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}" RESULT_VARIABLE source_dirty)
+execute_process(COMMAND git status --porcelain=v1 --untracked-files=all
+    WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}" OUTPUT_VARIABLE source_state
+    OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE status_result)
+if(NOT status_result EQUAL 0 OR NOT source_state STREQUAL "")
+    set(source_dirty 1)
+else()
+    set(source_dirty 0)
+endif()
+if(NOT source_sha MATCHES "^[0-9a-f]+$")
+    message(FATAL_ERROR "Cannot identify Git source commit")
+endif()
 file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/tx_metal_s3.c" source_digest)
 file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/metal_words.h" words_digest)
 file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/fast_schedule.h" fast_digest)

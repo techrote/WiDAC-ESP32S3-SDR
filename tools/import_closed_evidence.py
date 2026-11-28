@@ -14,7 +14,7 @@ import posixpath
 import re
 import tempfile
 
-from verify_record import BASELINE, EVIDENCE, ORIGIN, Inventory, git, md_links, valid_path, verify
+from verify_record import BASELINE, EVIDENCE, ORIGIN, Inventory, check_manifest, git, md_links, valid_path, verify
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.(?:json|csv|md)")
@@ -71,6 +71,14 @@ def publish(root, name, manifest, payloads, baseline=BASELINE, link=os.link):
         entry = manifest["files"][relative]
         if entry["bytes"] != len(data) or entry["sha256"] != hashlib.sha256(data).hexdigest():
             raise ValueError("Payload mismatch: " + relative)
+
+    class Candidate:
+        def read(self, path):
+            if path == destination:
+                return json.dumps(manifest).encode()
+            return payloads[path]
+
+    check_manifest(Candidate(), destination)  # Prevalidate metadata, hashes and link map.
     lock = root / ".widac-import.lock"
     lock.mkdir()  # Exclusive cooperative writer lock; do not clear another invocation's lock.
     created = []

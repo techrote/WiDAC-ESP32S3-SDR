@@ -43,3 +43,12 @@ publication `771064d419c4391f8252a31107606f4a801e8186`. It changes the observed
 8.832 Mbaud header outcome on one receiver, with substantial conditional payload
 errors. The earlier results stay intact; airflow, geometry and thermal history
 were not independently controlled.
+
+## Development and qualification
+
+The frozen research origin is preserved in Git commit
+`d14b172dc0c1e7890b92fce5e4be012612f34ed5`. Active WiDAC source may evolve
+without rewriting that origin. The [build and record-maintenance guide](docs/BUILD.md)
+describes independent CI, append-only evidence and offline archive verification.
+All build artifacts are experimental, build-only and not authorized for
+hardware use by CI. Physical execution requires separate owner authorization.
