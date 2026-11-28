@@ -1,5 +1,37 @@
 # Physical measurements and their limits
 
+## Closed fast/direct-PHY follow-up
+
+These findings are frozen at Diviner publication `28aa418c4b809a284cfbd298fe07fd35913ceea9`.
+A later owner-requested fan-assisted rerun is outside this snapshot and will
+retain its own terminal data and context; no provisional outcome is pooled here.
+
+The later owner-approved three-S3 campaign uses Diviner source
+`e8b4c8a9f5073db86706f9cebbaefb0476549ef6`. Its TX image SHA256 is
+`afe172501b293606c1b5f032d6b27c338d9bc2a19e8b881cab67abcff70fc567`;
+both RX images are
+`0aaeb8660fab2877d6735c2ae06445c04ac40d0337ba7b8a63377278894016c4`.
+These identify the executed original images, not a rebuild from WiDAC.
+
+| Actual follow-up observation | Result | Scope / limit |
+| --- | --- | --- |
+| Closed acquisition | 78 shared finite TX windows (3 smoke, 42 rate, 21 framed, 12 compatibility) plus 18 receiver-only reference windows; two independent receivers, 192 retained native bodies. | One shared TX is counted once. Firmware reports 534 snapshot completions because no-export benches repeat; unretained waveforms are not extra analyzed observations. |
+| Source/output/clock proof | All 78 TX windows pass the checked serial and source-buffer contract; 56 have applicable fast-clock receipts. Both RX use direct PHY and verified gain preparation without WiFi_NULL fallback. | CRC checkpoints, driver acceptance and register readback establish their own boundaries, not continuous integrity, physical RF edges or RF cessation. |
+| Fast software pacing | Near-target writes through the tested 8.832-million/s framed setting; one 8.832M repetition completes 8,831,950 words, leaving a 50-word target tail. Alternating requests of 12–240M plateau near 9.881M writes/s. | Source order is retained; overload slows output or leaves a finite tail. The approximately 5.7 ppm tail in that repetition remains disclosed. This is the tested loop/context, not the PHY ceiling. |
+| Received alternating envelope | Both receivers show the expected power-envelope periodicity through the tested 8M alternating setting. | Nominal receiver clocks, finite FFT windows and heuristic edge qualification apply. Envelope periodicity is not decoded bit throughput or calibrated jitter. |
+| Four-channel 48 kHz / OSR16 / P256 at requested 4.416 Mbaud | Matching headers in all three windows on each RX; RX1 53/3,072 payload errors/bits (1.725%), RX2 41/2,816 (1.456%). | Conditional known received sequences: 12/11 unique frames summed across snapshots, only 48/44 reconstructed source samples per channel. Finite precomputed replay, not continuous live 48 kHz audio. |
+| Four-channel 48 kHz / OSR32 / P256 at requested 8.832 Mbaud | No matching headers in three snapshots on either RX; source/CRC contract passes. | Payload BER/fidelity remain unknown. This is the complete source/receiver/decoder context's outcome, not an ultimate RF bandwidth limit. |
+| Receiver reference | No-export effective word rates about 7.406/10.266/11.789Mwords/s at nominal 16/40/80 MS/s. Exported loop medians are about 264 ms on RX1 versus 79.5–80.5 ms on RX2. | Includes safeguard/setup/check costs and, for exported loops, deferred CRC/format/USB/host drain. Gaps remain; this is not continuous capture or a board-brand comparison. |
+| ASK/masked compatibility | All 12 windows complete; six masked cases retain 2,988 segment records with zero dropped. | CPU mask/gap brackets include their documented entry/exit/IRQ scope; not physical RF jitter or a general USB guarantee. |
+
+Full case distributions and accepted/missing-header domains are retained in the
+[evidence index](../evidence/README.md). The frozen decoder/core identities and
+selection policy are unchanged; payload BER and PCM quality do not choose the
+clock trial. An 83.333 µs nominal frame at 4.416 Mbaud is serialization arithmetic,
+not measured source-to-sink audio latency.
+
+## Initial physical metal cohort
+
 The initial physical metal firmware is Diviner source
 [`3b4161fbcbd6832264019aa3a4fb993a85798857`](https://github.com/techrote/cyd-diviner/commit/3b4161fbcbd6832264019aa3a4fb993a85798857).
 TX S3 image SHA256 is
@@ -36,11 +68,16 @@ PCM quality. Failed header acquisition leaves payload BER unmeasured.
 
 ## Temperature and stress context
 
-The initial bare SDR cohorts explicitly disabled temperature queries; no in-loop
-SDR temperature or thermal-throttling result is available. Probe source supports
-outside-window sensor install/read/disable/uninstall with status reporting; driver
-Celsius remains uncalibrated. It is distinct from the classic ESP32's undocumented
-raw RTC indication.
+The initial bare SDR cohorts explicitly disabled temperature queries. The later
+closed fast/direct-PHY campaign retains **576 outside-window before/after S3
+driver readings**, with successful install/enable/read/disable/uninstall status.
+TX ranges reach **98.9 °C**, above its requested **10–80 °C** sensor range;
+accuracy there is not independently established. RX1 peaks at 65.1 °C and RX2
+at 54.0 °C under the same uncalibrated driver scope. These separated finite bursts
+and readouts are not a continuous thermal stress run, a calibrated thermal margin
+or a causal explanation for decode errors. No in-loop SDR temperature or
+throttling measurement is available. This method is distinct from the classic
+ESP32's undocumented raw RTC indication.
 
 The wider Diviner campaign ran two separate 365-second near-full CPU stress tests
 on the classic CYD, with ~98.99%/~99.95–99.96% weighted core utilization. Their

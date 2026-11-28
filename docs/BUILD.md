@@ -95,3 +95,12 @@ source manifest. Review the resulting diff, license notices and cohort labels.
 Evidence is separately frozen with exact bytes/checksums and source origins.
 The source verifier checks imported bytes against those manifests; it does not
 establish where or whether firmware ran.
+
+The recorded evidence publication is
+`28aa418c4b809a284cfbd298fe07fd35913ceea9`. Additional closed report/receipt
+basenames can be supplied with repeated `--extra-file`; these require a commit,
+so an active follow-up cannot be imported by that path. To reproduce the exact
+selection, use the basenames listed by `provenance/evidence-snapshot.json`.
+Imported original Markdown keeps its original bytes and relative link context;
+the manifest records the resolved canonical URLs and Git objects checked in
+the publication tree. WiDAC's own index links omitted large artifacts upstream.

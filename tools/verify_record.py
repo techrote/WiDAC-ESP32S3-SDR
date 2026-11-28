@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import pathlib
+import posixpath
 import re
 import subprocess
 
@@ -23,6 +24,7 @@ def read(relative):
 
 
 checked = 0
+origin_links = 0
 for name in ("source-snapshot.json", "evidence-snapshot.json"):
     manifest = root / "provenance" / name
     if not manifest.exists():
@@ -35,6 +37,20 @@ for name in ("source-snapshot.json", "evidence-snapshot.json"):
         actual = read(relative)
         if len(actual) != expected["bytes"] or hashlib.sha256(actual).hexdigest() != expected["sha256"]:
             raise SystemExit("Recorded bytes differ: " + relative)
+        if "origin_relative_links" in expected:
+            targets = {target for target in re.findall(r"\]\(([^)]+)\)", actual.decode("utf-8-sig"))
+                       if not target.startswith(("https://", "http://", "#"))}
+            mapping = expected["origin_relative_links"]
+            if targets != set(mapping):
+                raise SystemExit("Origin Markdown link map differs: " + relative)
+            for target, link in mapping.items():
+                original_path = posixpath.normpath(posixpath.join(posixpath.dirname(expected["origin_path"]),
+                                                                target.split("#", 1)[0]))
+                canonical = f"{data['origin_repository']}/blob/{data['publication_commit']}/{original_path}"
+                if (link["origin_path"] != original_path or link["canonical_url"] != canonical
+                        or not re.fullmatch(r"[0-9a-f]{40}", link["git_object"])):
+                    raise SystemExit("Invalid origin Markdown link mapping: " + relative)
+                origin_links += 1
         checked += 1
 links = 0
 documents = [root / "README.md", root / "COPYING.md", root / "evidence/README.md", *root.glob("docs/*.md")]
@@ -49,5 +65,6 @@ for document in documents:
         links += 1
 print(json.dumps({"schema": "widac-record-verification/1", "status": "PASS", "files_checked": checked,
                   "local_document_links_checked": links,
+                  "origin_report_links_checked": origin_links,
                   "byte_source": "INDEX" if args.index else args.git_ref or "WORKTREE",
                   "scope": "File integrity only; no firmware execution or physical RF assertion"}))

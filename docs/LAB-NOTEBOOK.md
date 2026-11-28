@@ -21,18 +21,23 @@ hashes remain in the closed Diviner evidence archives.
 | New checked source | Snapshot `9ce79786cd826c5eabf375ef301b3320a6b23d1f` includes explicit receive enable and checked deferred TX USB serialization. | Source/host/compile scope only in this record. The old `3b4161` physical receipts cannot validate the new code. |
 | 2026-11-28 source freeze | Imported 122 source/support/license files from Diviner `e8b4c8a9f5073db86706f9cebbaefb0476549ef6`, including fast/source-integrity `b33e512` and native demodulation. | Exact Git-object copies. The `7143b8ff…` demodulator matches the earlier physical-IQ analysis tool. At this source-only checkpoint, new firmware execution was NOT RUN; the later follow-up below is separate. |
 | Frozen fast/source-integrity host checks | 77 SDR Python tests, 18,325,941 schedule-oracle checks across 41,048 schedules, 105 actual-loop fake scenarios, 982 source-policy checks and 20 output scenarios pass. | Host/math/fake-driver scope only. The word-preserving overload policy, CRC checkpoints and receipt validation now have reproducible implementations; target timing, RF payload and new-image identity require a separate physical cohort. |
-| 2026-11-28 approved physical follow-up | The owner-approved updated applications are now running the next hardware campaign under the parent mission. | IN PROGRESS. Closed analyses, exact image receipts and origin publication commit are pending recording here. This status is not a provisional RF or payload performance conclusion. |
+| 2026-11-28 approved physical follow-up | Five owner-approved `e8b4c8a` captures close 78 finite TX and 18 receiver-only windows, with two independent receivers. | All 96 windows acquired; 192 retained native bodies. All 78 source/output contracts and 56 applicable fast-clock receipts pass. Reference benches count repeated captures separately from their last retained waveform. |
+| Fast source and imperfect payload outcome | Near-target pacing through tested 8.832M framed setting, with one 50-word unsent target tail; high requests plateau near 9.881M writes/s. Four-channel 48 kHz/OSR16 patterns produce received known frames at requested 4.416 Mbaud. | Conditional payload errors remain: 53/3,072 bits RX1, 41/2,816 RX2; only 48/44 reconstructed source samples per channel. Requested 8.832M produces no matching headers on either RX. No continuous audio, hardware ceiling or measured one-way latency claim. |
+| Fast-phase temperature ledger | 576 outside-window readings with successful sensor lifecycle/read status, TX indication up to 98.9 °C. | TX requests range 10–80 °C; accuracy beyond that range is unverified. Separate burst/readout/idle history, not a 360-second S3 stress run or proof of thermal decode causality. |
+| Final requested application state | COM22/COM23 restored approved `ad9cbfd` kernel/audio apps and verified idle; COM13 retains requested `e8b4c8a` TX, radio idle. | CYD unchanged by final S3 phase and disconnected; no fresh runtime claim for that disconnected board. |
+| Evidence publication | Closed source/results/receipts pinned to Diviner `28aa418c4b809a284cfbd298fe07fd35913ceea9`. | Publication identity is separate from the executed e8b firmware and WiDAC's source-copy commit. Restoration state above describes this snapshot. |
+| Later owner-requested fan-assisted rerun | A finite control/high-rate follow-up began after the publication snapshot. | IN PROGRESS and not included here. Await terminal data, placement/temperature context and a separate publication pin; no interim cooling or RF-causality claim. |
 
-## Follow-up evidence awaiting closure and publication
+## Closed follow-up evidence
 
-| Record to append | Required provenance / interpretation |
+| Record | Provenance / interpretation |
 | --- | --- |
 | New firmware cohort | Exact reviewed image hashes and verified runtime identities, distinct from the original `3b4161` images. |
 | Direct-PHY RX reference | Terminal capture/analysis receipts; nominal horizon, observed completion, no-export and deferred-export scopes kept separate. |
 | Fast / generic / unpaced rates | Complete source-integrity, checked-output and applicable fast-clock receipts; achieved software rates separate from independent native envelope observations. |
-| Framed payload comparison | Closed native inputs, fixed demodulator/core identities and declared trials; accepted header/frame/bit denominators, cropped boundaries and missing/failed domains retained. |
-| Compatibility / controls | Separate target/configuration cohort and terminal status; no conclusions from an active or partial campaign. |
-| Temperature | Explicit sensor-enabled/disabled scope and lifecycle status; no inferred Celsius or stress result from absent readings. |
+| Framed payload comparison | Closed native inputs, fixed demodulator/core identities and declared trials; accepted header/frame/bit denominators, cropped boundaries and missing-header domains retained. |
+| Compatibility / controls | Separate ASK/masked cases retain all 2,988 expected segment records. Old truncated masked data remains failed. |
+| Temperature | Outside-window lifecycle/status and per-endpoint ranges retained; no calibrated thermal-margin or continuous-stress inference. |
 
 ## Record maintenance rule
 

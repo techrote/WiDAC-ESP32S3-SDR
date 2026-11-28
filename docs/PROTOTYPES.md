@@ -6,10 +6,10 @@
 | Initial classic ESP32 TX | [tx_probe.c](../experiments/sdr/tx/main/tx_probe.c) | Finite tone/API and RAM-helper stimulus; original physical source `bb34b3c27c4c8388956bb05a8a5280d7a2c687a2`. |
 | Continuous IQ RX preparation | [prepare_rx.py](../experiments/sdr/prepare_rx.py) | Separate licensed upstream receiver, bounded spectrum workspace, owner NVS erase removed; physical captures were host-streamed IQ, with explicit USB losses. |
 | Isolated classic TX | [classic probe](../experiments/sdr-metal/tx/README.md) | Separate headless app, preallocated timing data and finite gated/ASK/API/RAM experiments. Its source is available; the three-S3 cohort is not a physical execution of this classic target. |
-| Isolated S3 TX | [S3 probe](../experiments/sdr-metal/tx-s3/README.md) | Recorded `3b4161` image used direct PHY and gate/API/RAM tests. The copied `e8b4c8a` source contains newer checked USB, fast and source-integrity paths; its approved hardware follow-up is in progress, with closed findings not yet imported. |
-| Fast paced S3 TX | [rational-clock contract](../tools/perf/SDR-METAL-FAST.md), [schedule helper](../experiments/sdr-metal/tx-s3/main/fast_schedule.h) | IRQ-enabled, trace-free IRAM loop consumes each source word in order. Precomputed deltas and per-ring carry remove per-word division; overload slows output or leaves an unsent tail. Host mathematical oracle and actual-body fakes pass; physical follow-up analysis is pending recording. |
-| TX source-buffer integrity | [checkpoint contract](../tools/perf/SDR-METAL-SOURCE-INTEGRITY.md) | Uploaded packed bytes, intended words and rational delta ring are checked across radio/tone startup, timed loop and teardown. Host computes independent expected mappings. Checkpoint CRCs do not exclude transient changes or attest the physical waveform. |
-| Native S3 RX snapshots | [snapshot probe](../experiments/sdr-metal/rx/README.md) | Native I10/−Q10 plus metadata, 16,380 words, nominal 16/40/80 MS/s. Recorded `3b4161` results used WiFi_NULL. The later direct receive-enable path belongs to the active, separate follow-up cohort. |
+| Isolated S3 TX | [S3 probe](../experiments/sdr-metal/tx-s3/README.md) | Recorded `3b4161` image used direct PHY and gate/API/RAM tests. The later `e8b4c8a` physical cohort closes 78 finite TX windows with checked USB and source-integrity receipts, including 56 applicable fast-clock receipts. |
+| Fast paced S3 TX | [rational-clock contract](../tools/perf/SDR-METAL-FAST.md), [schedule helper](../experiments/sdr-metal/tx-s3/main/fast_schedule.h) | IRQ-enabled, trace-free IRAM loop preserves source-word order. Physical software pacing is near target through the tested 8.832M framed setting, with one 50-word target tail; overloaded requests plateau near 9.881M writes/s. This is software execution evidence, not RF payload capacity. |
+| TX source-buffer integrity | [checkpoint contract](../tools/perf/SDR-METAL-SOURCE-INTEGRITY.md) | All 78 new TX windows pass independent packed/word/applicable-delta mappings and startup/loop/teardown checkpoints. Checkpoint CRCs do not exclude transient changes or attest the physical waveform. |
+| Native S3 RX snapshots | [snapshot probe](../experiments/sdr-metal/rx/README.md) | Native I10/−Q10 plus metadata, 16,380 words, nominal 16/40/80 MS/s. Recorded `3b4161` results used WiFi_NULL; both later `e8b4c8a` RX use the direct receive-enable path without that fallback. Their finite acquisition and deferred-export costs remain distinct from continuous capture. |
 | One TX / two independent receivers | [dual capture](../tools/perf/SDR-METAL-DUAL.md) | Finite exposures, exact source/image identities, strict TX terminal and RX body/CRC/canary checks. Failed USB/TX records stay failed. |
 | Native/envelope analysis | [metal analysis](../tools/perf/sdr_metal_analyze.py), [envelope policy](../tools/perf/SDR-METAL-ENVELOPE.md) | Offline transforms of retained native words. Nominal-clock spectra and code power are not calibrated RF power or a bandwidth limit. |
 | Native framed demodulation | [demodulator](../tools/perf/sdr_metal_demod.py), [selection policy](../tools/perf/SDR-METAL-DEMOD.md) | Exact committed copy of the `7143b8ff…` tool used for the recorded `3b4161` native-IQ analyses. Fixed declared clock trials; candidate selection uses matching headers/configuration then training fit, never payload BER or quality. |
@@ -39,7 +39,7 @@ precomputed ring faster does not establish live generation at that rate. Frame
 gaps need a future streaming clock/buffer/erasure policy; batch concatenation is
 not an implemented continuous audio output.
 
-## Current source freeze and active physical follow-up
+## Current source freeze and closed physical follow-up
 
 The current source snapshot is Diviner commit
 `e8b4c8a9f5073db86706f9cebbaefb0476549ef6`, following fast/source-integrity
@@ -49,11 +49,18 @@ demodulator's full SHA256 is
 `7143b8ffd4bc1397d15187eed4ecde51a090a9c383ce624600ac441133c8ab3f`,
 matching the original analysis receipts.
 
-Separately approved firmware images are now running a physical
-fast/source-integrity/receive-enable follow-up. Its final analyses, image receipts
-and publication commit are pending recording here; no provisional measurement
-has been substituted into the older result tables. No test of the older loop is
-evidence for the new paths. The [initial host check record](../evidence/record-host-checks.json)
+The separately approved fast/source-integrity/receive-enable follow-up is closed.
+Its 78 finite shared TX windows and 18 receiver-only windows retain two independent
+RX bodies each, plus exact image/flash/source proofs and a separate temperature
+ledger. Old result tables retain their original scopes; new findings are not
+pooled into them. The [initial host check record](../evidence/record-host-checks.json)
 identifies the earlier `9ce7978` snapshot; the
 [frozen-source update checks](../evidence/record-host-checks-e8b4c8a.json) identify
 the current one.
+
+At the `28aa418c` publication snapshot, COM22/COM23 were restored to the previously approved `ad9cbfd`
+kernel/audio profile and verified idle. COM13 retains the requested `e8b4c8a`
+TX image, radio idle. The CYD was unchanged by this final S3 phase and was
+disconnected at handoff. See the exact restoration receipt in the evidence index.
+The owner later requested a fan-assisted rerun; that active experiment and any
+subsequent application state are not yet included in this immutable snapshot.

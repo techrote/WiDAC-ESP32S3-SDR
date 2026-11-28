@@ -31,8 +31,12 @@ Physical results retain their **original Diviner source commits and exact image
 hashes**. A new WiDAC source commit does not identify firmware used for an old
 measurement. The current 122-file source snapshot comes from Diviner commit
 `e8b4c8a9f5073db86706f9cebbaefb0476549ef6`, including the fast rational-clock TX,
-source-buffer integrity checks and native-IQ host demodulator. A separately
-approved physical follow-up with these firmware paths is now in progress. Its
-closed analyses and receipts have not yet been imported; the recorded numerical
-findings still describe the earlier cohort. See the cohort table before comparing
-code with measurements.
+source-buffer integrity checks and native-IQ host demodulator. Its separately
+approved physical follow-up is closed: 78 finite TX windows and 18 receiver-only
+windows on two independent receivers. The newer measured outcomes and original
+cohorts have separate image, analysis and archive identities. See the cohort
+table before comparing code with measurements.
+
+The owner subsequently requested a fan-assisted high-rate rerun. That later
+experiment is in progress and is outside this publication snapshot; its outcome
+will be recorded separately after closure and publication.
