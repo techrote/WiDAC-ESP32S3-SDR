@@ -3,8 +3,8 @@
 ## Closed fast/direct-PHY follow-up
 
 These findings are frozen at Diviner publication `28aa418c4b809a284cfbd298fe07fd35913ceea9`.
-A later owner-requested fan-assisted rerun is outside this snapshot and will
-retain its own terminal data and context; no provisional outcome is pooled here.
+The later owner-requested [fan-assisted repeat](FAN-REPEAT.md) is closed under its
+own publication pin. Its changed outcome is kept separate from the findings below.
 
 The later owner-approved three-S3 campaign uses Diviner source
 `e8b4c8a9f5073db86706f9cebbaefb0476549ef6`. Its TX image SHA256 is
@@ -71,9 +71,13 @@ PCM quality. Failed header acquisition leaves payload BER unmeasured.
 The initial bare SDR cohorts explicitly disabled temperature queries. The later
 closed fast/direct-PHY campaign retains **576 outside-window before/after S3
 driver readings**, with successful install/enable/read/disable/uninstall status.
-TX ranges reach **98.9 °C**, above its requested **10–80 °C** sensor range;
-accuracy there is not independently established. RX1 peaks at 65.1 °C and RX2
-at 54.0 °C under the same uncalibrated driver scope. These separated finite bursts
+TX ranges reach **98.9 °C**, above its initial **10–80 °C** sensor request.
+The pinned driver can auto-range and attempts eFuse correction; exceeding the
+initial request alone does not invalidate that reading. Actual raw ADC, active
+DAC/range and calibration status were not logged, and external accuracy remains
+unverified. See the [SDK range note](../evidence/TEMPERATURE-RANGE-NOTE.md).
+RX1 peaks at 65.1 °C and RX2 at 54.0 °C under the same externally unverified
+accuracy scope. These separated finite bursts
 and readouts are not a continuous thermal stress run, a calibrated thermal margin
 or a causal explanation for decode errors. No in-loop SDR temperature or
 throttling measurement is available. This method is distinct from the classic

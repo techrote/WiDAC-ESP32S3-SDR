@@ -104,3 +104,8 @@ selection, use the basenames listed by `provenance/evidence-snapshot.json`.
 Imported original Markdown keeps its original bytes and relative link context;
 the manifest records the resolved canonical URLs and Git objects checked in
 the publication tree. WiDAC's own index links omitted large artifacts upstream.
+
+Append a later closed cohort with `--extra-only`, repeated `--extra-file` and
+its own `--manifest-name fan-evidence-snapshot.json`, for example. This preserves the
+earlier publication manifest and imported result bytes. The verifier checks
+all cohort evidence manifests together with the original source snapshot.

@@ -1,0 +1,139 @@
+{
+  "schema": "widac-evidence-snapshot/1",
+  "origin_repository": "https://github.com/techrote/cyd-diviner",
+  "publication_commit": "771064d419c4391f8252a31107606f4a801e8186",
+  "publication_state": "PINNED_COMMIT",
+  "scope": "Exact selected closed analysis/receipt bytes; physical firmware origins remain inside original evidence",
+  "files": {
+    "evidence/FAN-FRAMED-REPEAT.md": {
+      "origin_path": "evidence/FAN-FRAMED-REPEAT.md",
+      "sha256": "862ebc86e0ee79c6c58116e90bc532cfab4a138ab8d68c0de03538a24bad90c8",
+      "bytes": 5315,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/FAN-FRAMED-REPEAT.md",
+      "origin_relative_links": {
+        "METAL-FAST-FINDINGS.md": {
+          "origin_path": "evidence/METAL-FAST-FINDINGS.md",
+          "git_object": "03c383c1e9636ab9a3e74f5ddf969f0b5872c6b6",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/METAL-FAST-FINDINGS.md"
+        },
+        "FAN-FRAMED-REPEAT.json": {
+          "origin_path": "evidence/FAN-FRAMED-REPEAT.json",
+          "git_object": "47b880b54bd303b430397331aed62b8390ac5a42",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/FAN-FRAMED-REPEAT.json"
+        },
+        "FAN-FRAMED-REPEAT.csv": {
+          "origin_path": "evidence/FAN-FRAMED-REPEAT.csv",
+          "git_object": "552195e6fb9cbed1ff4a57e4e6d3d0c0cf1f604d",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/FAN-FRAMED-REPEAT.csv"
+        },
+        "FAN-FRAMED-REPEAT-manifest.json": {
+          "origin_path": "evidence/FAN-FRAMED-REPEAT-manifest.json",
+          "git_object": "225967f33519c82b2b765d8aaf26e82dfeb6407b",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/FAN-FRAMED-REPEAT-manifest.json"
+        },
+        "PHYSICAL-CAPTURES-METAL-FAN.zip": {
+          "origin_path": "evidence/PHYSICAL-CAPTURES-METAL-FAN.zip",
+          "git_object": "d252ea0750b358f5a6c8e67f4f101c37d8fbaf82",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/PHYSICAL-CAPTURES-METAL-FAN.zip"
+        },
+        "metal-fan-archive-receipt.json": {
+          "origin_path": "evidence/metal-fan-archive-receipt.json",
+          "git_object": "d3239190ff3d5ccbcbf1a49ed1d827ee81c17148",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/metal-fan-archive-receipt.json"
+        },
+        "DERIVED-ANALYSES-METAL-FAN.zip": {
+          "origin_path": "evidence/DERIVED-ANALYSES-METAL-FAN.zip",
+          "git_object": "bbafc24faf1a44a1b3796a4725633688f242a3a6",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/DERIVED-ANALYSES-METAL-FAN.zip"
+        },
+        "derived-analyses-metal-fan-receipt.json": {
+          "origin_path": "evidence/derived-analyses-metal-fan-receipt.json",
+          "git_object": "e346bf695dd73a5ae82ff2df4abad6d645215ccd",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/derived-analyses-metal-fan-receipt.json"
+        },
+        "DERIVED-ANALYSES-METAL-FAN.md": {
+          "origin_path": "evidence/DERIVED-ANALYSES-METAL-FAN.md",
+          "git_object": "d00232a64d84032997036623942ceefe3bf956f7",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/DERIVED-ANALYSES-METAL-FAN.md"
+        },
+        "metal-fan-rx-reflash-receipt.json": {
+          "origin_path": "evidence/metal-fan-rx-reflash-receipt.json",
+          "git_object": "d531347449ce8e13caba4fb71e9dc4c39213b8d6",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/metal-fan-rx-reflash-receipt.json"
+        },
+        "metal-fan-audio-restore-receipt.json": {
+          "origin_path": "evidence/metal-fan-audio-restore-receipt.json",
+          "git_object": "d67e1bb5c5fd2384c8761a7c35b3b41256851695",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/metal-fan-audio-restore-receipt.json"
+        }
+      }
+    },
+    "evidence/FAN-FRAMED-REPEAT.json": {
+      "origin_path": "evidence/FAN-FRAMED-REPEAT.json",
+      "sha256": "ebb38610bb2e43fb7a8bfcfac9635de691c4e53d64a5eba613aedd514d85199f",
+      "bytes": 28473,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/FAN-FRAMED-REPEAT.json"
+    },
+    "evidence/FAN-FRAMED-REPEAT.csv": {
+      "origin_path": "evidence/FAN-FRAMED-REPEAT.csv",
+      "sha256": "f9016c330f4ccb19497b2c1e10115f1f783122d2e36159a30155363a06ad0d8c",
+      "bytes": 4824,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/FAN-FRAMED-REPEAT.csv"
+    },
+    "evidence/FAN-FRAMED-REPEAT-manifest.json": {
+      "origin_path": "evidence/FAN-FRAMED-REPEAT-manifest.json",
+      "sha256": "9515bef3cc78dcbbcacbe70c9bea2321bd60fcbf577e047a540df2f40f352284",
+      "bytes": 5936,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/FAN-FRAMED-REPEAT-manifest.json"
+    },
+    "evidence/TEMPERATURE-RANGE-NOTE.md": {
+      "origin_path": "evidence/TEMPERATURE-RANGE-NOTE.md",
+      "sha256": "f8732f6903694ac27c4ff2ad216b4e4ee17b1abbf5eada4a90138dfc6bbdd8ef",
+      "bytes": 2872,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/TEMPERATURE-RANGE-NOTE.md",
+      "origin_relative_links": {}
+    },
+    "evidence/TEMPERATURE-RANGE-NOTE.json": {
+      "origin_path": "evidence/TEMPERATURE-RANGE-NOTE.json",
+      "sha256": "aad1440a885d33c9e5f1b1e0699a832ad9c5d054ac4d02e47bade0092d86df15",
+      "bytes": 2425,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/TEMPERATURE-RANGE-NOTE.json"
+    },
+    "evidence/FAN-IDLE-CHECK.json": {
+      "origin_path": "evidence/FAN-IDLE-CHECK.json",
+      "sha256": "e1fdccc08efe9073765eda55650470be105658b043e9973659177d5c1ee2c520",
+      "bytes": 1915,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/FAN-IDLE-CHECK.json"
+    },
+    "evidence/metal-fan-archive-receipt.json": {
+      "origin_path": "evidence/metal-fan-archive-receipt.json",
+      "sha256": "20e94e58dcda3c957b0ad9a5cf605a34576b6663a0e4acdf32d8d06d51339811",
+      "bytes": 11195,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/metal-fan-archive-receipt.json"
+    },
+    "evidence/metal-fan-rx-reflash-receipt.json": {
+      "origin_path": "evidence/metal-fan-rx-reflash-receipt.json",
+      "sha256": "b769350f8a780aef33308533b8c722234e0f0e5d5baaae2512bced6072c329ca",
+      "bytes": 5432,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/metal-fan-rx-reflash-receipt.json"
+    },
+    "evidence/metal-fan-audio-restore-receipt.json": {
+      "origin_path": "evidence/metal-fan-audio-restore-receipt.json",
+      "sha256": "098da3792993b9aac7a9a506feefc4943e7a66b58d24639661bee8899839a59e",
+      "bytes": 14213,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/metal-fan-audio-restore-receipt.json"
+    },
+    "evidence/derived-analyses-metal-fan-receipt.json": {
+      "origin_path": "evidence/derived-analyses-metal-fan-receipt.json",
+      "sha256": "23a249ee0a550477cfd733aa67e6ef2a1ce2e45d5c2ae002d77f314f78428db9",
+      "bytes": 2078,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/derived-analyses-metal-fan-receipt.json"
+    },
+    "evidence/derived-metal-fan-publication-manifest.json": {
+      "origin_path": "evidence/derived-metal-fan-publication-manifest.json",
+      "sha256": "75a1ded99b96778dbcd2b7befb524f35c2fcbee565d3cd100a2b4102535da5eb",
+      "bytes": 1235,
+      "url": "https://github.com/techrote/cyd-diviner/blob/771064d419c4391f8252a31107606f4a801e8186/evidence/derived-metal-fan-publication-manifest.json"
+    }
+  }
+}

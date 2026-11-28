@@ -26,6 +26,9 @@ def main():
     mode.add_argument("--unpublished-closed", action="store_true")
     parser.add_argument("--extra-file", action="append", default=[],
                         help="Explicit additional closed evidence JSON/CSV/Markdown basename; requires a publication commit")
+    parser.add_argument("--extra-only", action="store_true",
+                        help="Import only named additional files into a separate cohort manifest")
+    parser.add_argument("--manifest-name", default="evidence-snapshot.json")
     args = parser.parse_args()
     root = pathlib.Path(__file__).resolve().parents[1]
     commit = None
@@ -34,10 +37,14 @@ def main():
                                           "--verify", args.publication_revision + "^{commit}"]).decode().strip()
     if args.extra_file and not commit:
         raise ValueError("Follow-up evidence requires an immutable publication commit")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*evidence-snapshot\.json|evidence-snapshot\.json", args.manifest_name):
+        raise ValueError("Choose a cohort evidence-snapshot JSON basename")
+    if args.extra_only and (not args.extra_file or args.manifest_name == "evidence-snapshot.json"):
+        raise ValueError("A separate cohort requires named files and its own manifest")
     for name in args.extra_file:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.(?:json|csv|md)", name):
             raise ValueError("Additional evidence must be a JSON/CSV/Markdown basename")
-    selected = tuple(dict.fromkeys((*FILES, *args.extra_file)))
+    selected = tuple(dict.fromkeys((*(() if args.extra_only else FILES), *args.extra_file)))
     manifest = {"schema": "widac-evidence-snapshot/1",
                 "origin_repository": "https://github.com/techrote/cyd-diviner",
                 "publication_commit": commit,
@@ -67,7 +74,7 @@ def main():
                 links[target] = {"origin_path": linked_path, "git_object": blob,
                     "canonical_url": f"https://github.com/techrote/cyd-diviner/blob/{commit}/{linked_path}"}
             manifest["files"][origin_path]["origin_relative_links"] = links
-    (root / "provenance/evidence-snapshot.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (root / "provenance" / args.manifest_name).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"files_copied": len(selected), "publication_commit": commit,
                       "publication_state": manifest["publication_state"]}))
 

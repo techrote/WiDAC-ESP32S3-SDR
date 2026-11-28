@@ -25,7 +25,9 @@ The frozen isolated paced loop now precomputes timing, preserves source order,
 reports achieved rate and overload, and verifies source memory through PHY
 startup and execution checkpoints. Its closed physical follow-up supplies finite
 independent native captures and known-payload comparisons, including imperfect
-4.416 Mbaud reconstruction and no matching headers at requested 8.832 Mbaud.
+4.416 Mbaud reconstruction and initially no matching headers at 8.832 Mbaud.
+The later [fan/moving-board repeat](FAN-REPEAT.md) recovers 8.832M headers on
+one RX with substantial payload errors; it does not isolate cooling as the cause.
 Store rate, envelope periodicity, decoded payload rate and usable audio rate
 remain distinct measurements. Continuous capture/playout and an independent
 source-to-sink clock reference are the next missing architectural steps.

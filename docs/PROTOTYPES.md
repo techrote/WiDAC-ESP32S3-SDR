@@ -62,5 +62,7 @@ At the `28aa418c` publication snapshot, COM22/COM23 were restored to the previou
 kernel/audio profile and verified idle. COM13 retains the requested `e8b4c8a`
 TX image, radio idle. The CYD was unchanged by this final S3 phase and was
 disconnected at handoff. See the exact restoration receipt in the evidence index.
-The owner later requested a fan-assisted rerun; that active experiment and any
-subsequent application state are not yet included in this immutable snapshot.
+The separately published [fan-assisted repeat](FAN-REPEAT.md) then completed six
+windows and a renewed verified audio restoration. It records a changed 8.832M
+header outcome on RX2 with 25.52% conditional payload errors; the older snapshot
+is retained. There is no remaining hardware action pending in this record.

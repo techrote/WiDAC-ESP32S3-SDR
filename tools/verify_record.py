@@ -25,7 +25,11 @@ def read(relative):
 
 checked = 0
 origin_links = 0
-for name in ("source-snapshot.json", "evidence-snapshot.json"):
+for required in ("source-snapshot.json", "evidence-snapshot.json"):
+    if not (root / "provenance" / required).is_file():
+        raise SystemExit("Missing provenance manifest: " + required)
+manifests = ["source-snapshot.json", *sorted(path.name for path in (root / "provenance").glob("*evidence-snapshot.json"))]
+for name in manifests:
     manifest = root / "provenance" / name
     if not manifest.exists():
         raise SystemExit("Missing provenance manifest: " + name)
@@ -64,6 +68,7 @@ for document in documents:
             raise SystemExit("Broken local document link in " + relative_document + ": " + target)
         links += 1
 print(json.dumps({"schema": "widac-record-verification/1", "status": "PASS", "files_checked": checked,
+                  "provenance_manifests_checked": len(manifests),
                   "local_document_links_checked": links,
                   "origin_report_links_checked": origin_links,
                   "byte_source": "INDEX" if args.index else args.git_ref or "WORKTREE",

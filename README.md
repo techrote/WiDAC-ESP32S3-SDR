@@ -14,6 +14,7 @@ Diviner's existing application stays in its original repository.
 | --- | --- |
 | [Prototype inventory](docs/PROTOTYPES.md) | What is implemented, where it runs, and its limitations |
 | [Physical measurements](docs/MEASUREMENTS.md) | Actual RF observations, acquisition failures and position comparison |
+| [Fan-assisted repeat](docs/FAN-REPEAT.md) | Separate six-window outcome and temperature/placement limits |
 | [Lab notebook](docs/LAB-NOTEBOOK.md) | Source/image cohorts, decisions and active follow-up work |
 | [Build and host checks](docs/BUILD.md) | Reproduce source/model checks without opening devices |
 | [Research directions](docs/RESEARCH-DIRECTIONS.md) | DSP roundtrips, audio/control, video and deliberately imperfect one-bit audio |
@@ -37,6 +38,8 @@ windows on two independent receivers. The newer measured outcomes and original
 cohorts have separate image, analysis and archive identities. See the cohort
 table before comparing code with measurements.
 
-The owner subsequently requested a fan-assisted high-rate rerun. That later
-experiment is in progress and is outside this publication snapshot; its outcome
-will be recorded separately after closure and publication.
+The later fan-assisted high-rate repeat is also closed and separately pinned to
+publication `771064d419c4391f8252a31107606f4a801e8186`. It changes the observed
+8.832 Mbaud header outcome on one receiver, with substantial conditional payload
+errors. The earlier results stay intact; airflow, geometry and thermal history
+were not independently controlled.
