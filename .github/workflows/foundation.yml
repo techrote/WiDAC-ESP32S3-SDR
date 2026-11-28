@@ -1,0 +1,142 @@
+name: WiDAC independent foundation
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: widac-foundation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  record:
+    name: Record integrity (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify frozen origin, active evidence and protected base
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          args=()
+          if [[ -n "$BASE" && "$BASE" != "0000000000000000000000000000000000000000" ]]; then
+            args+=(--protect-ref "$BASE")
+          fi
+          python tools/verify_record.py --git-ref HEAD "${args[@]}" | tee out/record.json
+          python tools/verify_record.py --index "${args[@]}"
+          python tools/verify_record.py "${args[@]}"
+      - name: Regression tests
+        run: python -m unittest discover -s tools -p test_foundation.py -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: record-${{ matrix.os }}
+          path: out/record.json
+          if-no-files-found: error
+  host:
+    name: Host models and isolated hardware fakes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/perf/requirements.txt -r tools/perf/analysis-requirements.txt
+      - name: SDR Python and audio impairment models
+        run: |
+          python -m unittest discover -s tools/perf -p 'test_sdr_*.py' -v
+          python -m unittest discover -s tools/perf -p 'test_audio_mvp_simulate.py' -v
+      - name: Portable numeric and framing oracles
+        run: |
+          mkdir -p "$RUNNER_TEMP/widac-host"
+          dir="$RUNNER_TEMP/widac-host"
+          flags=(-O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie)
+          g++ -std=c++17 "${flags[@]}" experiments/sdr/test_protocol.cpp experiments/sdr/protocol.cpp -o "$dir/protocol"
+          "$dir/protocol"
+          "$dir/protocol" --low-sps-tests
+          python experiments/sdr/test_emit_cli.py --binary "$dir/protocol" --output "$dir/emit"
+          g++ -std=c++17 "${flags[@]}" -Isrc -DGRIM_PERF_AUDIO_CORE_STANDALONE=1 tools/perf/test_audio_core.cpp src/perf_audio_core.cpp -o "$dir/audio"
+          "$dir/audio"
+          g++ -std=c++17 "${flags[@]}" experiments/sdr-metal/tx-s3/test_fast_schedule.cpp -o "$dir/schedule"
+          "$dir/schedule"
+          gcc -std=c11 "${flags[@]}" experiments/sdr-metal/tx/test_words.c -o "$dir/words-classic"
+          "$dir/words-classic"
+          gcc -std=c11 "${flags[@]}" experiments/sdr-metal/tx-s3/test_words.c -o "$dir/words-s3"
+          "$dir/words-s3"
+      - name: Isolated driver fakes and bounds
+        run: |
+          python experiments/sdr-metal/test_tx_lifecycle.py
+          python experiments/sdr-metal/rx/test_snapshot_host.py --output "$RUNNER_TEMP/widac-snapshot"
+          python experiments/sdr-metal/rx/test_temperature_host.py --output "$RUNNER_TEMP/widac-temperature"
+          python experiments/sdr-metal/rx/test_init_host.py --output "$RUNNER_TEMP/widac-init"
+          python experiments/sdr-metal/rx/test_gain_diagnostics_host.py --output "$RUNNER_TEMP/widac-gain"
+          python experiments/sdr-metal/rx/test_output_bounds.py
+          python experiments/sdr-metal/tx-s3/test_output.py
+          python experiments/sdr-metal/tx-s3/test_output_bounds.py
+          python experiments/sdr-metal/tx-s3/test_fast_loop.py
+          python experiments/sdr-metal/tx-s3/test_source_integrity.py
+  firmware:
+    name: Pinned SDK (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {project: experiments/sdr-metal/tx-s3, target: esp32s3, app: cyd_sdr_metal_tx_s3}
+          - {project: experiments/sdr-metal/rx, target: esp32s3, app: s3_metal_snapshot}
+          - {project: experiments/sdr-metal/tx, target: esp32, app: cyd_sdr_metal_tx}
+          - {project: experiments/sdr/tx, target: esp32, app: cyd_sdr_tx_probe}
+    env:
+      IDF_SHA: b774170ff46c393eeb5e495ea37936038d3f4f4f
+      IDF_TOOLS_PATH: ${{ runner.temp }}/idf-tools
+      PROJECT: ${{ matrix.project }}
+      TARGET: ${{ matrix.target }}
+      APP: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Fetch exact ESP-IDF and submodules
+        run: |
+          sdk="$RUNNER_TEMP/esp-idf"
+          git init -q "$sdk"
+          git -C "$sdk" remote add origin https://github.com/espressif/esp-idf.git
+          git -C "$sdk" fetch --depth=1 origin "$IDF_SHA"
+          git -C "$sdk" checkout --detach FETCH_HEAD
+          test "$(git -C "$sdk" rev-parse HEAD)" = "$IDF_SHA"
+          git -C "$sdk" submodule update --init --recursive --depth 1 --jobs 8
+          "$sdk/install.sh" "$TARGET"
+      - name: Compile and collect build-only artifacts
+        run: |
+          sdk="$RUNNER_TEMP/esp-idf"
+          source "$sdk/export.sh"
+          idf.py -C "$PROJECT" -B "$RUNNER_TEMP/widac-build" -D IDF_TARGET="$TARGET" build
+          python tools/ci_build_receipt.py --sdk "$sdk" --build "$RUNNER_TEMP/widac-build" --output "$RUNNER_TEMP/widac-artifact" --project "$PROJECT" --target "$TARGET" --app "$APP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BUILD-ONLY-${{ matrix.app }}
+          path: ${{ runner.temp }}/widac-artifact
+          if-no-files-found: error
