@@ -1,0 +1,23 @@
+{
+  "schema": "widac-record-host-checks/1",
+  "recorded_date": "2026-11-27",
+  "source_origin_commit": "9ce79786cd826c5eabf375ef301b3320a6b23d1f",
+  "evidence_class": "HOST_CORRECTNESS_AND_RECORD_INTEGRITY_ONLY",
+  "physical_execution": false,
+  "checks": [
+    {"command": "python -m unittest discover -s tools/perf -p test_sdr_*.py", "tests": 56, "status": "PASS"},
+    {"command": "python -m unittest discover -s tools/perf -p test_audio_mvp_simulate.py", "tests": 3, "status": "PASS"},
+    {"command": ".pio/sdr-model-test", "checks": 52896, "status": "PASS", "sanitizers": "address,undefined"},
+    {"command": ".pio/sdr-model-test --low-sps-tests", "checks": 1846, "cases": 43, "status": "PASS", "sanitizers": "address,undefined"},
+    {"command": ".pio/audio-core-test", "checks": 289642, "status": "PASS", "sanitizers": "address,undefined"},
+    {"command": "python3 experiments/sdr-metal/rx/test_init_host.py --output .pio/rx-init-test", "checks": 125, "status": "PASS", "scope": "Actual init bodies with host lifecycle shim"},
+    {"command": "python3 experiments/sdr-metal/rx/test_snapshot_host.py --output .pio/rx-snapshot-test", "checks": 110, "status": "PASS", "scope": "Actual snapshot body with host MMIO shim"},
+    {"command": "python experiments/sdr-metal/tx-s3/test_output.py", "scenarios": 15, "status": "PASS", "scope": "Actual output bodies with fake driver"},
+    {"command": "python experiments/sdr-metal/tx-s3/test_output_bounds.py", "status": "PASS", "scope": "Static record bounds"}
+  ],
+  "limits": [
+    "No serial port, firmware installation, reset, RF or hardware action was performed to create this WiDAC record.",
+    "Host checks do not establish physical USB delivery, radio throughput, image identity, temperature or end-to-end latency.",
+    "Historical validation JSON copied with source retains its original provenance and is not reclassified as a WiDAC hardware result."
+  ]
+}

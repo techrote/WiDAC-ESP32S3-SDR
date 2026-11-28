@@ -1,0 +1,16 @@
+.pio/
+build/
+build-*/
+out/
+.venv/
+__pycache__/
+*.pyc
+sdkconfig
+sdkconfig.old
+private-config/
+private-backups/
+*.bin
+*.elf
+*.map
+*.zip
+.widac-import.lock/

@@ -1,0 +1,291 @@
+{
+  "schema": "widac-evidence-snapshot/1",
+  "origin_repository": "https://github.com/techrote/cyd-diviner",
+  "publication_commit": "28aa418c4b809a284cfbd298fe07fd35913ceea9",
+  "publication_state": "PINNED_COMMIT",
+  "scope": "Exact selected closed analysis/receipt bytes; physical firmware origins remain inside original evidence",
+  "files": {
+    "evidence/SDR-PROOF.csv": {
+      "origin_path": "evidence/SDR-PROOF.csv",
+      "sha256": "c945a2df1ac7dcf9816287b333316093540aa295c5f39ea890bc7159386a33da",
+      "bytes": 11901,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/SDR-PROOF.csv"
+    },
+    "evidence/METAL-RX-SMOKE-WIFI-FINDINGS.csv": {
+      "origin_path": "evidence/METAL-RX-SMOKE-WIFI-FINDINGS.csv",
+      "sha256": "7414975d989b16a017546618d74ea7fa28424754e4fc8211a72bfbda8470ad16",
+      "bytes": 7364,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-RX-SMOKE-WIFI-FINDINGS.csv"
+    },
+    "evidence/METAL-RX-SMOKE-WIFI-FINDINGS-manifest.json": {
+      "origin_path": "evidence/METAL-RX-SMOKE-WIFI-FINDINGS-manifest.json",
+      "sha256": "9b3b559232795ed5f711045999cf22b5b0e84e790b7182a36cb462c72c26693d",
+      "bytes": 780,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-RX-SMOKE-WIFI-FINDINGS-manifest.json"
+    },
+    "evidence/METAL-RATE-WIFI-FINDINGS.csv": {
+      "origin_path": "evidence/METAL-RATE-WIFI-FINDINGS.csv",
+      "sha256": "dda1f21c2b9da8f2938787155ebcb35b8627be4ec9c0b67b8dc0aee511068ebe",
+      "bytes": 51913,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-RATE-WIFI-FINDINGS.csv"
+    },
+    "evidence/METAL-RATE-WIFI-FINDINGS-manifest.json": {
+      "origin_path": "evidence/METAL-RATE-WIFI-FINDINGS-manifest.json",
+      "sha256": "3dda9b231667daba2f0d4c240561fd1c176b3ae01743a65be68f34c092c70d5f",
+      "bytes": 1382,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-RATE-WIFI-FINDINGS-manifest.json"
+    },
+    "evidence/METAL-FRAMED-WIFI-FINDINGS.json": {
+      "origin_path": "evidence/METAL-FRAMED-WIFI-FINDINGS.json",
+      "sha256": "942c79615ce01960e0c238af9b2a6c5595d03645a20719f6d62eb48010be864f",
+      "bytes": 9687,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FRAMED-WIFI-FINDINGS.json"
+    },
+    "evidence/METAL-FRAMED-WIFI-FINDINGS.csv": {
+      "origin_path": "evidence/METAL-FRAMED-WIFI-FINDINGS.csv",
+      "sha256": "66d06718517a51fa847cd2567c6d498e084a101011120282bf00058ccf084036",
+      "bytes": 1941,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FRAMED-WIFI-FINDINGS.csv"
+    },
+    "evidence/METAL-FRAMED-WIFI-FINDINGS-manifest.json": {
+      "origin_path": "evidence/METAL-FRAMED-WIFI-FINDINGS-manifest.json",
+      "sha256": "7cdb644c688da8103ccc6dc3781023160acc3fb795775d92294afae55d9bf759",
+      "bytes": 839,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FRAMED-WIFI-FINDINGS-manifest.json"
+    },
+    "evidence/METAL-FRAMED-POSITION-COMPARISON.json": {
+      "origin_path": "evidence/METAL-FRAMED-POSITION-COMPARISON.json",
+      "sha256": "5c59336267eafb033dfb13ecd1740d9347a99fd5142664caa0af6044dc871619",
+      "bytes": 126098,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FRAMED-POSITION-COMPARISON.json"
+    },
+    "evidence/METAL-FRAMED-POSITION-COMPARISON.csv": {
+      "origin_path": "evidence/METAL-FRAMED-POSITION-COMPARISON.csv",
+      "sha256": "886f1c06ded0e688b0c540e7988ffc62470231e821788327525818ea54fa4c5e",
+      "bytes": 5636,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FRAMED-POSITION-COMPARISON.csv"
+    },
+    "evidence/METAL-FRAMED-POSITION-COMPARISON-windows.csv": {
+      "origin_path": "evidence/METAL-FRAMED-POSITION-COMPARISON-windows.csv",
+      "sha256": "6c579a04d442f2ab5a7bb90f3d20b8dac1655e6a8d9f0eb325e2155e7e8b01d8",
+      "bytes": 32584,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FRAMED-POSITION-COMPARISON-windows.csv"
+    },
+    "evidence/METAL-FRAMED-POSITION-COMPARISON-manifest.json": {
+      "origin_path": "evidence/METAL-FRAMED-POSITION-COMPARISON-manifest.json",
+      "sha256": "2dd38624c29750b04a0d96ebc7e1a46fbdbe570d218f2e6fe2bd7eb2dfbc40fe",
+      "bytes": 4204,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FRAMED-POSITION-COMPARISON-manifest.json"
+    },
+    "evidence/metal-initial-archive-receipt.json": {
+      "origin_path": "evidence/metal-initial-archive-receipt.json",
+      "sha256": "0f5a3cbf5f0697a1dd6804717f3920e1b277059ccc29ca1424c41c40143cad33",
+      "bytes": 3219,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-initial-archive-receipt.json"
+    },
+    "evidence/sdr-archive-receipt.json": {
+      "origin_path": "evidence/sdr-archive-receipt.json",
+      "sha256": "59abf59d93fd0f631a6102be2696360e5ab9034ec994da486f249a3aa0381d7b",
+      "bytes": 53135,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/sdr-archive-receipt.json"
+    },
+    "evidence/METAL-FAST-FINDINGS.md": {
+      "origin_path": "evidence/METAL-FAST-FINDINGS.md",
+      "sha256": "9dcc77bebb48ae50939de1a45db2b4ddfef940256944deedd19984d5cbac599f",
+      "bytes": 14614,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FAST-FINDINGS.md",
+      "origin_relative_links": {
+        "METAL-FAST-FINDINGS.json": {
+          "origin_path": "evidence/METAL-FAST-FINDINGS.json",
+          "git_object": "f956986b4371f26ecc40f73e4011860006e5cb04",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FAST-FINDINGS.json"
+        },
+        "METAL-FAST-FINDINGS.csv": {
+          "origin_path": "evidence/METAL-FAST-FINDINGS.csv",
+          "git_object": "1b4a21a7f4df736d0f7d855af96ae63584cdcd62",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FAST-FINDINGS.csv"
+        },
+        "METAL-FAST-FINDINGS-MANIFEST.json": {
+          "origin_path": "evidence/METAL-FAST-FINDINGS-MANIFEST.json",
+          "git_object": "cfdbe2c677fc4acd90fc4bd9595d52ebd6bdbe11",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FAST-FINDINGS-MANIFEST.json"
+        },
+        "metal-fast-image-review.json": {
+          "origin_path": "evidence/metal-fast-image-review.json",
+          "git_object": "b4cea47431bf89be685ef525da0c7fbacb876880",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-image-review.json"
+        },
+        "metal-fast-flash-receipt.json": {
+          "origin_path": "evidence/metal-fast-flash-receipt.json",
+          "git_object": "5da84f8aac9586f0170eca8ac9f8e79482b5076e",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-flash-receipt.json"
+        },
+        "metal-fast-bundle-receipt.json": {
+          "origin_path": "evidence/metal-fast-bundle-receipt.json",
+          "git_object": "eda0189a56e55b4ffa0de248091194eded0cd1d1",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-bundle-receipt.json"
+        },
+        "metal-fast-temperatures.json": {
+          "origin_path": "evidence/metal-fast-temperatures.json",
+          "git_object": "8b2cfea5e204a26e4da00936bc1be03d534f73b1",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-temperatures.json"
+        },
+        "metal-fast-temperatures.csv": {
+          "origin_path": "evidence/metal-fast-temperatures.csv",
+          "git_object": "39431b298a5ec412e145a6107c56194e1a2c6338",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-temperatures.csv"
+        },
+        "metal-fast-temperatures-manifest.json": {
+          "origin_path": "evidence/metal-fast-temperatures-manifest.json",
+          "git_object": "d65c65ae9549c23d695d601c0c5eb2c7f9aacc39",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-temperatures-manifest.json"
+        },
+        "metal-final-audio-restore-receipt.json": {
+          "origin_path": "evidence/metal-final-audio-restore-receipt.json",
+          "git_object": "92991759842212d773568054da41894cf57db231",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-final-audio-restore-receipt.json"
+        },
+        "PHYSICAL-CAPTURES-METAL-FAST.zip": {
+          "origin_path": "evidence/PHYSICAL-CAPTURES-METAL-FAST.zip",
+          "git_object": "45053134d8a91098f6f816e202f73a11844a90a6",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/PHYSICAL-CAPTURES-METAL-FAST.zip"
+        },
+        "metal-fast-archive-receipt.json": {
+          "origin_path": "evidence/metal-fast-archive-receipt.json",
+          "git_object": "51ae02df79e16b1f7909ef551f99d63ef9285871",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-archive-receipt.json"
+        },
+        "DERIVED-ANALYSES-METAL-FAST.zip": {
+          "origin_path": "evidence/DERIVED-ANALYSES-METAL-FAST.zip",
+          "git_object": "40ad48dc1a831c8345dc0be4be27b75c36f1a301",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/DERIVED-ANALYSES-METAL-FAST.zip"
+        },
+        "derived-analyses-metal-fast-receipt.json": {
+          "origin_path": "evidence/derived-analyses-metal-fast-receipt.json",
+          "git_object": "eaf341944d7131eacbafd8036f0b28669937a24e",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/derived-analyses-metal-fast-receipt.json"
+        },
+        "DERIVED-ANALYSES-METAL-FAST.md": {
+          "origin_path": "evidence/DERIVED-ANALYSES-METAL-FAST.md",
+          "git_object": "6fe6abab424ecd1b8b2f8004ac61a302e755814d",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/DERIVED-ANALYSES-METAL-FAST.md"
+        },
+        "UNAPPROVED-SDR-METAL-FAST-IMAGES.zip": {
+          "origin_path": "evidence/UNAPPROVED-SDR-METAL-FAST-IMAGES.zip",
+          "git_object": "53768d2a9b685d21661475a36c224b4b806f1366",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/UNAPPROVED-SDR-METAL-FAST-IMAGES.zip"
+        },
+        "../tools/perf/SDR-METAL.md": {
+          "origin_path": "tools/perf/SDR-METAL.md",
+          "git_object": "c9cd53ff35bf0617b2677db5c2c3c032ac9425f2",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/tools/perf/SDR-METAL.md"
+        },
+        "../tools/perf/SDR-METAL-DUAL.md": {
+          "origin_path": "tools/perf/SDR-METAL-DUAL.md",
+          "git_object": "70b7a1872664f12ee19d90e6060cf63d0e100faa",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/tools/perf/SDR-METAL-DUAL.md"
+        },
+        "../tools/perf/SDR-METAL-ENVELOPE.md": {
+          "origin_path": "tools/perf/SDR-METAL-ENVELOPE.md",
+          "git_object": "cae8c4371a0bf8ae238f0b17d93b258e644b51aa",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/tools/perf/SDR-METAL-ENVELOPE.md"
+        },
+        "../tools/perf/SDR-METAL-DEMOD.md": {
+          "origin_path": "tools/perf/SDR-METAL-DEMOD.md",
+          "git_object": "1364dd3836fe42a4361047038f505600c367f110",
+          "canonical_url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/tools/perf/SDR-METAL-DEMOD.md"
+        }
+      }
+    },
+    "evidence/METAL-FAST-FINDINGS.json": {
+      "origin_path": "evidence/METAL-FAST-FINDINGS.json",
+      "sha256": "3f1bfbe056024e13651646eb6251353368284f09044949c20d48d13d97096ec6",
+      "bytes": 107921,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FAST-FINDINGS.json"
+    },
+    "evidence/METAL-FAST-FINDINGS.csv": {
+      "origin_path": "evidence/METAL-FAST-FINDINGS.csv",
+      "sha256": "c4bf8b44c00882f95cf151a597f7e89635e12a72b8998df516c22b126d3eb3b7",
+      "bytes": 51696,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FAST-FINDINGS.csv"
+    },
+    "evidence/METAL-FAST-FINDINGS-MANIFEST.json": {
+      "origin_path": "evidence/METAL-FAST-FINDINGS-MANIFEST.json",
+      "sha256": "884cecf5ebedae2881534a542e2b5702d03da61af80f842d3da2e63ceeb98bf2",
+      "bytes": 8817,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/METAL-FAST-FINDINGS-MANIFEST.json"
+    },
+    "evidence/metal-fast-archive-receipt.json": {
+      "origin_path": "evidence/metal-fast-archive-receipt.json",
+      "sha256": "5bb2c54c05e1ffdf0b49e3ea364ee07cc50775b3b54ae657bc0f382369ed7db7",
+      "bytes": 2061,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-archive-receipt.json"
+    },
+    "evidence/derived-analyses-metal-fast-receipt.json": {
+      "origin_path": "evidence/derived-analyses-metal-fast-receipt.json",
+      "sha256": "7b25263b22be2bc9ec04f183ba83196581669a703180d46748a7d88ce09ab459",
+      "bytes": 3178,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/derived-analyses-metal-fast-receipt.json"
+    },
+    "evidence/derived-metal-fast-publication-manifest.json": {
+      "origin_path": "evidence/derived-metal-fast-publication-manifest.json",
+      "sha256": "e3658cc734c72b5c5566956278282661a42d708e9fb2aa2fabd9ba17eaabd087",
+      "bytes": 977,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/derived-metal-fast-publication-manifest.json"
+    },
+    "evidence/metal-fast-temperatures.csv": {
+      "origin_path": "evidence/metal-fast-temperatures.csv",
+      "sha256": "8f231abd7a0de13d6ce2c445f2ec80ae326e47b5431efb49eb446d7fe43eae22",
+      "bytes": 201162,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-temperatures.csv"
+    },
+    "evidence/metal-fast-temperatures.json": {
+      "origin_path": "evidence/metal-fast-temperatures.json",
+      "sha256": "e3054fc174e1d5b95cc89df6c2fa5fc2632c4eddaeeb05fadf7dab2f4cf4aa16",
+      "bytes": 4427,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-temperatures.json"
+    },
+    "evidence/metal-fast-temperatures-manifest.json": {
+      "origin_path": "evidence/metal-fast-temperatures-manifest.json",
+      "sha256": "73dc35e958fe1390a132789a9ba3039a31eb99abe5c74c9adf17c7bd386fd3ce",
+      "bytes": 999,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-temperatures-manifest.json"
+    },
+    "evidence/metal-fast-image-review.json": {
+      "origin_path": "evidence/metal-fast-image-review.json",
+      "sha256": "3498d187b5a1d858eecc5ef1d056532eb4d19c53a4e456613f330bcde585f3f2",
+      "bytes": 9151,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-image-review.json"
+    },
+    "evidence/metal-fast-bundle-receipt.json": {
+      "origin_path": "evidence/metal-fast-bundle-receipt.json",
+      "sha256": "849670b7533d0af4adb75e48086f0327c1ca24576322ffe54044c0788de25b7e",
+      "bytes": 4987,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-bundle-receipt.json"
+    },
+    "evidence/metal-fast-flash-receipt.json": {
+      "origin_path": "evidence/metal-fast-flash-receipt.json",
+      "sha256": "036247e0689d1098b130ea77bcddbc7c64c6ce8823efd62cd4adbdfffc6868e9",
+      "bytes": 13630,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-fast-flash-receipt.json"
+    },
+    "evidence/metal-final-audio-restore-receipt.json": {
+      "origin_path": "evidence/metal-final-audio-restore-receipt.json",
+      "sha256": "1f6921acbc5bd8922100d1680a18dd9b015a7c55cc0fe42c9ceb0ce2e0c81139",
+      "bytes": 14675,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/metal-final-audio-restore-receipt.json"
+    },
+    "evidence/ci-e8b4c8a.json": {
+      "origin_path": "evidence/ci-e8b4c8a.json",
+      "sha256": "6d6cb1f0a5d267f4083514f4ec99fd1f691dd3ac3af6708990f60cd9e3966704",
+      "bytes": 913,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/ci-e8b4c8a.json"
+    },
+    "evidence/windows-package-receipt.json": {
+      "origin_path": "evidence/windows-package-receipt.json",
+      "sha256": "0013a63a9eb1575da7fa3fdd922b0714a19754a9bc4c07a1227d41393c9270ad",
+      "bytes": 2913,
+      "url": "https://github.com/techrote/cyd-diviner/blob/28aa418c4b809a284cfbd298fe07fd35913ceea9/evidence/windows-package-receipt.json"
+    }
+  }
+}
