@@ -2,7 +2,7 @@ name: WiDAC independent foundation
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, codex/sdr-prototype-record]
   workflow_dispatch:
 permissions:
   contents: read
@@ -109,7 +109,6 @@ jobs:
           - {project: experiments/sdr/tx, target: esp32, app: cyd_sdr_tx_probe}
     env:
       IDF_SHA: b774170ff46c393eeb5e495ea37936038d3f4f4f
-      IDF_TOOLS_PATH: ${{ runner.temp }}/idf-tools
       PROJECT: ${{ matrix.project }}
       TARGET: ${{ matrix.target }}
       APP: ${{ matrix.app }}
@@ -121,6 +120,7 @@ jobs:
           persist-credentials: false
       - name: Fetch exact ESP-IDF and submodules
         run: |
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/idf-tools"
           sdk="$RUNNER_TEMP/esp-idf"
           git init -q "$sdk"
           git -C "$sdk" remote add origin https://github.com/espressif/esp-idf.git
@@ -131,6 +131,7 @@ jobs:
           "$sdk/install.sh" "$TARGET"
       - name: Compile and collect build-only artifacts
         run: |
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/idf-tools"
           sdk="$RUNNER_TEMP/esp-idf"
           source "$sdk/export.sh"
           idf.py -C "$PROJECT" -B "$RUNNER_TEMP/widac-build" -D IDF_TARGET="$TARGET" build
