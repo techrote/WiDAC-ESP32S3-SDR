@@ -23,9 +23,10 @@ The unpaced store loop and received alternating envelope show that the generic
 paced benchmark's approximately 1 MHz software limit is not the final RF question.
 The frozen isolated paced loop now precomputes timing, preserves source order,
 reports achieved rate and overload, and verifies source memory through PHY
-startup and execution checkpoints. Its physical tests against independent native
-captures and known payloads remain pending. Store rate, envelope periodicity,
-decoded payload rate and usable audio rate remain distinct measurements.
+startup and execution checkpoints. Its follow-up physical campaign against
+independent native captures and known payloads is in progress; closed comparisons
+are pending recording here. Store rate, envelope periodicity, decoded payload
+rate and usable audio rate remain distinct measurements.
 
 The 16,380-word RX aperture gives only about 1.024/0.410/0.205 ms at nominal
 16/40/80 MS/s. A faster decoder cannot make these snapshots evidence of sustained

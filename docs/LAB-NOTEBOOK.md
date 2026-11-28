@@ -19,8 +19,20 @@ hashes remain in the closed Diviner evidence archives.
 | Swapped framed attempt 1 | Third attempted COM22 USB body lost exactly 64 bytes; separate `metal read` recovered retained body with original CRC `eee3bd48`. | Original failed attempt stays FAILED. Recovery is USB-only export of the same buffer, not another RF acquisition. |
 | Swapped framed attempt 2 | `metal-dual-framed-wifi-swapped-02`: 30 completed exposures with settings/upload pairs matched before/after. | Header-bearing windows COM22 18→13/30, COM23 5→16/30; received domains differ, so pooled BER cannot rank boards. |
 | New checked source | Snapshot `9ce79786cd826c5eabf375ef301b3320a6b23d1f` includes explicit receive enable and checked deferred TX USB serialization. | Source/host/compile scope only in this record. The old `3b4161` physical receipts cannot validate the new code. |
-| 2026-11-28 source freeze | Imported 122 source/support/license files from Diviner `e8b4c8a9f5073db86706f9cebbaefb0476549ef6`, including fast/source-integrity `b33e512` and native demodulation. | Exact Git-object copies. The `7143b8ff…` demodulator matches the earlier physical-IQ analysis tool; new firmware execution remains NOT RUN in this record. |
+| 2026-11-28 source freeze | Imported 122 source/support/license files from Diviner `e8b4c8a9f5073db86706f9cebbaefb0476549ef6`, including fast/source-integrity `b33e512` and native demodulation. | Exact Git-object copies. The `7143b8ff…` demodulator matches the earlier physical-IQ analysis tool. At this source-only checkpoint, new firmware execution was NOT RUN; the later follow-up below is separate. |
 | Frozen fast/source-integrity host checks | 77 SDR Python tests, 18,325,941 schedule-oracle checks across 41,048 schedules, 105 actual-loop fake scenarios, 982 source-policy checks and 20 output scenarios pass. | Host/math/fake-driver scope only. The word-preserving overload policy, CRC checkpoints and receipt validation now have reproducible implementations; target timing, RF payload and new-image identity require a separate physical cohort. |
+| 2026-11-28 approved physical follow-up | The owner-approved updated applications are now running the next hardware campaign under the parent mission. | IN PROGRESS. Closed analyses, exact image receipts and origin publication commit are pending recording here. This status is not a provisional RF or payload performance conclusion. |
+
+## Follow-up evidence awaiting closure and publication
+
+| Record to append | Required provenance / interpretation |
+| --- | --- |
+| New firmware cohort | Exact reviewed image hashes and verified runtime identities, distinct from the original `3b4161` images. |
+| Direct-PHY RX reference | Terminal capture/analysis receipts; nominal horizon, observed completion, no-export and deferred-export scopes kept separate. |
+| Fast / generic / unpaced rates | Complete source-integrity, checked-output and applicable fast-clock receipts; achieved software rates separate from independent native envelope observations. |
+| Framed payload comparison | Closed native inputs, fixed demodulator/core identities and declared trials; accepted header/frame/bit denominators, cropped boundaries and missing/failed domains retained. |
+| Compatibility / controls | Separate target/configuration cohort and terminal status; no conclusions from an active or partial campaign. |
+| Temperature | Explicit sensor-enabled/disabled scope and lifecycle status; no inferred Celsius or stress result from absent readings. |
 
 ## Record maintenance rule
 

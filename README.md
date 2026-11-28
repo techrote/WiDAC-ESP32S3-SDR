@@ -14,7 +14,7 @@ Diviner's existing application stays in its original repository.
 | --- | --- |
 | [Prototype inventory](docs/PROTOTYPES.md) | What is implemented, where it runs, and its limitations |
 | [Physical measurements](docs/MEASUREMENTS.md) | Actual RF observations, acquisition failures and position comparison |
-| [Lab notebook](docs/LAB-NOTEBOOK.md) | Source/image cohorts and decisions, including work awaiting execution |
+| [Lab notebook](docs/LAB-NOTEBOOK.md) | Source/image cohorts, decisions and active follow-up work |
 | [Build and host checks](docs/BUILD.md) | Reproduce source/model checks without opening devices |
 | [Research directions](docs/RESEARCH-DIRECTIONS.md) | DSP roundtrips, audio/control, video and deliberately imperfect one-bit audio |
 | [Evidence index](evidence/README.md) | Structured results and original raw archive checksums |
@@ -31,7 +31,8 @@ Physical results retain their **original Diviner source commits and exact image
 hashes**. A new WiDAC source commit does not identify firmware used for an old
 measurement. The current 122-file source snapshot comes from Diviner commit
 `e8b4c8a9f5073db86706f9cebbaefb0476549ef6`, including the fast rational-clock TX,
-source-buffer integrity checks and native-IQ host demodulator. The newer
-receive-enable, checked-output, fast and source-integrity firmware paths have
-no physical results in this record. See the cohort table before comparing code
-with measurements.
+source-buffer integrity checks and native-IQ host demodulator. A separately
+approved physical follow-up with these firmware paths is now in progress. Its
+closed analyses and receipts have not yet been imported; the recorded numerical
+findings still describe the earlier cohort. See the cohort table before comparing
+code with measurements.
