@@ -20,7 +20,7 @@ These are original images, not builds from this WiDAC checkout.
 | Native framed 1.104 Mbaud | Headers in all 3 windows on both RX; COM22 6/1,280, COM23 39/1,792 bit errors. | Same conditional scope; actual generic loop pacing has skips. Some exact payloads, some errors. |
 | Native framed 2.208 Mbaud paced | No matching headers in the original cohort. | Payload BER and fidelity remain unknown. Generic TX software overload prevents treating this as the radio's limit. |
 | Native unpaced framed trials | Some matching headers, selected payload BER around 25–35%. | Header acquisition alone is not clean multichannel audio. Fixed clock trials retained; no payload-based clock selection. |
-| Swapped receiver positions | Header-bearing windows COM22 18→13/30, COM23 5→16/30; median native code power COM22 7,182.8→2,128.8, COM23 220.9→15,343.7. | Thirty settings/upload pairs match before/after. Signal advantage follows placement; no brand ranking and no pooled BER ranking across changed received domains. |
+| Swapped receiver positions | Header-bearing windows COM22 18→13/30, COM23 5→16/30; median native code power COM22 7,182.8→2,128.8, COM23 220.9→15,343.7. | Thirty settings/upload pairs match before/after. Signal advantage reverses after the swap; position alone is not causally isolated. No brand ranking or pooled BER ranking across changed received domains. |
 
 Full denominators, cases, failed attempts and hashes are in the
 [evidence index](../evidence/README.md). The initial native framed cohort has 47

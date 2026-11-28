@@ -6,10 +6,13 @@
 | Initial classic ESP32 TX | [tx_probe.c](../experiments/sdr/tx/main/tx_probe.c) | Finite tone/API and RAM-helper stimulus; original physical source `bb34b3c27c4c8388956bb05a8a5280d7a2c687a2`. |
 | Continuous IQ RX preparation | [prepare_rx.py](../experiments/sdr/prepare_rx.py) | Separate licensed upstream receiver, bounded spectrum workspace, owner NVS erase removed; physical captures were host-streamed IQ, with explicit USB losses. |
 | Isolated classic TX | [classic probe](../experiments/sdr-metal/tx/README.md) | Separate headless app, preallocated timing data and finite gated/ASK/API/RAM experiments. Its source is available; the three-S3 cohort is not a physical execution of this classic target. |
-| Isolated S3 TX | [S3 probe](../experiments/sdr-metal/tx-s3/README.md) | Actual `3b4161` image used direct PHY and gate/API/RAM tests. The copied `9ce7978` source contains a newer checked USB serializer, not physically validated in the initial cohort. |
+| Isolated S3 TX | [S3 probe](../experiments/sdr-metal/tx-s3/README.md) | Actual `3b4161` image used direct PHY and gate/API/RAM tests. The copied `e8b4c8a` source contains newer checked USB, fast and source-integrity paths; those have no physical execution in this record. |
+| Fast paced S3 TX | [rational-clock contract](../tools/perf/SDR-METAL-FAST.md), [schedule helper](../experiments/sdr-metal/tx-s3/main/fast_schedule.h) | IRQ-enabled, trace-free IRAM loop consumes each source word in order. Precomputed deltas and per-ring carry remove per-word division; overload slows output or leaves an unsent tail. Host mathematical oracle and actual-body fakes pass; physical timing/payload tests NOT RUN. |
+| TX source-buffer integrity | [checkpoint contract](../tools/perf/SDR-METAL-SOURCE-INTEGRITY.md) | Uploaded packed bytes, intended words and rational delta ring are checked across radio/tone startup, timed loop and teardown. Host computes independent expected mappings. Checkpoint CRCs do not exclude transient changes or attest the physical waveform. |
 | Native S3 RX snapshots | [snapshot probe](../experiments/sdr-metal/rx/README.md) | Native I10/−Q10 plus metadata, 16,380 words, nominal 16/40/80 MS/s. Physical `3b4161` results used WiFi_NULL. The copied later direct receive-enable change is separate and unexecuted. |
 | One TX / two independent receivers | [dual capture](../tools/perf/SDR-METAL-DUAL.md) | Finite exposures, exact source/image identities, strict TX terminal and RX body/CRC/canary checks. Failed USB/TX records stay failed. |
 | Native/envelope analysis | [metal analysis](../tools/perf/sdr_metal_analyze.py), [envelope policy](../tools/perf/SDR-METAL-ENVELOPE.md) | Offline transforms of retained native words. Nominal-clock spectra and code power are not calibrated RF power or a bandwidth limit. |
+| Native framed demodulation | [demodulator](../tools/perf/sdr_metal_demod.py), [selection policy](../tools/perf/SDR-METAL-DEMOD.md) | Exact committed copy of the `7143b8ff…` tool used for the recorded `3b4161` native-IQ analyses. Fixed declared clock trials; candidate selection uses matching headers/configuration then training fit, never payload BER or quality. |
 | Tiny digital PCM / packetized PDM core | [perf_audio_core.h](../src/perf_audio_core.h), [core](../src/perf_audio_core.cpp), [host tests](../tools/perf/test_audio_core.cpp) | Portable CRC/framing, fragmentation, bounded receive assembly/playout and concealment, plus continuous-bit impairment models. Actual ESP-NOW integration remains in Diviner. Packetized PDM is not continuous SDR. |
 
 The complete ESP-NOW firmware integration remains linked to
@@ -36,10 +39,19 @@ precomputed ring faster does not establish live generation at that rate. Frame
 gaps need a future streaming clock/buffer/erasure policy; batch concatenation is
 not an implemented continuous audio output.
 
-## Pending implementation updates
+## Current source freeze and pending physical work
 
-Native framed demodulation tooling and an S3 paced TX loop designed to retain
-every source word are being finalized in the original mission. They are not
-copied from a changing worktree. A later import must pin their final source,
-host checks, images and separate physical cohort. No test of the older loop is
-evidence that the new loop or receive-enable path works on hardware.
+The current source snapshot is Diviner commit
+`e8b4c8a9f5073db86706f9cebbaefb0476549ef6`, following fast/source-integrity
+commit `b33e512` and adding the native framed host demodulator. Every copied
+file came from that immutable Git tree, not a changing worktree. The host
+demodulator's full SHA256 is
+`7143b8ffd4bc1397d15187eed4ecde51a090a9c383ce624600ac441133c8ab3f`,
+matching the original analysis receipts.
+
+New firmware images and their physical fast/source-integrity/receive-enable
+cohort remain pending. No test of the older loop is evidence that those paths
+work on hardware. The [initial host check record](../evidence/record-host-checks.json)
+identifies the earlier `9ce7978` snapshot; the
+[frozen-source update checks](../evidence/record-host-checks-e8b4c8a.json) identify
+the current one.

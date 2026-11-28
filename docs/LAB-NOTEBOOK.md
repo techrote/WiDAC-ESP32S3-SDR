@@ -19,7 +19,8 @@ hashes remain in the closed Diviner evidence archives.
 | Swapped framed attempt 1 | Third attempted COM22 USB body lost exactly 64 bytes; separate `metal read` recovered retained body with original CRC `eee3bd48`. | Original failed attempt stays FAILED. Recovery is USB-only export of the same buffer, not another RF acquisition. |
 | Swapped framed attempt 2 | `metal-dual-framed-wifi-swapped-02`: 30 completed exposures with settings/upload pairs matched before/after. | Header-bearing windows COM22 18→13/30, COM23 5→16/30; received domains differ, so pooled BER cannot rank boards. |
 | New checked source | Snapshot `9ce79786cd826c5eabf375ef301b3320a6b23d1f` includes explicit receive enable and checked deferred TX USB serialization. | Source/host/compile scope only in this record. The old `3b4161` physical receipts cannot validate the new code. |
-| Fast paced TX / native demod tool | Development continues in Diviner; awaiting immutable source freeze and subsequent execution cohort. | Pending import. No copied dirty fast source and no manufactured physical result. |
+| 2026-11-28 source freeze | Imported 122 source/support/license files from Diviner `e8b4c8a9f5073db86706f9cebbaefb0476549ef6`, including fast/source-integrity `b33e512` and native demodulation. | Exact Git-object copies. The `7143b8ff…` demodulator matches the earlier physical-IQ analysis tool; new firmware execution remains NOT RUN in this record. |
+| Frozen fast/source-integrity host checks | 77 SDR Python tests, 18,325,941 schedule-oracle checks across 41,048 schedules, 105 actual-loop fake scenarios, 982 source-policy checks and 20 output scenarios pass. | Host/math/fake-driver scope only. The word-preserving overload policy, CRC checkpoints and receipt validation now have reproducible implementations; target timing, RF payload and new-image identity require a separate physical cohort. |
 
 ## Record maintenance rule
 

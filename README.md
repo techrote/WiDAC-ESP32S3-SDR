@@ -29,7 +29,9 @@ arbitrary-IQ transmit capability or the radio's ultimate bandwidth.
 
 Physical results retain their **original Diviner source commits and exact image
 hashes**. A new WiDAC source commit does not identify firmware used for an old
-measurement. Source copies initially come from Diviner commit
-`9ce79786cd826c5eabf375ef301b3320a6b23d1f`; its receive-enable and checked-output
-changes have no physical results in this initial record. See the cohort table
-before comparing code with measurements.
+measurement. The current 122-file source snapshot comes from Diviner commit
+`e8b4c8a9f5073db86706f9cebbaefb0476549ef6`, including the fast rational-clock TX,
+source-buffer integrity checks and native-IQ host demodulator. The newer
+receive-enable, checked-output, fast and source-integrity firmware paths have
+no physical results in this record. See the cohort table before comparing code
+with measurements.

@@ -21,11 +21,11 @@ must be established independently.
 
 The unpaced store loop and received alternating envelope show that the generic
 paced benchmark's approximately 1 MHz software limit is not the final RF question.
-The next isolated paced loop should precompute timing, preserve source order,
-report achieved rate and overload, and verify source memory through PHY startup
-and execution. It must then be tested against independent native captures and
-known payloads. Store rate, envelope periodicity, decoded payload rate and usable
-audio rate remain distinct measurements.
+The frozen isolated paced loop now precomputes timing, preserves source order,
+reports achieved rate and overload, and verifies source memory through PHY
+startup and execution checkpoints. Its physical tests against independent native
+captures and known payloads remain pending. Store rate, envelope periodicity,
+decoded payload rate and usable audio rate remain distinct measurements.
 
 The 16,380-word RX aperture gives only about 1.024/0.410/0.205 ms at nominal
 16/40/80 MS/s. A faster decoder cannot make these snapshots evidence of sustained
@@ -36,5 +36,6 @@ measure thousands-of-microseconds source-to-sink latency.
 Matched hardware, placement and interference controls matter: the stronger
 receiver changed after the owner swapped positions. A future board comparison
 needs repeated position/orientation swaps and calibrated gain or an explicit
-uncalibrated scope. The current observation is a placement effect, not a brand
+uncalibrated scope. The stronger received code-domain signal reversed after the
+swap; position alone has not been causally isolated, and this is not a brand
 ranking.

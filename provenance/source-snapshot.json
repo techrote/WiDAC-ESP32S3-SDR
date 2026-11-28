@@ -1,7 +1,7 @@
 {
   "schema": "widac-source-snapshot/1",
   "origin_repository": "https://github.com/techrote/cyd-diviner",
-  "origin_commit": "9ce79786cd826c5eabf375ef301b3320a6b23d1f",
+  "origin_commit": "e8b4c8a9f5073db86706f9cebbaefb0476549ef6",
   "scope": "Focused source copy, not firmware/image attestation or physical execution",
   "files": {
     "LICENSES/Diviner-MIT.txt": {
@@ -9,777 +9,854 @@
       "git_blob": "dea4dc6f6ebd4579d1caae5bd061e68498547fb1",
       "sha256": "ebc50b5f0709592ca3e774d7780ce1e27ba6cee5f4ed4c4f1d064bcb43185273",
       "bytes": 1371,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/LICENSE"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/LICENSE"
     },
     "experiments/sdr-metal/PCM-HEAP-DIAGNOSTICS.md": {
       "origin_path": "experiments/sdr-metal/PCM-HEAP-DIAGNOSTICS.md",
       "git_blob": "d657de79af2eada1436cbb520189c70efb8415ff",
       "sha256": "96a34f25e9093c739769e43cb7ff1cf136cb3603b11a1bb16aabbe5bfd19d51f",
       "bytes": 2832,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/PCM-HEAP-DIAGNOSTICS.md"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/PCM-HEAP-DIAGNOSTICS.md"
     },
     "experiments/sdr-metal/rx/.gitignore": {
       "origin_path": "experiments/sdr-metal/rx/.gitignore",
       "git_blob": "a90ab6f1e57d5a9fe3aaea9fd04d8ffa937b11c3",
       "sha256": "a370698fd8ae586e80cfde658e272922e92d388c7b20aea357a8ca01804d0611",
       "bytes": 34,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/.gitignore"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/.gitignore"
     },
     "experiments/sdr-metal/rx/CMakeLists.txt": {
       "origin_path": "experiments/sdr-metal/rx/CMakeLists.txt",
       "git_blob": "a8dcbc56a62519d301b9ec4364759a4eefaacb3a",
       "sha256": "bc37d339396f99cd560929a954a19332425a92fbdd78cf8c27dba5c00c3e5dfc",
       "bytes": 196,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/CMakeLists.txt"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/CMakeLists.txt"
     },
     "experiments/sdr-metal/rx/POWER-INIT-VALIDATION.json": {
       "origin_path": "experiments/sdr-metal/rx/POWER-INIT-VALIDATION.json",
       "git_blob": "0e2c817a8b3c12cdaa667b6c4611f18bf988b627",
       "sha256": "99dd9b09d5e68afd690759e28ed40dc7e4664c5b221986fc05eb45fb399ea453",
       "bytes": 4446,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/POWER-INIT-VALIDATION.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/POWER-INIT-VALIDATION.json"
     },
     "experiments/sdr-metal/rx/README.md": {
       "origin_path": "experiments/sdr-metal/rx/README.md",
       "git_blob": "42d363af3fe22f1b332c33c192a6ba92501b38c6",
       "sha256": "510eaad68021344bd517a3d49fa818f15bccf91081e7ac6f033c9c1f5601c9b0",
       "bytes": 16207,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/README.md"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/README.md"
     },
     "experiments/sdr-metal/rx/RX-ENABLE-VALIDATION.json": {
       "origin_path": "experiments/sdr-metal/rx/RX-ENABLE-VALIDATION.json",
       "git_blob": "3d0fac93d610093ef2801de8229b6c0d2e9e89a4",
       "sha256": "ccecab4a47f02a887751912e3ab2f658af6750a42644ce0e7a6023faca950719",
       "bytes": 5657,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/RX-ENABLE-VALIDATION.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/RX-ENABLE-VALIDATION.json"
     },
     "experiments/sdr-metal/rx/TEMPERATURE-VALIDATION.json": {
       "origin_path": "experiments/sdr-metal/rx/TEMPERATURE-VALIDATION.json",
       "git_blob": "a408f239f5ae86eb6c5a9b2fb507686197a7381f",
       "sha256": "d8a7891980eea049e4c88dda1d753b4f0b910418b1f40558860556a69877b38c",
       "bytes": 3095,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/TEMPERATURE-VALIDATION.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/TEMPERATURE-VALIDATION.json"
     },
     "experiments/sdr-metal/rx/VALIDATION.json": {
       "origin_path": "experiments/sdr-metal/rx/VALIDATION.json",
       "git_blob": "38c5f4e030ff3a5f377630829333b8d8bba48f5c",
       "sha256": "6914228fab18cacfc486add1c342f6907ea1723ffdfd2fd8fd1413b41a85fb79",
       "bytes": 5118,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/VALIDATION.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/VALIDATION.json"
     },
     "experiments/sdr-metal/rx/build.ps1": {
       "origin_path": "experiments/sdr-metal/rx/build.ps1",
       "git_blob": "4f4f73436ff87e45d98972b49107919fab79a1ba",
       "sha256": "06061bf9c9a5372be285ad2cb062363e5356ae1b463efeae0e8c0933158e3e15",
       "bytes": 950,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/build.ps1"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/build.ps1"
     },
     "experiments/sdr-metal/rx/main/CMakeLists.txt": {
       "origin_path": "experiments/sdr-metal/rx/main/CMakeLists.txt",
       "git_blob": "2d027008d56a30dd68124cd3dd10f29cb60ce142",
       "sha256": "335e895216f364807d82572fb289d6561c50133541a02f740c461e22778ddf92",
       "bytes": 1751,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/main/CMakeLists.txt"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/main/CMakeLists.txt"
     },
     "experiments/sdr-metal/rx/main/gain_diagnostics.h": {
       "origin_path": "experiments/sdr-metal/rx/main/gain_diagnostics.h",
       "git_blob": "08a41bf2480d6bc0398499b29ca590fae1050638",
       "sha256": "56cfcb431783e32b8fe1122c8f5af54d497a306f157a904746a7a9a7a9e7f700",
       "bytes": 507,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/main/gain_diagnostics.h"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/main/gain_diagnostics.h"
     },
     "experiments/sdr-metal/rx/main/main.c": {
       "origin_path": "experiments/sdr-metal/rx/main/main.c",
       "git_blob": "6089b4d494309475ea4482816d864be6a96d2470",
       "sha256": "04999c1f83a18e159fecd0e73dec2ce204a6ab0aac8099e646e5060e73c73d3e",
       "bytes": 22714,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/main/main.c"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/main/main.c"
     },
     "experiments/sdr-metal/rx/main/snapshot.c": {
       "origin_path": "experiments/sdr-metal/rx/main/snapshot.c",
       "git_blob": "06635342c01a214b7a96a5bd498fbc02fc115273",
       "sha256": "5824b99b8943d73304b8bb80fc10f397c893212b16396a255fffbcca991941bd",
       "bytes": 8234,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/main/snapshot.c"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/main/snapshot.c"
     },
     "experiments/sdr-metal/rx/main/snapshot.h": {
       "origin_path": "experiments/sdr-metal/rx/main/snapshot.h",
       "git_blob": "552e2d8e78ce88fb06e64bdd3eaa434c47158dad",
       "sha256": "bb0acc2fe1d4888e71f77690a0a6913a98f274a066fb4b2f11c9ea27d010ad04",
       "bytes": 1243,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/main/snapshot.h"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/main/snapshot.h"
     },
     "experiments/sdr-metal/rx/main/source_identity.h.in": {
       "origin_path": "experiments/sdr-metal/rx/main/source_identity.h.in",
       "git_blob": "0870844e057ef44fa2f993c8f233cdb25adf5918",
       "sha256": "8bcbfa3b727fc61862b3a08eff909b38a8e8f354de1d061fad2c6686c8e8a5cc",
       "bytes": 137,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/main/source_identity.h.in"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/main/source_identity.h.in"
     },
     "experiments/sdr-metal/rx/main/sram_guard.ld": {
       "origin_path": "experiments/sdr-metal/rx/main/sram_guard.ld",
       "git_blob": "2866054ad1e26192588b73da9af7c416bb1f3c24",
       "sha256": "9e27e65bf31a6acc94582420efcd45d9beef7d4f3ab4a82d1ad4ed0dded9f9e1",
       "bytes": 285,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/main/sram_guard.ld"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/main/sram_guard.ld"
     },
     "experiments/sdr-metal/rx/partitions.csv": {
       "origin_path": "experiments/sdr-metal/rx/partitions.csv",
       "git_blob": "1cbbf086461f3f120bebb234b69c285f1ff79394",
       "sha256": "453dca502d9f8c84575e66e3e61b1a27d5005acf9d4ae30a83f9a19a3db25e4a",
       "bytes": 141,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/partitions.csv"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/partitions.csv"
     },
     "experiments/sdr-metal/rx/sdkconfig.defaults": {
       "origin_path": "experiments/sdr-metal/rx/sdkconfig.defaults",
       "git_blob": "806629f83d3d47971a925b0c7bf85c641f0fd651",
       "sha256": "e80e235ec98ba3a0c66a2639ca604897ffb61fb770c62618456d5d9fbd0915a8",
       "bytes": 708,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/sdkconfig.defaults"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/sdkconfig.defaults"
     },
     "experiments/sdr-metal/rx/test_gain_diagnostics_host.py": {
       "origin_path": "experiments/sdr-metal/rx/test_gain_diagnostics_host.py",
       "git_blob": "30129a291c62a59a342cd35f2efe6c3ecb13110e",
       "sha256": "75b1e70a18c157358205992573fe74c3af270f0e5b0e339e58c82856e0dc3a81",
       "bytes": 6144,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/test_gain_diagnostics_host.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/test_gain_diagnostics_host.py"
     },
     "experiments/sdr-metal/rx/test_init_host.py": {
       "origin_path": "experiments/sdr-metal/rx/test_init_host.py",
       "git_blob": "0752af0e7054f32b50233b457a92c8ed9e58abcc",
       "sha256": "9722face6f9df17e760148ce798166c91d8c27be33177eb96a254175d1e6c2b9",
       "bytes": 7682,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/test_init_host.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/test_init_host.py"
     },
     "experiments/sdr-metal/rx/test_output_bounds.py": {
       "origin_path": "experiments/sdr-metal/rx/test_output_bounds.py",
       "git_blob": "313b641df7f81e4b0d5e0924868e01fc1feecbbc",
       "sha256": "93517ac82779720134bf19e2a12615e427100f588ac2634fde444ec4c84f1fa3",
       "bytes": 1948,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/test_output_bounds.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/test_output_bounds.py"
     },
     "experiments/sdr-metal/rx/test_snapshot_host.py": {
       "origin_path": "experiments/sdr-metal/rx/test_snapshot_host.py",
       "git_blob": "39267e7dfcd8c6c0a7d692dfb4d9c439789522c3",
       "sha256": "13210337d0e03d0f4e643dd483d157a81533b770823d6804ae416360d4270aa1",
       "bytes": 7484,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/test_snapshot_host.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/test_snapshot_host.py"
     },
     "experiments/sdr-metal/rx/test_temperature_host.py": {
       "origin_path": "experiments/sdr-metal/rx/test_temperature_host.py",
       "git_blob": "d385e800e3f2b5f3fccfeefda676d92ab3c66904",
       "sha256": "f262e0c204dac6c8b7d77b35cf9add4e07a0d4154d7dfee5bb86a7d14751eed7",
       "bytes": 4990,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/test_temperature_host.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/test_temperature_host.py"
     },
     "experiments/sdr-metal/rx/vendor/esp-sdr/LICENSE": {
       "origin_path": "experiments/sdr-metal/rx/vendor/esp-sdr/LICENSE",
       "git_blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "bytes": 35149,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/vendor/esp-sdr/LICENSE"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/vendor/esp-sdr/LICENSE"
     },
     "experiments/sdr-metal/rx/vendor/esp-sdr/PROVENANCE.json": {
       "origin_path": "experiments/sdr-metal/rx/vendor/esp-sdr/PROVENANCE.json",
       "git_blob": "9d32370f170f7e5c8594c53f10626f326412b853",
       "sha256": "abf1e94d71febc04ce56dd97214cad3c6c362ec4a35024b4bd657e13d38ceef4",
       "bytes": 2122,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/vendor/esp-sdr/PROVENANCE.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/vendor/esp-sdr/PROVENANCE.json"
     },
     "experiments/sdr-metal/rx/vendor/esp-sdr/rx_calibration_state.c": {
       "origin_path": "experiments/sdr-metal/rx/vendor/esp-sdr/rx_calibration_state.c",
       "git_blob": "4c907facf026699d4be53276bc1e617b2426e926",
       "sha256": "b636eaf6b234c580c124c201b008ea3d276d423fe546786b34d400c6e30a8735",
       "bytes": 4837,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/vendor/esp-sdr/rx_calibration_state.c"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/vendor/esp-sdr/rx_calibration_state.c"
     },
     "experiments/sdr-metal/rx/vendor/esp-sdr/rx_gain_force.h": {
       "origin_path": "experiments/sdr-metal/rx/vendor/esp-sdr/rx_gain_force.h",
       "git_blob": "9be8730f8f33dd8d2f3e40d466d5967b2253a424",
       "sha256": "879c74193af509446ce64b2f487df7a035029b6ad608fa426ba256db8e1d85a7",
       "bytes": 664,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/vendor/esp-sdr/rx_gain_force.h"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/vendor/esp-sdr/rx_gain_force.h"
     },
     "experiments/sdr-metal/rx/vendor/esp-sdr/rx_gain_verify.c": {
       "origin_path": "experiments/sdr-metal/rx/vendor/esp-sdr/rx_gain_verify.c",
       "git_blob": "499ecf48592aa42f76862f5f90cbe0bf9c944b45",
       "sha256": "85e8522c8fbcc680dc770a53fbe82162891166af56ad9d52db343a9c65fcb230",
       "bytes": 4341,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/vendor/esp-sdr/rx_gain_verify.c"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/vendor/esp-sdr/rx_gain_verify.c"
     },
     "experiments/sdr-metal/rx/vendor/esp-sdr/rx_lo.h": {
       "origin_path": "experiments/sdr-metal/rx/vendor/esp-sdr/rx_lo.h",
       "git_blob": "01247d8705bb0edf723c74439875967c5416e785",
       "sha256": "8ff2a0871a8ed6a5db11b79180381ee966fc64aeea115c154ae3430ab70feaea",
       "bytes": 2420,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/vendor/esp-sdr/rx_lo.h"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/vendor/esp-sdr/rx_lo.h"
     },
     "experiments/sdr-metal/rx/vendor/esp-sdr/rx_recalibration.c": {
       "origin_path": "experiments/sdr-metal/rx/vendor/esp-sdr/rx_recalibration.c",
       "git_blob": "5704d17c1cea3ae025535d6346e8b0578215f811",
       "sha256": "dae0ab7bf554dc2c897eaf90f1416990a7bce800401423d956a4802719265dba",
       "bytes": 8003,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/vendor/esp-sdr/rx_recalibration.c"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/vendor/esp-sdr/rx_recalibration.c"
     },
     "experiments/sdr-metal/rx/vendor/esp-sdr/rx_recalibration.h": {
       "origin_path": "experiments/sdr-metal/rx/vendor/esp-sdr/rx_recalibration.h",
       "git_blob": "2b080c33a3e8da4d08f0e9859acbb861edec3a3f",
       "sha256": "0e5abc0f88bfcd9404edf6698ba910df72d91b998b1cbf3d4ae2e86f32757959",
       "bytes": 924,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/rx/vendor/esp-sdr/rx_recalibration.h"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/rx/vendor/esp-sdr/rx_recalibration.h"
     },
     "experiments/sdr-metal/test_tx_lifecycle.py": {
       "origin_path": "experiments/sdr-metal/test_tx_lifecycle.py",
       "git_blob": "0338ba6aa1e8db2c74f5f6031de27b17c4d8c73d",
       "sha256": "7fa96e1f40b82888c1f3a41657cc7176c9a9e413b97cdad66c71ef4e8b626911",
       "bytes": 5356,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/test_tx_lifecycle.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/test_tx_lifecycle.py"
     },
     "experiments/sdr-metal/tx-s3/.gitignore": {
       "origin_path": "experiments/sdr-metal/tx-s3/.gitignore",
       "git_blob": "a90ab6f1e57d5a9fe3aaea9fd04d8ffa937b11c3",
       "sha256": "a370698fd8ae586e80cfde658e272922e92d388c7b20aea357a8ca01804d0611",
       "bytes": 34,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/.gitignore"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/.gitignore"
     },
     "experiments/sdr-metal/tx-s3/CMakeLists.txt": {
       "origin_path": "experiments/sdr-metal/tx-s3/CMakeLists.txt",
       "git_blob": "38f113acadbb7a32c28b03b0a2a1c87722c24358",
       "sha256": "2a36e7aac27a0e250eb83d9dbfca2a946774535a1956728e3354a186c489273b",
       "bytes": 116,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/CMakeLists.txt"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/CMakeLists.txt"
     },
     "experiments/sdr-metal/tx-s3/README.md": {
       "origin_path": "experiments/sdr-metal/tx-s3/README.md",
-      "git_blob": "9c05a7ba36bf5cac5d46b274cecc3308cc47e336",
-      "sha256": "78df779ecc1cfe440c18cfe67cd276feb90ad12f093d5db0d1a604549d10e4b9",
-      "bytes": 6988,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/README.md"
+      "git_blob": "f7a38c789ef5f549dce247d9bfc24ca44bcc68a6",
+      "sha256": "3b1a6ab70807b24db96637176bdf9aa287c3eaa78d55f55461968dab8df7b865",
+      "bytes": 12602,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/README.md"
     },
     "experiments/sdr-metal/tx-s3/build.ps1": {
       "origin_path": "experiments/sdr-metal/tx-s3/build.ps1",
       "git_blob": "6f01ac28421ec9cdc4673cd5550a3e8266897142",
       "sha256": "f511ae35f8a677e5a13e961f53d831da3b1b433d0f69723cbcde9cb0330c9a5c",
       "bytes": 1262,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/build.ps1"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/build.ps1"
     },
     "experiments/sdr-metal/tx-s3/main/CMakeLists.txt": {
       "origin_path": "experiments/sdr-metal/tx-s3/main/CMakeLists.txt",
-      "git_blob": "0b80c2a5a506da405a0932c126bf699468c6c1f6",
-      "sha256": "cc2e42886d272097e52a88c25b916b30b424380ffb8e15a6abaea492109f53f1",
-      "bytes": 892,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/main/CMakeLists.txt"
+      "git_blob": "1b246cb933f07608eddd81e66a4e14df0774f372",
+      "sha256": "3ef497c29d0d03cb9364f6cc25273be15b21db839bbbd2ea98f3455a652a136e",
+      "bytes": 1038,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/main/CMakeLists.txt"
+    },
+    "experiments/sdr-metal/tx-s3/main/fast_schedule.h": {
+      "origin_path": "experiments/sdr-metal/tx-s3/main/fast_schedule.h",
+      "git_blob": "c2c3b08f9910d6ed33c3337457c9ac3c94c816a8",
+      "sha256": "4105bfc13af1768922ba9c58ca626257a1bc207ff599059e48b6e70dd4c0b7c7",
+      "bytes": 1991,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/main/fast_schedule.h"
     },
     "experiments/sdr-metal/tx-s3/main/metal_words.h": {
       "origin_path": "experiments/sdr-metal/tx-s3/main/metal_words.h",
       "git_blob": "5f343c18ae8f291d332370e7e68f5f9dcc6d2530",
       "sha256": "7670a89f1f1f6a807dc6420d49fdf53abbb7e52536b0c20217113c6dfa230d4e",
       "bytes": 552,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/main/metal_words.h"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/main/metal_words.h"
     },
     "experiments/sdr-metal/tx-s3/main/tx_metal_s3.c": {
       "origin_path": "experiments/sdr-metal/tx-s3/main/tx_metal_s3.c",
-      "git_blob": "fe0ed9b1b402064844912782cc0cc2b86e94da5b",
-      "sha256": "625906710746bf637e4f8d3a42a6aaeb59d80be9f870971950e05bca65e81599",
-      "bytes": 31512,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/main/tx_metal_s3.c"
+      "git_blob": "81c92cadb0d1ea4f5cdca1044728bdf70fb63f07",
+      "sha256": "44f6d062dabe6ec481d3f2fbcb8d9f783aee2584a15badef2f5314588b69ae2f",
+      "bytes": 45230,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/main/tx_metal_s3.c"
     },
     "experiments/sdr-metal/tx-s3/partitions.csv": {
       "origin_path": "experiments/sdr-metal/tx-s3/partitions.csv",
       "git_blob": "4e1b1984e7593f1554225545a6a7e50333d86a76",
       "sha256": "7e23e23022a749367c2c9ffe6c0a7e18ea87d9d30d0fc3de1e99380c1d83d23c",
       "bytes": 171,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/partitions.csv"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/partitions.csv"
     },
     "experiments/sdr-metal/tx-s3/receipt.py": {
       "origin_path": "experiments/sdr-metal/tx-s3/receipt.py",
-      "git_blob": "3cfce5aaeeb9ab32556331f41dcd4aaf5f7687ef",
-      "sha256": "ed455a66bf174981178c4a3d28722524a398c2babd8c67aab1debb74170f657b",
-      "bytes": 2399,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/receipt.py"
+      "git_blob": "53a68be4e48782cf9c1d4931f3fc58e1d7229055",
+      "sha256": "2976a4174cb6ffe5da2c5ee311bee75bf2f92330aa6b490a7bbcdb2c44cc84fb",
+      "bytes": 2494,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/receipt.py"
     },
     "experiments/sdr-metal/tx-s3/sdkconfig.defaults": {
       "origin_path": "experiments/sdr-metal/tx-s3/sdkconfig.defaults",
       "git_blob": "2c76c2995f379d458f4a78ff476b3ccca5cedbd1",
       "sha256": "9ca928ddab7651b3c476780f8d7b33ae0dc1fa8e36fd0e46661aae187574d283",
       "bytes": 626,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/sdkconfig.defaults"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/sdkconfig.defaults"
+    },
+    "experiments/sdr-metal/tx-s3/test_fast_loop.py": {
+      "origin_path": "experiments/sdr-metal/tx-s3/test_fast_loop.py",
+      "git_blob": "e5e221f6aeff4399ddde620f9a43bbbb3c467d4f",
+      "sha256": "30ba9cf1ee8cbd4c0324c84352679b2882eb45e740b7ac5932e1abcbc1808611",
+      "bytes": 4182,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/test_fast_loop.py"
+    },
+    "experiments/sdr-metal/tx-s3/test_fast_schedule.cpp": {
+      "origin_path": "experiments/sdr-metal/tx-s3/test_fast_schedule.cpp",
+      "git_blob": "07af09eba2374e0242b694965a132a3ef29d2d37",
+      "sha256": "a27ebbaed4cb9faf1e459b907c11773be11c4c6c6131f38da43e1bb6e31582a9",
+      "bytes": 7672,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/test_fast_schedule.cpp"
     },
     "experiments/sdr-metal/tx-s3/test_output.py": {
       "origin_path": "experiments/sdr-metal/tx-s3/test_output.py",
-      "git_blob": "929de0aa0bc46494f1a25c59455e486c8603d933",
-      "sha256": "4cdcd4b390bc4aa1fb04c66d98bcabb2547c2113ea54248a47093d64e19006a2",
-      "bytes": 6863,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/test_output.py"
+      "git_blob": "a172ffd111dafac5bb08243fd69ff52011fc9d68",
+      "sha256": "35170da95ccf4c6828a6f9a10c286ba5c7859df62bfaf0abe71867a52d473067",
+      "bytes": 7855,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/test_output.py"
     },
     "experiments/sdr-metal/tx-s3/test_output_bounds.py": {
       "origin_path": "experiments/sdr-metal/tx-s3/test_output_bounds.py",
-      "git_blob": "9810eed40b02e92eba5a95897378fe9b72ee0104",
-      "sha256": "fcbb440b28d6c21221fd8ecbcc6545faec11f18eb3440f5c104c59ad7fc5d6f5",
-      "bytes": 6826,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/test_output_bounds.py"
+      "git_blob": "6164021a060c99709bd848cacb2820eede1ddc1b",
+      "sha256": "683e84bf8038deb242fa6d1ea82175803d0816296ce1a091c71798cad304b500",
+      "bytes": 7504,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/test_output_bounds.py"
+    },
+    "experiments/sdr-metal/tx-s3/test_source_integrity.py": {
+      "origin_path": "experiments/sdr-metal/tx-s3/test_source_integrity.py",
+      "git_blob": "99fd572a34178c38674a2a18943d8b673af2cebb",
+      "sha256": "9230a8d21095321c1595e8286b47cf8bc13e4ab580599b6c84bab63c85a560ca",
+      "bytes": 4951,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/test_source_integrity.py"
     },
     "experiments/sdr-metal/tx-s3/test_words.c": {
       "origin_path": "experiments/sdr-metal/tx-s3/test_words.c",
       "git_blob": "844d991ad9b9e752f91e3ecd24c5b0fd9c4696dc",
       "sha256": "8751b1ff4a50009ca52e0ae83396968d667ea594acf9f3923807aa4bc3c189f2",
       "bytes": 925,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx-s3/test_words.c"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx-s3/test_words.c"
     },
     "experiments/sdr-metal/tx/.gitignore": {
       "origin_path": "experiments/sdr-metal/tx/.gitignore",
       "git_blob": "a90ab6f1e57d5a9fe3aaea9fd04d8ffa937b11c3",
       "sha256": "a370698fd8ae586e80cfde658e272922e92d388c7b20aea357a8ca01804d0611",
       "bytes": 34,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/.gitignore"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/.gitignore"
     },
     "experiments/sdr-metal/tx/CMakeLists.txt": {
       "origin_path": "experiments/sdr-metal/tx/CMakeLists.txt",
       "git_blob": "e1e30a1324472c6d48ea0b85d7d1fe0171ecfbb6",
       "sha256": "636dac0c3f8c52647d89e70258624f96801d39fa06def1a55865f3b4b3cf454b",
       "bytes": 113,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/CMakeLists.txt"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/CMakeLists.txt"
     },
     "experiments/sdr-metal/tx/README.md": {
       "origin_path": "experiments/sdr-metal/tx/README.md",
       "git_blob": "73ab18481f6e9cd553c443b53f5b5db6d4fb66e0",
       "sha256": "68eea558bff17c1eba122cdcbb5aeb9966af095821065fc4f0ef4f5957ff8afe",
       "bytes": 6833,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/README.md"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/README.md"
     },
     "experiments/sdr-metal/tx/build.ps1": {
       "origin_path": "experiments/sdr-metal/tx/build.ps1",
       "git_blob": "31c323c930babed4642e1f76586600a5946f1d9b",
       "sha256": "2a37604e9688d0e37cfb7d33361223cfad717b437a94e1c55cf7ff987cca152e",
       "bytes": 1260,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/build.ps1"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/build.ps1"
     },
     "experiments/sdr-metal/tx/main/CMakeLists.txt": {
       "origin_path": "experiments/sdr-metal/tx/main/CMakeLists.txt",
       "git_blob": "328ccb83a842109b230133214e4ccaa996758d5d",
       "sha256": "16ae67bb33c4b9d9ab1b1c76080d9db6690cfb6501f0c2edf27d796f3c5fe569",
       "bytes": 855,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/main/CMakeLists.txt"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/main/CMakeLists.txt"
     },
     "experiments/sdr-metal/tx/main/metal_words.h": {
       "origin_path": "experiments/sdr-metal/tx/main/metal_words.h",
       "git_blob": "22e3814967ea864f28b4153461f6a36d586e6031",
       "sha256": "0021d9d111a13524c27d33dc26be382a9fc2c24013e78e16b2df3e53e4d9b890",
       "bytes": 547,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/main/metal_words.h"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/main/metal_words.h"
     },
     "experiments/sdr-metal/tx/main/tx_metal.c": {
       "origin_path": "experiments/sdr-metal/tx/main/tx_metal.c",
       "git_blob": "ef3d7a81a1ffd4c418660c3e3d6e82c2c73e3681",
       "sha256": "b48eabd8d264f7ee0927884c4f4146eaed28054a910cff44a9e6a32f519a83b1",
       "bytes": 23344,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/main/tx_metal.c"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/main/tx_metal.c"
     },
     "experiments/sdr-metal/tx/partitions.csv": {
       "origin_path": "experiments/sdr-metal/tx/partitions.csv",
       "git_blob": "d5e82c5b6b2659cd805fb6cbc403305d934cbd5b",
       "sha256": "ff75f48e399423f6303de7f68ee99ce29427315ed751c3a45d119bf647f3c90c",
       "bytes": 171,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/partitions.csv"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/partitions.csv"
     },
     "experiments/sdr-metal/tx/receipt.py": {
       "origin_path": "experiments/sdr-metal/tx/receipt.py",
       "git_blob": "149a6acf59ae53595b4af6fd1c9bc270ada0d70a",
       "sha256": "f1be0e9a5a3a426013e5aaeceaacc1435b788a0778ba7d6a8c04366c8f5be6c0",
       "bytes": 2264,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/receipt.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/receipt.py"
     },
     "experiments/sdr-metal/tx/sdkconfig.defaults": {
       "origin_path": "experiments/sdr-metal/tx/sdkconfig.defaults",
       "git_blob": "2ddb709e975ecd0af0823f18e85d20976ce18501",
       "sha256": "a3461fd2c5c97af34f7ad6291c44321bcb2dd6828feadc1a0d563e4ff16de6da",
       "bytes": 627,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/sdkconfig.defaults"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/sdkconfig.defaults"
     },
     "experiments/sdr-metal/tx/test_words.c": {
       "origin_path": "experiments/sdr-metal/tx/test_words.c",
       "git_blob": "844d991ad9b9e752f91e3ecd24c5b0fd9c4696dc",
       "sha256": "8751b1ff4a50009ca52e0ae83396968d667ea594acf9f3923807aa4bc3c189f2",
       "bytes": 925,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr-metal/tx/test_words.c"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr-metal/tx/test_words.c"
     },
     "experiments/sdr/PROTOCOL.md": {
       "origin_path": "experiments/sdr/PROTOCOL.md",
       "git_blob": "13fcf450b942994dec85aac1ba5e7e8ab8ed6dcc",
       "sha256": "1f455ea42add8f24eab0a06ff1295f2536f48ee11f9b3d6ebdb513948a710076",
       "bytes": 9813,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/PROTOCOL.md"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/PROTOCOL.md"
     },
     "experiments/sdr/build.ps1": {
       "origin_path": "experiments/sdr/build.ps1",
       "git_blob": "2bdf8bd33ba93868a773f070393fa21471c2e434",
       "sha256": "c37ee71c04495a5542ec922a1b7def70e533ece610f2ada74bcea7aebd0ebe9e",
       "bytes": 1638,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/build.ps1"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/build.ps1"
     },
     "experiments/sdr/host-emit-metal-validation.json": {
       "origin_path": "experiments/sdr/host-emit-metal-validation.json",
       "git_blob": "0b9c792b360519881ca6416d3f5309df9aba6135",
       "sha256": "fd4daee48f4c59433fa15877efc71e68f34172497ac949ece68121fbec4a2e3e",
       "bytes": 6230,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/host-emit-metal-validation.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/host-emit-metal-validation.json"
     },
     "experiments/sdr/host-regression-low-sps.json": {
       "origin_path": "experiments/sdr/host-regression-low-sps.json",
       "git_blob": "b448bdf1ad8bf1288ab0be9e8bc2b86f5e304650",
       "sha256": "721a8b140e4a3f8a3aecb4831a2a304173858e2bd33557a560a7b0dbb47e7e10",
       "bytes": 2475,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/host-regression-low-sps.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/host-regression-low-sps.json"
     },
     "experiments/sdr/host-regression-metal.json": {
       "origin_path": "experiments/sdr/host-regression-metal.json",
       "git_blob": "68d5af54e7347568d69e7578a9616b96847c43c0",
       "sha256": "a84a35bbfc99ef51e56b33ccf5090199e28c9dfbd054312f947325deed761a05",
       "bytes": 1850,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/host-regression-metal.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/host-regression-metal.json"
     },
     "experiments/sdr/host-validation-low-sps.json": {
       "origin_path": "experiments/sdr/host-validation-low-sps.json",
       "git_blob": "d221ad7957e4e27bc877693dc184fa6fa1d10d6c",
       "sha256": "427a26747637d900e0fad6b3e3dd08e455cc6e36eda35de94658a62fd1adb1b4",
       "bytes": 25823,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/host-validation-low-sps.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/host-validation-low-sps.json"
     },
     "experiments/sdr/host-validation-metal.json": {
       "origin_path": "experiments/sdr/host-validation-metal.json",
       "git_blob": "bee9d013c328e3da54851b570e8a6e779765cc12",
       "sha256": "870942f02cee71192eb943df37daf3473121d08879053308f481ecc89c898d2b",
       "bytes": 18676,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/host-validation-metal.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/host-validation-metal.json"
     },
     "experiments/sdr/host-validation.json": {
       "origin_path": "experiments/sdr/host-validation.json",
       "git_blob": "83e8cce70925ab8ff156ebb326e19f5cff021219",
       "sha256": "57e8c72f81a1826659b90a407e12d8a903644b8adb8aeb69a59fc10acb3a0925",
       "bytes": 1851,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/host-validation.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/host-validation.json"
     },
     "experiments/sdr/prepare_rx.py": {
       "origin_path": "experiments/sdr/prepare_rx.py",
       "git_blob": "fee1d8f0424621564e7572047052c0b115f64120",
       "sha256": "fdf42772e506ce4ab314d2fd4c18dbbea68757e89775c4b9370c5e160dfa2efa",
       "bytes": 4463,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/prepare_rx.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/prepare_rx.py"
     },
     "experiments/sdr/protocol-manifest-low-sps.json": {
       "origin_path": "experiments/sdr/protocol-manifest-low-sps.json",
       "git_blob": "19eced0d211cf44d732a0f8c8b0653fb71b8d444",
       "sha256": "ff062d727f9618c603b547b280db2fe56ff8b46044d7c5ce52db8b1d1aefffec",
       "bytes": 2907,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/protocol-manifest-low-sps.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/protocol-manifest-low-sps.json"
     },
     "experiments/sdr/protocol-manifest-metal.json": {
       "origin_path": "experiments/sdr/protocol-manifest-metal.json",
       "git_blob": "cc5574f9ef83b155b8fa4631fad6ad6c3a165101",
       "sha256": "5cb3e206748da314f37d0a706b81046a46aff1bf3b2dbe25ba91a4b25ac38a86",
       "bytes": 2406,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/protocol-manifest-metal.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/protocol-manifest-metal.json"
     },
     "experiments/sdr/protocol-manifest.json": {
       "origin_path": "experiments/sdr/protocol-manifest.json",
       "git_blob": "380fe97f052302cb16a611b89e19bced28cb08e0",
       "sha256": "6efaabb4fcc182c36cf92a09d579e9e1283cb11c1577fc168dfec3da72dc4b1b",
       "bytes": 2131,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/protocol-manifest.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/protocol-manifest.json"
     },
     "experiments/sdr/protocol.cpp": {
       "origin_path": "experiments/sdr/protocol.cpp",
       "git_blob": "37c2838ec0fae5bc6b3890a80ed271b2c2a5f8d9",
       "sha256": "fd2087d483eaaec454cddb4fcd7c608a427ee517dc76e14e3fc46e71408fc1dd",
       "bytes": 10584,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/protocol.cpp"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/protocol.cpp"
     },
     "experiments/sdr/protocol.h": {
       "origin_path": "experiments/sdr/protocol.h",
       "git_blob": "82fc21c67bc8e557dd36fd6afb7d1076d96735db",
       "sha256": "ca813f500452dc92c86350cf3c7b6642a60b80e5ec2bcac492eaf720f5fe5974",
       "bytes": 2894,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/protocol.h"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/protocol.h"
     },
     "experiments/sdr/test_emit_cli.py": {
       "origin_path": "experiments/sdr/test_emit_cli.py",
       "git_blob": "117328b99dff3a40de56e7834fc0b0221be37e0a",
       "sha256": "06dff2fa8de6f28bff50daaa719561e67532fc182f07bfebdd66baf1b3cd03e7",
       "bytes": 4383,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/test_emit_cli.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/test_emit_cli.py"
     },
     "experiments/sdr/test_protocol.cpp": {
       "origin_path": "experiments/sdr/test_protocol.cpp",
       "git_blob": "59c34840b56562a844caff0c10a5fb055e1426d8",
       "sha256": "b6cc242f53358570ee71111af77e9c4e0ed71fb18050f65a6ada7d3fe8b1d0a2",
       "bytes": 22696,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/test_protocol.cpp"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/test_protocol.cpp"
     },
     "experiments/sdr/tx/CMakeLists.txt": {
       "origin_path": "experiments/sdr/tx/CMakeLists.txt",
       "git_blob": "17e1c3a904caf56f00ce6cabf2d081ce305023fe",
       "sha256": "1eb264f8693fdb03c1cbbbda8f1f8e51e6f7052b6e863c35b79e72c634494eae",
       "bytes": 113,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/tx/CMakeLists.txt"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/tx/CMakeLists.txt"
     },
     "experiments/sdr/tx/main/CMakeLists.txt": {
       "origin_path": "experiments/sdr/tx/main/CMakeLists.txt",
       "git_blob": "cff0223513fee22bb89becea3948f7038197bb2c",
       "sha256": "0ee491f6867a0207102090f0a03ad5f9bf629224e123f99cb27ac2c9416001d4",
       "bytes": 442,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/tx/main/CMakeLists.txt"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/tx/main/CMakeLists.txt"
     },
     "experiments/sdr/tx/main/tx_probe.c": {
       "origin_path": "experiments/sdr/tx/main/tx_probe.c",
       "git_blob": "6b6959cac6a928d94f293eb1e6097c83563796c1",
       "sha256": "b9585839a9ee69d79f18799a640a6bd23679a2878966f3379304b0b1030b05ee",
       "bytes": 10807,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/tx/main/tx_probe.c"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/tx/main/tx_probe.c"
     },
     "experiments/sdr/tx/partitions.csv": {
       "origin_path": "experiments/sdr/tx/partitions.csv",
       "git_blob": "ce248bf58fd107790dc0d1f8f5b9f97322744606",
       "sha256": "36f45da4cc925f0fc745170879f1930dc9c8c2021dbf4b1dfb210803e339901e",
       "bytes": 179,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/tx/partitions.csv"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/tx/partitions.csv"
     },
     "experiments/sdr/tx/sdkconfig.defaults": {
       "origin_path": "experiments/sdr/tx/sdkconfig.defaults",
       "git_blob": "2ddb709e975ecd0af0823f18e85d20976ce18501",
       "sha256": "a3461fd2c5c97af34f7ad6291c44321bcb2dd6828feadc1a0d563e4ff16de6da",
       "bytes": 627,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/experiments/sdr/tx/sdkconfig.defaults"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/experiments/sdr/tx/sdkconfig.defaults"
     },
     "src/perf_audio_core.cpp": {
       "origin_path": "src/perf_audio_core.cpp",
       "git_blob": "d246d43ab6f6bbe9db02fdd60cc69993a0dc920f",
       "sha256": "62ac73454508624c4b0e3c1d73694df0345694a86a73392bbac61334e562a18b",
       "bytes": 10821,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/src/perf_audio_core.cpp"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/src/perf_audio_core.cpp"
     },
     "src/perf_audio_core.h": {
       "origin_path": "src/perf_audio_core.h",
       "git_blob": "9ffa82454b32e8ae5fec4865d403ad738311a874",
       "sha256": "b241974e60a3aef5429730da51a3f704dc07afb48b8d3e434ca5ecf42c90bd39",
       "bytes": 3936,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/src/perf_audio_core.h"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/src/perf_audio_core.h"
+    },
+    "tools/perf/SDR-METAL-DEMOD.md": {
+      "origin_path": "tools/perf/SDR-METAL-DEMOD.md",
+      "git_blob": "1364dd3836fe42a4361047038f505600c367f110",
+      "sha256": "019e315d347e104a21738b5afe7802c0017df9a97b592fc5a7a794eae85170fd",
+      "bytes": 5702,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/SDR-METAL-DEMOD.md"
     },
     "tools/perf/SDR-METAL-DUAL.md": {
       "origin_path": "tools/perf/SDR-METAL-DUAL.md",
       "git_blob": "70b7a1872664f12ee19d90e6060cf63d0e100faa",
       "sha256": "5dc9f3f3baa4b10f288496f097ef976329443b21135868f5b76364f6f0fda6a7",
       "bytes": 5398,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/SDR-METAL-DUAL.md"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/SDR-METAL-DUAL.md"
     },
     "tools/perf/SDR-METAL-ENVELOPE.md": {
       "origin_path": "tools/perf/SDR-METAL-ENVELOPE.md",
       "git_blob": "cae8c4371a0bf8ae238f0b17d93b258e644b51aa",
       "sha256": "4100c8b16cd4cb1d579952d038ae5671e349bea66b0702b812380a0700c3374f",
       "bytes": 9246,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/SDR-METAL-ENVELOPE.md"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/SDR-METAL-ENVELOPE.md"
+    },
+    "tools/perf/SDR-METAL-FAST.md": {
+      "origin_path": "tools/perf/SDR-METAL-FAST.md",
+      "git_blob": "cd9d4966279aab19551f346f6fc19c7a35311107",
+      "sha256": "fa568f5233138c011229d0cd049eb2a01ec9384807095bc432b370a9148a8317",
+      "bytes": 4269,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/SDR-METAL-FAST.md"
+    },
+    "tools/perf/SDR-METAL-SOURCE-INTEGRITY.md": {
+      "origin_path": "tools/perf/SDR-METAL-SOURCE-INTEGRITY.md",
+      "git_blob": "3b5f7f187253d90ba79a57349ce17d984e9d39c8",
+      "sha256": "368f6a510c3a5d9be00e78805a1ec18109e071a91430fb412c698f32a63be285",
+      "bytes": 4502,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/SDR-METAL-SOURCE-INTEGRITY.md"
     },
     "tools/perf/SDR-METAL-TX-OUTPUT.md": {
       "origin_path": "tools/perf/SDR-METAL-TX-OUTPUT.md",
       "git_blob": "019b29f7d4a6092123678ffb097c2ea1586cb0d5",
       "sha256": "4801617a49e131e834d034ee2b6dfc36fb1d30c8960c5cf719c96e9528f2078e",
       "bytes": 2985,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/SDR-METAL-TX-OUTPUT.md"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/SDR-METAL-TX-OUTPUT.md"
     },
     "tools/perf/SDR-METAL.md": {
       "origin_path": "tools/perf/SDR-METAL.md",
       "git_blob": "c9cd53ff35bf0617b2677db5c2c3c032ac9425f2",
       "sha256": "559e7fc736ad2438dac502b37a260d106e52ff9b6801de2c0d4fa71030025a9c",
       "bytes": 7495,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/SDR-METAL.md"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/SDR-METAL.md"
     },
     "tools/perf/SDR.md": {
       "origin_path": "tools/perf/SDR.md",
       "git_blob": "725d965265caef1c5ab1ff030f1257b9ad8324b0",
       "sha256": "f276995dc644bdda15f137211b662b7e88addce9020418a8976f1aba8e63b6b8",
       "bytes": 7812,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/SDR.md"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/SDR.md"
     },
     "tools/perf/analysis-requirements.txt": {
       "origin_path": "tools/perf/analysis-requirements.txt",
       "git_blob": "d2cfdf43fb665676b57bb696a1697df8e6c34599",
       "sha256": "7f76026a6a47274c8e496e83ed1c9b924c9d9b433b2cd05e2f40b710cdce5f52",
       "bytes": 91,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/analysis-requirements.txt"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/analysis-requirements.txt"
     },
     "tools/perf/audio_mvp_simulate.py": {
       "origin_path": "tools/perf/audio_mvp_simulate.py",
       "git_blob": "5f5843696bb4de6916b0fd26ad28a64d7f6dcc89",
       "sha256": "893f00e712a1a8ce55c317fc268fe06020d7228d3c9995241e11ddaa419c5ece",
       "bytes": 12049,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/audio_mvp_simulate.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/audio_mvp_simulate.py"
     },
     "tools/perf/capture.py": {
       "origin_path": "tools/perf/capture.py",
       "git_blob": "5a743b5bf70ca87c78ea21bb97009fc1d2988739",
       "sha256": "c98d541c781af8e03971c64e54d816e0c67548e3089a9a55ef9109a2ffa16163",
       "bytes": 43047,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/capture.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/capture.py"
     },
     "tools/perf/link_capture.py": {
       "origin_path": "tools/perf/link_capture.py",
       "git_blob": "899c572e2eb10e7cec4c56f97524d263d241905f",
       "sha256": "6009e6ac25805952c64b8d51c6e3e0f740baf78c8e7ec330e49a126669a34c2b",
       "bytes": 40391,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/link_capture.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/link_capture.py"
     },
     "tools/perf/plan-sdr-calibration.json": {
       "origin_path": "tools/perf/plan-sdr-calibration.json",
       "git_blob": "09367220daf5e0b84f66c6a76e1f651bfc4436b0",
       "sha256": "6f5d374898c69d97ff37c0dc5a2eada6fe86b50043fde9a7344f1689a14f5406",
       "bytes": 1858,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/plan-sdr-calibration.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/plan-sdr-calibration.json"
     },
     "tools/perf/plan-sdr-metal-rx.json": {
       "origin_path": "tools/perf/plan-sdr-metal-rx.json",
       "git_blob": "b186a26a4b3ce3f796d402d9e4200dca5a1b88ed",
       "sha256": "f109f2e555c291208aed81c97e1d1ac2c645b3c3eb1ec551c41e50f5a6a891f9",
       "bytes": 2001,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/plan-sdr-metal-rx.json"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/plan-sdr-metal-rx.json"
     },
     "tools/perf/requirements.txt": {
       "origin_path": "tools/perf/requirements.txt",
       "git_blob": "d0dfd58b57b68cf15ccf5fd94bc77ed735f03272",
       "sha256": "0b81718d1cbe8a7696e45a9388c9205272b5e345cd79d0cf1ccfb7a9fd1925e9",
       "bytes": 14,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/requirements.txt"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/requirements.txt"
     },
     "tools/perf/sdr_analyze.py": {
       "origin_path": "tools/perf/sdr_analyze.py",
       "git_blob": "3c54d18aed3f1ee0f2449eba87e278404dd3df88",
       "sha256": "ee4cdc489918d835f43a662bc290c28bbc17267e4036b457cef8640388b04295",
       "bytes": 20226,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/sdr_analyze.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/sdr_analyze.py"
     },
     "tools/perf/sdr_calibration_review.py": {
       "origin_path": "tools/perf/sdr_calibration_review.py",
       "git_blob": "9480c576ced536ce3c3d5bce458d7b3a14d2c629",
       "sha256": "bd47118db4eb2844053769b952941785bf83efb65a498123bfb89299c4f10cf7",
       "bytes": 8933,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/sdr_calibration_review.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/sdr_calibration_review.py"
     },
     "tools/perf/sdr_capture.py": {
       "origin_path": "tools/perf/sdr_capture.py",
       "git_blob": "3c4711e7dbf81e41a302c38297f56806c3f12709",
       "sha256": "99f51f8c91739f6a889aba66c1f680177018b42abc2d77328f506211698844b6",
       "bytes": 33045,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/sdr_capture.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/sdr_capture.py"
     },
     "tools/perf/sdr_metal_analyze.py": {
       "origin_path": "tools/perf/sdr_metal_analyze.py",
       "git_blob": "34301b766586eaf3f7f3bf92beb8ccbab599886a",
       "sha256": "6797ff94f861e04c32bc2cc080a2eabe1b0e4e16ead40df36a65dc2e2e0e1bfe",
       "bytes": 12025,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/sdr_metal_analyze.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/sdr_metal_analyze.py"
     },
     "tools/perf/sdr_metal_capture.py": {
       "origin_path": "tools/perf/sdr_metal_capture.py",
-      "git_blob": "5662b4c4164bf9309bac0f9cfaae62960d33481c",
-      "sha256": "fc42e939599802a51271fb0a4fb80c6238e5d70577b64095e738c05efa69df2f",
-      "bytes": 35615,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/sdr_metal_capture.py"
+      "git_blob": "9f2c1ec9184015562f53d95652b41e8ca6c704d4",
+      "sha256": "1c046f814c796e08e4d84ac16f717aecc3035c8143a1e60eba9e4b3ce369eb03",
+      "bytes": 52702,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/sdr_metal_capture.py"
+    },
+    "tools/perf/sdr_metal_demod.py": {
+      "origin_path": "tools/perf/sdr_metal_demod.py",
+      "git_blob": "4d80cf30366bde99c35df5a65b792e6d2e330e4f",
+      "sha256": "7143b8ffd4bc1397d15187eed4ecde51a090a9c383ce624600ac441133c8ab3f",
+      "bytes": 20128,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/sdr_metal_demod.py"
     },
     "tools/perf/sdr_metal_dual_capture.py": {
       "origin_path": "tools/perf/sdr_metal_dual_capture.py",
-      "git_blob": "6a9a92ee6bd5e7254df45546b59f2980e5926896",
-      "sha256": "6817341a17d4779522b26092439b13585c7bd35f58cb5b692b3abd44fdf76fdf",
-      "bytes": 24865,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/sdr_metal_dual_capture.py"
+      "git_blob": "ecfdeb5a3b356e8d598f97e40e051500afefd23c",
+      "sha256": "fb9503a9888d87a34d539ecff8f8d8bb6b16678db997c17d3e3c69a7f39c07e4",
+      "bytes": 25366,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/sdr_metal_dual_capture.py"
     },
     "tools/perf/sdr_metal_envelope.py": {
       "origin_path": "tools/perf/sdr_metal_envelope.py",
       "git_blob": "3ac15df0d7360fbe806e2c513b30c6f37e8a66e0",
       "sha256": "258cdc01fa6865479f1e4239f2cf968f1c731e438891301c55a1ab1c0bbe26ca",
       "bytes": 23121,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/sdr_metal_envelope.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/sdr_metal_envelope.py"
     },
     "tools/perf/sdr_signal_analyze.py": {
       "origin_path": "tools/perf/sdr_signal_analyze.py",
       "git_blob": "6ecd7583a5ef47f5d6ebaf56b24b6b63406ed1d0",
       "sha256": "334704f510adc7677ebaacc3d5e05c824f673914ed3758d3ffe11d9d9db9a638",
       "bytes": 11648,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/sdr_signal_analyze.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/sdr_signal_analyze.py"
     },
     "tools/perf/test_audio_core.cpp": {
       "origin_path": "tools/perf/test_audio_core.cpp",
       "git_blob": "b220773bd8f0b8e0ed03f606c639afd4b5a71c9b",
       "sha256": "c5308d9b70e8b2d7a9410d40390ccb1448d4242e8ec9dab40af8d30fab584b5e",
       "bytes": 13794,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_audio_core.cpp"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_audio_core.cpp"
     },
     "tools/perf/test_audio_mvp_simulate.py": {
       "origin_path": "tools/perf/test_audio_mvp_simulate.py",
       "git_blob": "3ac84556c12cb17490d8f035ca328ae26e7a7bd6",
       "sha256": "64bf87e0bd1561b18c3872056ef60545aa8749eba2ebff13c00cb274157eb20b",
       "bytes": 3697,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_audio_mvp_simulate.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_audio_mvp_simulate.py"
     },
     "tools/perf/test_link_mission.py": {
       "origin_path": "tools/perf/test_link_mission.py",
       "git_blob": "496242f745469039d76e7270de0cdbcfee1a01bd",
       "sha256": "fe576ed4804c48e3474c5b27729d811caa36a81243963ac0155fedb148a39402",
       "bytes": 12943,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_link_mission.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_link_mission.py"
     },
     "tools/perf/test_sdr_analyze.py": {
       "origin_path": "tools/perf/test_sdr_analyze.py",
       "git_blob": "bf26988d4e4f5216857390ef2330e260fd83c0d7",
       "sha256": "dbad13f8603aff873305726dda521bc39c98d99165b5c7a7407a50b68b7cac9e",
       "bytes": 5517,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_sdr_analyze.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_analyze.py"
     },
     "tools/perf/test_sdr_capture.py": {
       "origin_path": "tools/perf/test_sdr_capture.py",
       "git_blob": "e7ee6164ed0f535b4a1d2c1170f17d73173f8233",
       "sha256": "262caf16706aa4e88734944061d21b151d9b68a9f3393d47381a33e422b1fb2e",
       "bytes": 7841,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_sdr_capture.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_capture.py"
     },
     "tools/perf/test_sdr_metal_analyze.py": {
       "origin_path": "tools/perf/test_sdr_metal_analyze.py",
       "git_blob": "77d7dec8777ae33f5ac53292ebb991d106f1ebff",
       "sha256": "26f5603c5213e5cc4cea9a01098b7aa8cd45993d805b2449b4151d0d24323727",
       "bytes": 2356,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_sdr_metal_analyze.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_metal_analyze.py"
     },
     "tools/perf/test_sdr_metal_capture.py": {
       "origin_path": "tools/perf/test_sdr_metal_capture.py",
       "git_blob": "eef8d7fa340daa1c71c7f36d80b4b42eacc89a35",
       "sha256": "a9206f02851f8ad2c484fdc9e3d24e1218952bdd7a56711e4d4bcb4e1e9c0f17",
       "bytes": 10501,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_sdr_metal_capture.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_metal_capture.py"
+    },
+    "tools/perf/test_sdr_metal_demod.py": {
+      "origin_path": "tools/perf/test_sdr_metal_demod.py",
+      "git_blob": "c6e06dd658a2b87bf625670d49199e1c00e4e872",
+      "sha256": "aee4c7773d5d7c566918c0e01d86550b89b31a0f782d07b485fc1322e37e5051",
+      "bytes": 8091,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_metal_demod.py"
     },
     "tools/perf/test_sdr_metal_dual_capture.py": {
       "origin_path": "tools/perf/test_sdr_metal_dual_capture.py",
       "git_blob": "b34201724787d7ae32b852e7376b4f002944ae42",
       "sha256": "56ae5db5f2b345d8904083cae669af73033aca3dda2cae1765ab5ba31b9c4a1e",
       "bytes": 15386,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_sdr_metal_dual_capture.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_metal_dual_capture.py"
     },
     "tools/perf/test_sdr_metal_envelope.py": {
       "origin_path": "tools/perf/test_sdr_metal_envelope.py",
       "git_blob": "0b814dc1e4ff3cbb1c815d8d39ffc1e4f931aff9",
       "sha256": "8576b2af28b5edefab0f3938c0d575eb4bb88f8e1d1c802a6fb450416acf93b6",
       "bytes": 13038,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_sdr_metal_envelope.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_metal_envelope.py"
+    },
+    "tools/perf/test_sdr_metal_fast.py": {
+      "origin_path": "tools/perf/test_sdr_metal_fast.py",
+      "git_blob": "a28920ca7d828b5c5a0fc0e0e9dd41bef908d17e",
+      "sha256": "414ae41ff970b8a4bc0f56c995b84aa7267caec94e164c1b2b4b9ae94167c236",
+      "bytes": 8033,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_metal_fast.py"
+    },
+    "tools/perf/test_sdr_metal_source_integrity.py": {
+      "origin_path": "tools/perf/test_sdr_metal_source_integrity.py",
+      "git_blob": "f91a75ee342a23a9c8f2e4623108b3d33edf43fa",
+      "sha256": "eb94d5ae68346f75ed3d473c60510bcf354bc427347b018cfa9e89aa0a6c6b72",
+      "bytes": 13086,
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_metal_source_integrity.py"
     },
     "tools/perf/test_sdr_metal_transport.py": {
       "origin_path": "tools/perf/test_sdr_metal_transport.py",
       "git_blob": "31a047b32d170796087283b9dc67f8118ee55b91",
       "sha256": "4e61b97b03b8b016f4ee694c79117b7724640bd6840963a0307d1d1327015853",
       "bytes": 10496,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_sdr_metal_transport.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_metal_transport.py"
     },
     "tools/perf/test_sdr_signal_analyze.py": {
       "origin_path": "tools/perf/test_sdr_signal_analyze.py",
       "git_blob": "0c591a17caec4c4b58db83dd1b0fc09a1c082bda",
       "sha256": "2d4f5a1821d9025d3c4e919938fbabb04dfbf6c60e9dde3b6dec3833ed0fdc89",
       "bytes": 2621,
-      "url": "https://github.com/techrote/cyd-diviner/blob/9ce79786cd826c5eabf375ef301b3320a6b23d1f/tools/perf/test_sdr_signal_analyze.py"
+      "url": "https://github.com/techrote/cyd-diviner/blob/e8b4c8a9f5073db86706f9cebbaefb0476549ef6/tools/perf/test_sdr_signal_analyze.py"
     }
   }
 }

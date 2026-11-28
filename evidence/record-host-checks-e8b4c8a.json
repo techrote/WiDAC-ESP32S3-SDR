@@ -1,0 +1,23 @@
+{
+  "schema": "widac-record-host-checks/1",
+  "recorded_date": "2026-11-28",
+  "source_origin_commit": "e8b4c8a9f5073db86706f9cebbaefb0476549ef6",
+  "evidence_class": "HOST_CORRECTNESS_AND_RECORD_INTEGRITY_ONLY",
+  "physical_execution": false,
+  "copied_source_support_license_files": 122,
+  "native_demodulator_sha256": "7143b8ffd4bc1397d15187eed4ecde51a090a9c383ce624600ac441133c8ab3f",
+  "checks": [
+    {"command": "python -m unittest discover -s tools/perf -p test_sdr_*.py", "tests": 77, "status": "PASS"},
+    {"command": ".pio/fast-schedule-test", "checks": 18325941, "schedule_cases": 41048, "symbol_deadlines_checked": 3623977, "distant_ring_carries_checked": 287336, "finite_stall_source_order_model_cases": 400, "status": "PASS", "sanitizers": "address,undefined"},
+    {"command": "python experiments/sdr-metal/tx-s3/test_fast_loop.py", "scenarios": 105, "status": "PASS", "scope": "Actual loop body with fake CPU/MMIO"},
+    {"command": "python experiments/sdr-metal/tx-s3/test_source_integrity.py", "checks": 982, "status": "PASS", "scope": "Actual policy helpers with corruption-stage fakes"},
+    {"command": "python experiments/sdr-metal/tx-s3/test_output.py", "scenarios": 20, "status": "PASS", "scope": "Actual output bodies with fake driver"},
+    {"command": "python experiments/sdr-metal/tx-s3/test_output_bounds.py", "status": "PASS", "records": 17, "maximum_record_upper_bound_including_NUL": 3215, "buffer_capacity": 4096, "scope": "Static record bounds"}
+  ],
+  "limits": [
+    "No serial port, firmware installation, reset, RF or hardware action was performed to create or update this WiDAC record.",
+    "The physical metal measurements remain attributed to original Diviner 3b4161 images; new fast/source-integrity/receive-enable firmware execution is NOT RUN in this record.",
+    "The earlier record-host-checks.json remains an initial 9ce7978 source check, not a validation record for modified fast-source bodies.",
+    "The original protocol/audio core bodies are unchanged by this import; their previous sanitized host checks were not relabeled as a new physical execution."
+  ]
+}

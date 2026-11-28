@@ -39,6 +39,29 @@ actual extracted bodies or bounded serializers with fakes; they are not physical
 USB, RF, calibrated temperature or timing measurements. No hardware harness is
 run automatically by test discovery.
 
+The frozen S3 fast/source-integrity implementation has additional host checks:
+
+```powershell
+python experiments/sdr-metal/tx-s3/test_fast_loop.py
+python experiments/sdr-metal/tx-s3/test_source_integrity.py
+python experiments/sdr-metal/tx-s3/test_output.py
+python experiments/sdr-metal/tx-s3/test_output_bounds.py
+```
+
+These wrappers use a native or WSL compiler. Build the independent schedule
+oracle on Linux/WSL with the same sanitizer flags:
+
+```sh
+g++ -std=c++17 -O2 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer experiments/sdr-metal/tx-s3/test_fast_schedule.cpp -o .pio/fast-schedule-test
+.pio/fast-schedule-test
+```
+
+For offline native demodulation, follow the
+[input integrity and fixed-trial contract](../tools/perf/SDR-METAL-DEMOD.md).
+The default expected model executable hash identifies the retained original
+Diviner v3 ELF. A fresh host build needs its own explicitly supplied hash and
+receipt. It cannot be silently substituted for that historical executable.
+
 ## ESP-IDF targets
 
 Install ESP-IDF 5.5.5 at exact commit
