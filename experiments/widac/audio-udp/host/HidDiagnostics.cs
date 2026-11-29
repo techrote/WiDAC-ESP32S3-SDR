@@ -84,6 +84,7 @@ internal static class HidDiagnostics
             var malformedCount = 0;
             var sequenceGaps = 0;
             ushort? previousSequence = null;
+            byte? reportVersion = null;
             byte? role = null;
             uint[]? firstCounters = null;
             uint[]? lastCounters = null;
@@ -116,7 +117,14 @@ internal static class HidDiagnostics
                 }
 
                 var payload = reportBuffer.AsSpan(offset, PayloadBytes);
+                var currentVersion = payload[0];
                 var currentRole = payload[1];
+                if (currentVersion is not (1 or 2) || (reportVersion.HasValue && reportVersion != currentVersion))
+                {
+                    malformedCount++;
+                    continue;
+                }
+                reportVersion ??= currentVersion;
                 var sequence = BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]);
                 if (previousSequence.HasValue && sequence != (ushort)(previousSequence.Value + 1))
                     sequenceGaps++;
@@ -131,33 +139,81 @@ internal static class HidDiagnostics
                 lastCounters = counters;
                 var ringFrames = BinaryPrimitives.ReadUInt16LittleEndian(payload[52..]);
                 var correctionPpm = BinaryPrimitives.ReadInt16LittleEndian(payload[54..]);
-                writer.WriteLine(JsonSerializer.Serialize(new
-                {
-                    elapsedSeconds = watch.Elapsed.TotalSeconds,
-                    reportSequence = sequence,
-                    role = currentRole == 1 ? "source" : currentRole == 2 ? "sink" : "unknown",
-                    txUsbFrames = counters[0],
-                    txRingDropped = counters[1],
-                    txSourceUnderflow = counters[2],
-                    txDatagrams = counters[3],
-                    txSendErrors = counters[4],
-                    rxDatagrams = counters[5],
-                    rxBadDatagrams = counters[6],
-                    rxAccepted = counters[7],
-                    rxMissingPackets = counters[8],
-                    rxUsbUnderflow = counters[9],
-                    rxRingDropped = counters[10],
-                    rxSessionResets = counters[11],
-                    audioRingFrames = ringFrames,
-                    audioAsrcCorrectionPpm = correctionPpm,
-                    payloadHex = Convert.ToHexString(payload).ToLowerInvariant(),
-                }));
+                object record = currentVersion == 1
+                    ? new
+                    {
+                        elapsedSeconds = watch.Elapsed.TotalSeconds,
+                        reportSequence = sequence,
+                        version = currentVersion,
+                        role = currentRole == 1 ? "source" : currentRole == 2 ? "sink" : "unknown",
+                        txUsbFrames = counters[0], txRingDropped = counters[1], txSourceUnderflow = counters[2],
+                        txDatagrams = counters[3], txSendErrors = counters[4], rxDatagrams = counters[5],
+                        rxBadDatagrams = counters[6], rxAccepted = counters[7], rxMissingPackets = counters[8],
+                        rxUsbUnderflow = counters[9], rxRingDropped = counters[10], rxSessionResets = counters[11],
+                        audioRingFrames = ringFrames, audioAsrcCorrectionPpm = correctionPpm,
+                        payloadHex = Convert.ToHexString(payload).ToLowerInvariant(),
+                    }
+                    : currentRole == 1
+                    ? new
+                    {
+                        elapsedSeconds = watch.Elapsed.TotalSeconds,
+                        reportSequence = sequence,
+                        version = currentVersion,
+                        role = "source",
+                        txUsbFrames = counters[0], txRingDropped = counters[1], txSourceUnderflow = counters[2],
+                        txDatagrams = counters[3], txSendErrors = counters[4],
+                        txPeerAssociated = counters[5] != 0, txLastSendErrno = counters[6],
+                        txSendWouldBlock = counters[7], txSendNoBuffer = counters[8], txSendOtherErrors = counters[9],
+                        txPeerJoinEvents = counters[10], txPeerLeaveEvents = counters[11],
+                        audioRingFrames = ringFrames, audioAsrcCorrectionPpm = correctionPpm,
+                        payloadHex = Convert.ToHexString(payload).ToLowerInvariant(),
+                    }
+                    : new
+                    {
+                        elapsedSeconds = watch.Elapsed.TotalSeconds,
+                        reportSequence = sequence,
+                        version = currentVersion,
+                        role = "sink",
+                        rxFrameDiscontinuities = counters[0], rxDuplicatePackets = counters[1],
+                        rxFuturePackets = counters[2], rxStalePackets = counters[3], rxSequenceResyncs = counters[4],
+                        rxDatagrams = counters[5], rxBadDatagrams = counters[6], rxAccepted = counters[7],
+                        rxMissingPackets = counters[8], rxUsbUnderflow = counters[9],
+                        rxRingDropped = counters[10], rxSessionResets = counters[11],
+                        audioRingFrames = ringFrames, audioAsrcCorrectionPpm = correctionPpm,
+                        payloadHex = Convert.ToHexString(payload).ToLowerInvariant(),
+                    };
+                writer.WriteLine(JsonSerializer.Serialize(record));
                 reportCount++;
             }
             watch.Stop();
 
             uint Delta(int index) => firstCounters is null || lastCounters is null
                 ? 0 : unchecked(lastCounters[index] - firstCounters[index]);
+            object counterDeltas = reportVersion == 2 && role == 1
+                ? new
+                {
+                    txUsbFrames = Delta(0), txRingDropped = Delta(1), txSourceUnderflow = Delta(2),
+                    txDatagrams = Delta(3), txSendErrors = Delta(4), txPeerAssociated = lastCounters is not null && lastCounters[5] != 0,
+                    txLastSendErrno = lastCounters is null ? 0 : lastCounters[6],
+                    txSendWouldBlock = Delta(7), txSendNoBuffer = Delta(8), txSendOtherErrors = Delta(9),
+                    txPeerJoinEvents = Delta(10), txPeerLeaveEvents = Delta(11),
+                }
+                : reportVersion == 2 && role == 2
+                ? new
+                {
+                    rxFrameDiscontinuities = Delta(0), rxDuplicatePackets = Delta(1),
+                    rxFuturePackets = Delta(2), rxStalePackets = Delta(3), rxSequenceResyncs = Delta(4),
+                    rxDatagrams = Delta(5), rxBadDatagrams = Delta(6), rxAccepted = Delta(7),
+                    rxMissingPackets = Delta(8), rxUsbUnderflow = Delta(9),
+                    rxRingDropped = Delta(10), rxSessionResets = Delta(11),
+                }
+                : new
+                {
+                    txUsbFrames = Delta(0), txRingDropped = Delta(1), txSourceUnderflow = Delta(2),
+                    txDatagrams = Delta(3), txSendErrors = Delta(4), rxDatagrams = Delta(5),
+                    rxBadDatagrams = Delta(6), rxAccepted = Delta(7), rxMissingPackets = Delta(8),
+                    rxUsbUnderflow = Delta(9), rxRingDropped = Delta(10), rxSessionResets = Delta(11),
+                };
             var summary = new
             {
                 schema = "widac-hid-status-capture-v1",
@@ -169,19 +225,14 @@ internal static class HidDiagnostics
                 startedUtc = startUtc,
                 durationSeconds = watch.Elapsed.TotalSeconds,
                 statusReports = reportCount,
+                reportVersion,
                 inputTimeouts = timeoutCount,
                 malformedReports = malformedCount,
                 statusSequenceGaps = sequenceGaps,
-                counterDeltas = new
-                {
-                    txUsbFrames = Delta(0), txRingDropped = Delta(1), txSourceUnderflow = Delta(2),
-                    txDatagrams = Delta(3), txSendErrors = Delta(4), rxDatagrams = Delta(5),
-                    rxBadDatagrams = Delta(6), rxAccepted = Delta(7), rxMissingPackets = Delta(8),
-                    rxUsbUnderflow = Delta(9), rxRingDropped = Delta(10), rxSessionResets = Delta(11),
-                },
+                counterDeltas,
                 rawReportsPath = Path.GetFileName(fullPath),
             };
-            writer.WriteLine(JsonSerializer.Serialize(new { summary }, new JsonSerializerOptions { WriteIndented = true }));
+            writer.WriteLine(JsonSerializer.Serialize(new { summary }));
             Console.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
             return reportCount >= 2 && malformedCount == 0 ? 0 : 4;
         }

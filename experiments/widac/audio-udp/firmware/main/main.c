@@ -35,6 +35,7 @@
 #define WIDAC_UDP_PERIOD_MS 5
 #define WIDAC_ASRC_TARGET_FRAMES 720u
 #define WIDAC_REPORT_BYTES 56u
+#define WIDAC_STATUS_VERSION 2u
 
 typedef struct {
     uint8_t version;
@@ -73,6 +74,14 @@ typedef struct {
 
 static const char *TAG = "widac";
 static widac_stats_t s_stats;
+#if WIDAC_ROLE_TX
+static _Atomic uint32_t s_tx_last_send_errno;
+static _Atomic uint32_t s_tx_send_would_block;
+static _Atomic uint32_t s_tx_send_no_buffer;
+static _Atomic uint32_t s_tx_send_other_errors;
+static _Atomic uint32_t s_tx_ap_join_events;
+static _Atomic uint32_t s_tx_ap_leave_events;
+#endif
 static widac_frame_ring_t s_tx_ring;
 static widac_frame_ring_t s_rx_ring;
 #if WIDAC_ROLE_TX
@@ -231,12 +240,14 @@ static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *d
 #if WIDAC_ROLE_TX
         atomic_store_explicit(&s_wifi_connected, false, memory_order_release);
         atomic_fetch_add_explicit(&s_tx_session_generation, 1, memory_order_acq_rel);
+        add_counter(&s_tx_ap_leave_events, 1);
 #endif
         ESP_LOGW(TAG, "Wi-Fi audio receiver left the source AP");
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
 #if WIDAC_ROLE_TX
         atomic_store_explicit(&s_wifi_connected, true, memory_order_release);
         atomic_fetch_add_explicit(&s_tx_session_generation, 1, memory_order_acq_rel);
+        add_counter(&s_tx_ap_join_events, 1);
 #endif
         ESP_LOGI(TAG, "Wi-Fi audio receiver joined the source AP");
     }
@@ -251,6 +262,8 @@ static void start_wifi(void)
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
     wifi_init_config_t wifi_init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&wifi_init));
+    /* Real-time audio favors bounded packet delay over modem-sleep power saving. */
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
 #if WIDAC_ROLE_TX
     esp_netif_create_default_wifi_ap();
@@ -367,6 +380,20 @@ static void sender_task(void *context)
                 add_counter(&s_stats.tx_datagrams, 1);
             } else {
                 add_counter(&s_stats.tx_send_errors, 1);
+                const int send_errno = errno;
+                atomic_store_explicit(&s_tx_last_send_errno, (uint32_t)send_errno,
+                                      memory_order_relaxed);
+                if (send_errno == EAGAIN
+#if defined(EWOULDBLOCK) && EWOULDBLOCK != EAGAIN
+                    || send_errno == EWOULDBLOCK
+#endif
+                ) {
+                    add_counter(&s_tx_send_would_block, 1);
+                } else if (send_errno == ENOBUFS) {
+                    add_counter(&s_tx_send_no_buffer, 1);
+                } else {
+                    add_counter(&s_tx_send_other_errors, 1);
+                }
             }
         }
         sequence++;
@@ -467,7 +494,7 @@ static void playout_task(void *context)
 static widac_status_report_t make_status(void)
 {
     widac_status_report_t r = {0};
-    r.version = 1;
+    r.version = WIDAC_STATUS_VERSION;
     r.role = WIDAC_ROLE_TX ? 1 : 2;
     r.sequence = atomic_fetch_add_explicit(&s_hid_sequence, 1, memory_order_relaxed) + 1u;
     r.tx_usb_frames = atomic_load_explicit(&s_stats.tx_usb_frames, memory_order_relaxed);
@@ -475,11 +502,22 @@ static widac_status_report_t make_status(void)
     r.tx_source_underflow = atomic_load_explicit(&s_stats.tx_source_underflow, memory_order_relaxed);
     r.tx_datagrams = atomic_load_explicit(&s_stats.tx_datagrams, memory_order_relaxed);
     r.tx_send_errors = atomic_load_explicit(&s_stats.tx_send_errors, memory_order_relaxed);
+#if WIDAC_ROLE_TX
+    /* Version 2 uses the otherwise-unused receiver slots for Source diagnostics. */
+    r.rx_datagrams = atomic_load_explicit(&s_wifi_connected, memory_order_relaxed) ? 1u : 0u;
+    r.rx_bad_datagrams = atomic_load_explicit(&s_tx_last_send_errno, memory_order_relaxed);
+    r.rx_accepted = atomic_load_explicit(&s_tx_send_would_block, memory_order_relaxed);
+    r.rx_missing_packets = atomic_load_explicit(&s_tx_send_no_buffer, memory_order_relaxed);
+    r.rx_usb_underflow = atomic_load_explicit(&s_tx_send_other_errors, memory_order_relaxed);
+    r.rx_ring_dropped = atomic_load_explicit(&s_tx_ap_join_events, memory_order_relaxed);
+    r.rx_session_resets = atomic_load_explicit(&s_tx_ap_leave_events, memory_order_relaxed);
+#else
     r.rx_datagrams = atomic_load_explicit(&s_stats.rx_datagrams, memory_order_relaxed);
     r.rx_bad_datagrams = atomic_load_explicit(&s_stats.rx_bad_datagrams, memory_order_relaxed);
     r.rx_accepted = atomic_load_explicit(&s_stats.rx_accepted, memory_order_relaxed);
     r.rx_usb_underflow = atomic_load_explicit(&s_stats.rx_usb_underflow, memory_order_relaxed);
     r.rx_ring_dropped = atomic_load_explicit(&s_stats.rx_ring_dropped, memory_order_relaxed);
+#endif
 #if WIDAC_ROLE_TX
     r.audio_ring_frames = (uint16_t)widac_frame_ring_used(&s_tx_ring);
 #else
@@ -487,8 +525,16 @@ static widac_status_report_t make_status(void)
 #endif
     r.audio_asrc_correction_ppm = (int16_t)atomic_load_explicit(&s_asrc_correction_ppm, memory_order_relaxed);
     portENTER_CRITICAL(&s_jitter_lock);
+#if !WIDAC_ROLE_TX
+    /* Version 2 uses the otherwise-unused TX slots for Sink jitter diagnostics. */
+    r.tx_usb_frames = s_jitter.frame_discontinuities;
+    r.tx_ring_dropped = s_jitter.duplicate_packets;
+    r.tx_source_underflow = s_jitter.future_packets;
+    r.tx_datagrams = s_jitter.stale_packets;
+    r.tx_send_errors = s_jitter.sequence_resyncs;
     r.rx_missing_packets = s_jitter.missing_packets;
     r.rx_session_resets = s_jitter.session_resets;
+#endif
     portEXIT_CRITICAL(&s_jitter_lock);
     return r;
 }

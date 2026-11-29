@@ -1,0 +1,58 @@
+{
+  "schema": "widac-physical-idle-pair-preflight-v1",
+  "outcome": "INCONCLUSIVE",
+  "test": "Wi-Fi association and idle packet arrival; no host audio stream was active",
+  "startedUtc": "2026-11-29T12:00:30Z",
+  "durationSeconds": 12,
+  "firmware": {
+    "source": {
+      "role": "TX/source first image",
+      "sourceRevision": "35303489882098e4fca4255c27554f88babf0afe",
+      "imageSha256": "8e103d1447013978d296ce3153c53b6d01f0c81cd0f7a030b973579fab3cad2f",
+      "endpointLabel": "Speakers/Microphone (5- Audio control)",
+      "hidProduct": "WiDAC link status"
+    },
+    "sink": {
+      "role": "RX/Sink r2",
+      "sourceRevision": "45ec0162bc5abc1a3e5dc8d69fe25e7092cbd4fe",
+      "imageSha256": "833e9959a145c76a583a221d3ae6cd08cedf467e82be8b4508fc9386c37810cf",
+      "endpointLabel": "WiDAC UDP Sink",
+      "hidProduct": "WiDAC UDP Sink status",
+      "appOffset": "0x10000",
+      "flashReadbackVerified": true
+    }
+  },
+  "windowsAndHid": {
+    "sourceReports": 121,
+    "sourceTimeouts": 0,
+    "sourceMalformedReports": 0,
+    "sourceSequenceGaps": 0,
+    "sinkReports": 120,
+    "sinkTimeouts": 0,
+    "sinkMalformedReports": 0,
+    "sinkSequenceGaps": 0
+  },
+  "sourceCounterDeltas": {
+    "txUsbFrames": 0,
+    "txRingDropped": 0,
+    "txSourceUnderflow": 0,
+    "txDatagrams": 2400,
+    "txSendErrors": 0
+  },
+  "sinkCounterDeltas": {
+    "rxDatagrams": 2385,
+    "rxBadDatagrams": 0,
+    "rxAccepted": 0,
+    "rxMissingPackets": 0,
+    "rxUsbUnderflow": 0,
+    "rxRingDropped": 0
+  },
+  "interpretation": "The Sink received syntactically valid UDP packets and both diagnostic HID streams were continuous. The Sink accepted-packet counter remained unchanged during this interval. The two HID windows have slightly different boundaries, so txDatagrams minus rxDatagrams is not a packet-loss measurement. No playback/capture test or audio integrity conclusion is supported by this preflight.",
+  "evidence": [
+    "source-hid.jsonl",
+    "source-hid-summary.json",
+    "sink-hid.jsonl",
+    "sink-hid-summary.json"
+  ],
+  "privateDevicePathsAndSerialsOmitted": true
+}

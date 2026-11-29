@@ -16,13 +16,59 @@ $EvidenceDirectory = [IO.Path]::GetFullPath($EvidenceDirectory)
 $endpointLines = & dotnet $player --list
 if ($LASTEXITCODE -ne 0) { throw 'Unable to enumerate active Windows audio endpoints.' }
 $endpoints = @($endpointLines | ForEach-Object { $_ | ConvertFrom-Json })
-$source = @($endpoints | Where-Object { $_.id -eq $SourceDeviceId -and $_.flow -eq 'Render' -and $_.name -like '*WiDAC UDP Source*' })
-$sink = @($endpoints | Where-Object { $_.id -eq $SinkDeviceId -and $_.flow -eq 'Capture' -and $_.name -like '*WiDAC UDP Sink*' })
-if ($source.Count -ne 1 -or $sink.Count -ne 1) {
+
+function Get-UsbCompositeRoot([string]$InstanceId) {
+    $current = $InstanceId
+    for ($depth = 0; $depth -lt 8 -and ![string]::IsNullOrWhiteSpace($current); $depth++) {
+        if ($current -match '^USB\\VID_303A&PID_82D0\\') { return $current.ToUpperInvariant() }
+        try {
+            $parent = Get-PnpDeviceProperty -InstanceId $current -KeyName 'DEVPKEY_Device_Parent' -ErrorAction Stop
+            $current = [string]$parent.Data
+        } catch { return $null }
+    }
+    return $null
+}
+
+function Get-AudioUsbRoot([string]$EndpointId) {
+    $instanceId = "SWD\MMDEVAPI\$EndpointId"
+    $matches = @(Get-PnpDevice -PresentOnly -Class AudioEndpoint | Where-Object { $_.InstanceId -ieq $instanceId })
+    if ($matches.Count -ne 1) { return $null }
+    return Get-UsbCompositeRoot -InstanceId $matches[0].InstanceId
+}
+
+function Get-WiDACHidRoleRoots {
+    $roles = @{}
+    foreach ($device in (Get-PnpDevice -PresentOnly -Class HIDClass)) {
+        if ($device.InstanceId -notlike 'USB\VID_303A&PID_82D0&MI_03\*') { continue }
+        try {
+            $description = [string](Get-PnpDeviceProperty -InstanceId $device.InstanceId -KeyName 'DEVPKEY_Device_BusReportedDeviceDesc' -ErrorAction Stop).Data
+        } catch { continue }
+        $role = if ($description -eq 'WiDAC UDP Source status') { 'source' } elseif ($description -eq 'WiDAC UDP Sink status') { 'sink' } else { $null }
+        if ($null -eq $role) { continue }
+        $root = Get-UsbCompositeRoot -InstanceId $device.InstanceId
+        if ($null -ne $root) { $roles[$root] = $role }
+    }
+    return $roles
+}
+
+# Windows can retain an old UAC interface label when firmware changes a string
+# descriptor without changing VID/PID/bcdDevice. Resolve each explicitly chosen
+# audio endpoint through PnP to its USB composite and match it to the role HID.
+$source = @($endpoints | Where-Object { $_.id -eq $SourceDeviceId -and $_.flow -eq 'Render' -and $_.sampleRate -eq 48000 -and $_.channels -eq 2 })
+$sink = @($endpoints | Where-Object { $_.id -eq $SinkDeviceId -and $_.flow -eq 'Capture' -and $_.sampleRate -eq 48000 -and $_.channels -eq 2 })
+$sourceUsbRoot = if ($source.Count -eq 1) { Get-AudioUsbRoot -EndpointId $source[0].id } else { $null }
+$sinkUsbRoot = if ($sink.Count -eq 1) { Get-AudioUsbRoot -EndpointId $sink[0].id } else { $null }
+$hidRoleRoots = Get-WiDACHidRoleRoots
+$sourceRoleVerified = $null -ne $sourceUsbRoot -and $hidRoleRoots[$sourceUsbRoot] -eq 'source'
+$sinkRoleVerified = $null -ne $sinkUsbRoot -and $hidRoleRoots[$sinkUsbRoot] -eq 'sink'
+if ($source.Count -ne 1 -or $sink.Count -ne 1 -or !$sourceRoleVerified -or !$sinkRoleVerified -or $sourceUsbRoot -eq $sinkUsbRoot) {
     [ordered]@{
         schema = 'widac-physical-trial-v1'; outcome = 'NOT-RUN';
-        reason = 'The exact selected endpoints do not match the active WiDAC source render and sink capture roles.'
+        reason = 'The exact selected 48 kHz stereo endpoints could not be associated with separate Source and Sink HID role interfaces through Windows PnP.'
         endpoints = @($endpoints | Select-Object flow,name,sampleRate,channels)
+        sourceRoleVerified = [bool]$sourceRoleVerified
+        sinkRoleVerified = [bool]$sinkRoleVerified
+        endpointIdsOmitted = $true
     } | ConvertTo-Json -Depth 5 | Write-Output
     exit 3
 }
@@ -53,7 +99,7 @@ if ($LASTEXITCODE -ne 0) { throw 'The deterministic low-level source tone could 
 $hidDuration = $toneSeconds + 4
 $sourceHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Source','--seconds',"$hidDuration",'--output',$sourceHidPath) -stdoutPath $sourceHidOut -stderrPath $sourceHidErr
 $sinkHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Sink','--seconds',"$hidDuration",'--output',$sinkHidPath) -stdoutPath $sinkHidOut -stderrPath $sinkHidErr
-$play = Start-DotnetProcess -arguments @($player,'--play','--device-id',$SourceDeviceId,'--expect-name','WiDAC UDP Source','--wav',$sourceWav,'--ready-file',$readyFile,'--buffer-ms',"$BufferMs") -stdoutPath $playerOut -stderrPath $playerErr
+$play = Start-DotnetProcess -arguments @($player,'--play','--device-id',$SourceDeviceId,'--expect-name',$source[0].name,'--wav',$sourceWav,'--ready-file',$readyFile,'--buffer-ms',"$BufferMs") -stdoutPath $playerOut -stderrPath $playerErr
 
 $readyDeadline = (Get-Date).AddSeconds(20)
 while (!(Test-Path $readyFile) -and (Get-Date) -lt $readyDeadline -and !$play.HasExited) { Start-Sleep -Milliseconds 100 }
@@ -63,10 +109,30 @@ if (!(Test-Path $readyFile)) {
 }
 Start-Sleep -Seconds 2
 
-$captureArgs = @($capture,'--device-id',$SinkDeviceId,'--mode','exclusive','--format','pcm16','--implementation','direct-client','--buffer-ms',"$BufferMs",'--seconds',"$Seconds",'--output',$captureWav,'--strict-continuity','true','--sequence-oracle','false')
+$captureArgs = @($capture,'--device-id',$SinkDeviceId,'--mode','exclusive','--format','pcm16','--implementation','direct-client','--buffer-ms',"$BufferMs",'--seconds',"$Seconds",'--output',$captureWav,'--strict-continuity','false','--sequence-oracle','false')
 $record = Start-DotnetProcess -arguments $captureArgs -stdoutPath $captureOut -stderrPath $captureErr
 $record.WaitForExit()
 $captureExit = $record.ExitCode
+$captureReport = $null
+if (Test-Path $captureOut) { try { $captureReport = Get-Content $captureOut -Raw | ConvertFrom-Json } catch {} }
+$hostContinuityFailures = @()
+if ($null -eq $captureReport) {
+    $hostContinuityFailures += 'capture_receipt_missing_or_invalid'
+} else {
+    if ($captureReport.recordingDisposition -ne 'PASS') { $hostContinuityFailures += 'recording_not_complete' }
+    if (!$captureReport.enoughFrames) { $hostContinuityFailures += 'insufficient_captured_frames' }
+    if ($captureReport.silentPacketCount -ne 0) { $hostContinuityFailures += 'wasapi_silent_packet' }
+    if ($captureReport.discontinuityPacketCount -ne 0) { $hostContinuityFailures += 'wasapi_data_discontinuity' }
+    if ($captureReport.timestampErrorPacketCount -ne 0) { $hostContinuityFailures += 'wasapi_timestamp_error' }
+    if ($captureReport.devicePositionDiscontinuityCount -ne 0 -or
+        $captureReport.devicePositionGapFrames -ne 0 -or $captureReport.devicePositionOverlapFrames -ne 0) {
+        $hostContinuityFailures += 'device_position_discontinuity'
+    }
+    if ($captureReport.bufferErrorCount -ne 0) { $hostContinuityFailures += 'wasapi_buffer_error' }
+    if ($captureReport.eventTimeoutCount -ne 0) { $hostContinuityFailures += 'event_wait_timeout' }
+    if ($captureReport.hostServiceDeadlineMissCount -ne 0) { $hostContinuityFailures += 'host_service_deadline_miss' }
+}
+$hostContinuityClean = $null -ne $captureReport -and $hostContinuityFailures.Count -eq 0
 
 $toneReport = $null
 $toneExit = 3
@@ -92,11 +158,19 @@ if (Test-Path $sinkHidOut) { try { $sinkStatus = Get-Content $sinkHidOut -Raw | 
 $sourceCounters = $sourceStatus.counterDeltas
 $sinkCounters = $sinkStatus.counterDeltas
 $sourceClean = $null -ne $sourceCounters -and $sourceStatus.outcome -eq 'PASS' -and $sourceStatus.role -eq 'source' -and
-    $sourceCounters.txRingDropped -eq 0 -and $sourceCounters.txSourceUnderflow -eq 0 -and $sourceCounters.txSendErrors -eq 0
+    $sourceStatus.reportVersion -eq 2 -and $sourceCounters.txPeerAssociated -and
+    $sourceCounters.txRingDropped -eq 0 -and $sourceCounters.txSourceUnderflow -eq 0 -and
+    $sourceCounters.txSendErrors -eq 0 -and $sourceCounters.txSendWouldBlock -eq 0 -and
+    $sourceCounters.txSendNoBuffer -eq 0 -and $sourceCounters.txSendOtherErrors -eq 0 -and
+    $sourceCounters.txPeerJoinEvents -eq 0 -and $sourceCounters.txPeerLeaveEvents -eq 0
 $sinkClean = $null -ne $sinkCounters -and $sinkStatus.outcome -eq 'PASS' -and $sinkStatus.role -eq 'sink' -and
-    $sinkCounters.rxDatagrams -gt 0 -and $sinkCounters.rxBadDatagrams -eq 0 -and
-    $sinkCounters.rxMissingPackets -eq 0 -and $sinkCounters.rxUsbUnderflow -eq 0 -and $sinkCounters.rxRingDropped -eq 0
-$outcome = if ($captureExit -eq 0 -and $toneExit -eq 0 -and $sourceClean -and $sinkClean) { 'PASS' } else { 'FAIL' }
+    $sinkStatus.reportVersion -eq 2 -and $sinkCounters.rxDatagrams -gt 0 -and $sinkCounters.rxAccepted -gt 0 -and
+    $sinkCounters.rxBadDatagrams -eq 0 -and $sinkCounters.rxMissingPackets -eq 0 -and
+    $sinkCounters.rxUsbUnderflow -eq 0 -and $sinkCounters.rxRingDropped -eq 0 -and
+    $sinkCounters.rxFuturePackets -eq 0 -and $sinkCounters.rxStalePackets -eq 0 -and
+    $sinkCounters.rxDuplicatePackets -eq 0 -and $sinkCounters.rxFrameDiscontinuities -eq 0 -and
+    $sinkCounters.rxSequenceResyncs -eq 0 -and $sinkCounters.rxSessionResets -eq 0
+$outcome = if ($captureExit -eq 0 -and $hostContinuityClean -and $toneExit -eq 0 -and $sourceClean -and $sinkClean) { 'PASS' } else { 'FAIL' }
 
 $receipt = [ordered]@{
     schema = 'widac-physical-trial-v1'
@@ -108,8 +182,16 @@ $receipt = [ordered]@{
     sourceEndpointName = $source[0].name
     sinkEndpointName = $sink[0].name
     endpointIdsOmitted = $true
+    sourceRoleVerifiedThroughPnpHid = [bool]$sourceRoleVerified
+    sinkRoleVerifiedThroughPnpHid = [bool]$sinkRoleVerified
+    usbRootIdsOmitted = $true
     sourceTone = '997 Hz, 10% peak, diagnostic signal; not for speaker monitoring'
     captureExitCode = $captureExit
+    captureRecordingDisposition = $captureReport.recordingDisposition
+    captureStrictOutcome = $captureReport.strictOutcome
+    captureStrictOutcomeReasons = $captureReport.strictOutcomeReasons
+    hostContinuityClean = [bool]$hostContinuityClean
+    hostContinuityFailures = $hostContinuityFailures
     toneExitCode = $toneExit
     toneAnalysis = $toneReport
     sourceHid = $sourceStatus

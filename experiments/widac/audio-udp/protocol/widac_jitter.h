@@ -29,6 +29,7 @@ typedef struct {
     uint32_t future_packets;
     uint32_t missing_packets;
     uint32_t session_resets;
+    uint32_t sequence_resyncs;
     uint32_t frame_discontinuities;
 } widac_jitter_t;
 

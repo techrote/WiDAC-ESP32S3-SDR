@@ -65,6 +65,30 @@ static void test_jitter(void) {
     make_packet(wire,2,45,1000,0xB0,&view); assert(widac_jitter_push(&j,&view));
     assert(j.session_resets==1);
     assert(!widac_jitter_push(&j,&view)&&j.duplicate_packets==1);
+
+    /* A burst of lost transport packets must not strand a partially primed window. */
+    widac_jitter_init(&j);
+    make_packet(wire,3,10,2400,0x10,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,3,11,2640,0x11,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,3,12,2880,0x12,&view); assert(widac_jitter_push(&j,&view));
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==10&&!info.concealed);
+    assert(j.queued==2&&j.expected_sequence==11);
+    make_packet(wire,3,24,5760,0x24,&view); assert(widac_jitter_push(&j,&view));
+    assert(j.sequence_resyncs==1&&j.missing_packets==13&&j.queued==1);
+    make_packet(wire,3,25,6000,0x25,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,3,26,6240,0x26,&view); assert(widac_jitter_push(&j,&view));
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==24&&!info.concealed&&out[0]==0x24);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==25&&!info.concealed&&out[0]==0x25);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==26&&!info.concealed&&out[0]==0x26);
+
+    /* Sequence and frame origin must agree before a starved window is re-anchored. */
+    widac_jitter_init(&j);
+    make_packet(wire,4,0,0,0x10,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,4,1,240,0x11,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,4,2,480,0x12,&view); assert(widac_jitter_push(&j,&view));
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==0);
+    make_packet(wire,4,12,2881,0x1C,&view); assert(!widac_jitter_push(&j,&view));
+    assert(j.sequence_resyncs==0&&j.future_packets==1);
 }
 
 static void test_ring(void) {

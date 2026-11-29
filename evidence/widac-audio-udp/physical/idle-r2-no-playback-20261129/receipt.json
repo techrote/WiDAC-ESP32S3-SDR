@@ -1,0 +1,34 @@
+{
+  "schema": "widac-physical-idle-source-r2-v1",
+  "outcome": "FAIL",
+  "startedUtc": "2026-11-29T12:20:55Z",
+  "durationSeconds": 3,
+  "hostPlaybackActive": false,
+  "sourceImageSha256": "e387934cea11ae0d5405cb1aa7d14e832e02d730202a39a24c25e668bd635eb5",
+  "sinkImageSha256": "833e9959a145c76a583a221d3ae6cd08cedf467e82be8b4508fc9386c37810cf",
+  "sourceHid": {
+    "reportVersion": 1,
+    "reports": 31,
+    "timeouts": 0,
+    "malformed": 0,
+    "sequenceGaps": 0,
+    "txUsbFrames": 0,
+    "txDatagrams": 241,
+    "txSendErrors": 359,
+    "txRingDropped": 0,
+    "txSourceUnderflow": 0
+  },
+  "sinkHid": {
+    "reportVersion": 1,
+    "reports": 30,
+    "timeouts": 0,
+    "malformed": 0,
+    "sequenceGaps": 0,
+    "rxDatagrams": 239,
+    "rxBadDatagrams": 0,
+    "rxAccepted": 0,
+    "rxMissingPackets": 0
+  },
+  "interpretation": "With no host playback active, the Source attempted roughly 600 idle packet sends in 3 seconds, but 359 send calls failed. The Sink received valid datagrams but accepted none beyond startup. Since both HID data windows have different boundaries, the Source success and Sink receive counts are not compared as exact packet loss. The result isolates the sender/receiver issue from USB playback workload.",
+  "privateDevicePathsAndSerialsOmitted": true
+}
