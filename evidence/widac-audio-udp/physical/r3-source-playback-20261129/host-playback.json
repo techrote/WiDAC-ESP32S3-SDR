@@ -1,0 +1,2 @@
+{"outcome":"PASS","source":"source-tone.wav","sourceSha256":"316fe6412e543c0b5582e79f814bae5f70f7f5f2f03694ba7aaa41d99ceca68c","sourceFrames":576000,"endpointName":"Speakers (5- Audio control)","endpointIdOmitted":true,"mode":"WASAPI exclusive","negotiatedFormat":"16 bit PCM: 48000Hz 2 channels","bufferMs":40,"startedUtc":"2026-11-29T13:07:14.9405596+00:00","stoppedUtc":"2026-11-29T13:07:27.0062654+00:00","errorType":null,"error":null}
+
