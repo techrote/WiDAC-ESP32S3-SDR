@@ -123,10 +123,18 @@ static char const *s_string_desc[] = {
     "WiDAC UDP Sink",
 #endif
     NULL,
-    "Audio control",
+#if WIDAC_ROLE_TX
+    "WiDAC UDP Source",
+#else
+    "WiDAC UDP Sink",
+#endif
     "Playback",
     "Recording",
-    "WiDAC link status",
+#if WIDAC_ROLE_TX
+    "WiDAC UDP Source status",
+#else
+    "WiDAC UDP Sink status",
+#endif
 };
 
 static void ensure_serial_string(void)

@@ -4,13 +4,13 @@
 
 The source profile is an ordinary UAC2 stereo 48 kHz PCM16 device. Its playback callback writes complete frames to a bounded single-producer/single-consumer ring. A 5 ms sender task uses a bounded linear-interpolation sample-rate servo to track USB playback clock drift, then sends 240 frames per UDP datagram. The receiver validates packets, uses an eight-slot sequence-indexed reorder buffer, conceals a declared missing packet with silence, and feeds a 4096-frame SPSC ring. Its USB capture callback uses a second bounded sample-rate servo to track the independent capture clock. Both servos expose current ring occupancy and correction through diagnostic HID.
 
-The diagnostic HID report exposes compact transport counters; audio streaming does not require a host control program. The standard UAC descriptor also advertises a microphone endpoint on the source and a speaker endpoint on the sink; those unused directions return silence. The intended path remains source playback to sink recording.
+The diagnostic HID report exposes compact transport counters; audio streaming does not require a host control program. Its USB interface strings identify Source and Sink separately so Windows audio endpoint selection and HID diagnostics can verify each role. The standard UAC descriptor also advertises a microphone endpoint on the source and a speaker endpoint on the sink; those unused directions return silence. The intended path remains source playback to sink recording.
 
 ## Packet budget
 
 The datagram consists of a 40-byte little-endian header and 960 bytes of stereo PCM. It carries magic/version, session and sequence identifiers, first sample-frame index, sender monotonic time, format lengths, and a CRC32 over the header fields and payload. The 1000-byte datagram stays below the common 1472-byte IPv4/UDP payload limit for a 1500-byte MTU. At 200 packets/s, PCM payload is 768 kbit/s before IP, UDP, Wi-Fi and link overhead.
 
-The receiver holds up to eight 5 ms packets and primes after three packets. That is 15 ms before audio ring fill; the ring target is another 15 ms. The source sends unicast to the receiver's fixed `192.168.4.2` station address over the private SoftAP subnet. These are design starting points, not measured end-to-end latency. Packet CRC is error detection, not authentication or encryption.
+The receiver holds up to eight 5 ms packets and primes after three packets. That is 15 ms before audio ring fill; the ring target is another 15 ms. The source sends unicast to the receiver's fixed `192.168.4.2` station address over the private SoftAP subnet. It waits until a station associates before sending, clears queued audio and starts a new session when the peer leaves or rejoins. These are design starting points, not measured end-to-end latency. Packet CRC is error detection, not authentication or encryption.
 
 ## Build and host tests
 
@@ -39,12 +39,15 @@ Use the sequence generator and sequence oracle for standalone UAC path checks on
 ## Qualification status and limits
 
 - Portable protocol and ring host tests: PASS.
-- Target TX/RX builds: PASS against the pinned SDK at source revision `35303489882098e4fca4255c27554f88babf0afe`. The exact app sizes and SHA-256 values are retained in [the TX build receipt](../../../evidence/widac-audio-udp/builds/tx.json) and [the RX build receipt](../../../evidence/widac-audio-udp/builds/rx.json). The generated `.bin` files are kept outside the source tree and attached to the [Draft/HOLD firmware release](https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-249a5688a845c6bcf91f).
-- Attached-board installation, wireless link, UAC enumeration, source-to-sink capture and long-run drift: NOT-RUN. Both role images build; physical role installation and link tests are the next gate.
+- Target TX/RX builds: PASS against the pinned SDK. The first build receipts and images remain available in [the initial TX receipt](../../../evidence/widac-audio-udp/builds/tx.json), [the initial RX receipt](../../../evidence/widac-audio-udp/builds/rx.json), and the [initial Draft/HOLD firmware release](https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-249a5688a845c6bcf91f). A follow-up build corrects the descriptor naming and no-peer sender behavior observed during first-board experiments; its revision-specific receipts and assets are recorded separately.
+- Source first-install: app-only write and esptool read-back verification PASS at `0x10000`; read-only inspection confirmed ESP32-S3 revision 0.2, 4 MiB XMC flash, 2 MiB PSRAM, a 1 MiB factory app partition at `0x10000`, and `USB_PHY_SEL=0`. No bootloader, partition table, or eFuse was written.
+- Source UAC playback preflight: PASS. Windows exclusive playback accepted PCM16 stereo/48 kHz at a requested 40 ms buffer for 480,000 source frames. Source HID reported 480,384 USB callback frames, zero ring drops, and 161 valid status reports with zero timeouts, malformed reports, or sequence gaps.
+- First-image limitations were directly observed: Windows labeled both WiDAC UAC interfaces `Audio control`, and the shared HID interface was named `WiDAC link status`; this prevented the strict role-name trial runner from selecting them. With no receiver installed, a 16 s HID capture also recorded 4,345 source underflow frames, 3,191 UDP send errors and 9 successful send calls. This no-peer result does not qualify the Wi-Fi link. Role-specific strings and station-associated sending/session reset were added for the follow-up image.
+- Sink installation, associated Wi-Fi link, source-to-sink capture, end-to-end continuity, reconnect recovery and long-run drift: NOT-RUN.
 - The old finite OOK/TDM and IQ snapshot evidence remains separate. This UDP application is ordinary ESP-IDF Wi-Fi and makes no raw SDR, FM-video, continuous-IQ, calibrated latency, or RF bandwidth claim.
 - A successful host test or firmware build is not physical continuity qualification.
 
-After build qualification, put the attached boards in ROM download mode and flash only the application images. Assign the lower COM number to the USB playback source and the higher COM number to the USB recording sink. The checked installer validates the role receipt, image hash/length, and ESP32-S3 ROM/flash response, then writes and reads back only `0x10000`:
+After build qualification, put the attached boards in ROM download mode and flash only the application images. Assign the lower COM number to the USB playback source and the higher COM number to the USB recording sink. The checked installer validates the role receipt, image hash/length, ESP32-S3 ROM response, and detected flash capacity, then writes and reads back only `0x10000`:
 
     .\firmware\flash-app.ps1 -Port COM22 -Role tx -BuildRoot C:\cyd-diviner\_build-widac-tx
     .\firmware\flash-app.ps1 -Port COM23 -Role rx -BuildRoot C:\cyd-diviner\_build-widac-rx

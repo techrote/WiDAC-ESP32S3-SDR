@@ -97,6 +97,7 @@ static _Atomic uint32_t s_last_rx_capture_ms;
 #endif
 #if WIDAC_ROLE_TX
 static _Atomic uint32_t s_last_tx_callback_ms;
+static _Atomic uint32_t s_tx_session_generation;
 #endif
 static _Atomic uint32_t s_tx_gain_q16 = UINT32_C(65536);
 static _Atomic bool s_tx_muted;
@@ -227,8 +228,16 @@ static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *d
         atomic_store_explicit(&s_wifi_connected, true, memory_order_release);
         ESP_LOGI(TAG, "Wi-Fi station address " IPSTR, IP2STR(&event->ip_info.ip));
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STADISCONNECTED) {
+#if WIDAC_ROLE_TX
+        atomic_store_explicit(&s_wifi_connected, false, memory_order_release);
+        atomic_fetch_add_explicit(&s_tx_session_generation, 1, memory_order_acq_rel);
+#endif
         ESP_LOGW(TAG, "Wi-Fi audio receiver left the source AP");
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
+#if WIDAC_ROLE_TX
+        atomic_store_explicit(&s_wifi_connected, true, memory_order_release);
+        atomic_fetch_add_explicit(&s_tx_session_generation, 1, memory_order_acq_rel);
+#endif
         ESP_LOGI(TAG, "Wi-Fi audio receiver joined the source AP");
     }
 }
@@ -256,7 +265,7 @@ static void start_wifi(void)
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &config));
     ESP_ERROR_CHECK(esp_wifi_start());
-    ESP_LOGI(TAG, "SoftAP %s started, UDP audio broadcast enabled", WIDAC_SSID);
+    ESP_LOGI(TAG, "SoftAP %s started, waiting for a UDP audio receiver", WIDAC_SSID);
 #else
     esp_netif_t *station = esp_netif_create_default_wifi_sta();
     ESP_ERROR_CHECK(station == NULL ? ESP_FAIL : ESP_OK);
@@ -305,9 +314,29 @@ static void sender_task(void *context)
     uint32_t sequence = 0;
     uint64_t first_frame = 0;
     uint32_t session = esp_random();
+    uint32_t session_generation = atomic_load_explicit(&s_tx_session_generation, memory_order_acquire);
     TickType_t wake = xTaskGetTickCount();
     for (;;) {
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(WIDAC_UDP_PERIOD_MS));
+        uint32_t current_generation = atomic_load_explicit(&s_tx_session_generation, memory_order_acquire);
+        if (current_generation != session_generation) {
+            session_generation = current_generation;
+            session = esp_random();
+            sequence = 0;
+            first_frame = 0;
+            widac_frame_ring_discard_queued(&s_tx_ring);
+            memset(&s_tx_asrc, 0, sizeof(s_tx_asrc));
+            memset(packet_samples, 0, sizeof(packet_samples));
+            atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
+        }
+        if (!atomic_load_explicit(&s_wifi_connected, memory_order_acquire)) {
+            /* Do not count missing peers as send failures or retain stale PCM. */
+            widac_frame_ring_discard_queued(&s_tx_ring);
+            memset(&s_tx_asrc, 0, sizeof(s_tx_asrc));
+            memset(packet_samples, 0, sizeof(packet_samples));
+            atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
+            continue;
+        }
         const uint32_t last_callback = atomic_load_explicit(&s_last_tx_callback_ms, memory_order_acquire);
         const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
         const bool stream_active = last_callback != 0 && now_ms - last_callback <= 100u;
