@@ -36,7 +36,7 @@ for path in sorted(p for p in specimen.rglob("*") if p.is_file()):
 status = subprocess.check_output(
     ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all"], text=True
 )
-toolchain = shutil.which("xtensa-esp32s3-elf-gcc")
+toolchain = shutil.which("xtensa-esp-elf-gcc") or shutil.which("xtensa-esp32s3-elf-gcc")
 toolchain_version = None
 if toolchain:
     toolchain_version = subprocess.check_output([toolchain, "--version"], text=True).splitlines()[0]
