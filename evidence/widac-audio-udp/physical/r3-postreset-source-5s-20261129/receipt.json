@@ -26,7 +26,7 @@
     "acceptedDelta": 889,
     "missingPacketDelta": 114,
     "sequenceResyncDelta": 5,
-    "rawFile": "sink-hid.jsonl",
+    "rawFile": "../r3-postreset-sink-5s-20261129/sink-hid.jsonl",
     "rawSha256": "58970aac448bec0767877dcda5000266d774685de550e1cce92558c3cabd3c95"
   },
   "testStartUtc": "2026-11-29T14:58:26Z",
