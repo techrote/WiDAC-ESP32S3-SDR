@@ -46,10 +46,10 @@ static void test_jitter(void) {
     make_packet(wire,9,101,24240,0x11,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,9,103,24720,0x13,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,9,104,24960,0x14,&view); assert(widac_jitter_push(&j,&view));
-    make_packet(wire,9,105,25200,0x15,&view); assert(widac_jitter_push(&j,&view));
     assert(!widac_jitter_pop(&j,out,&info)); /* Six packets are required before playout. */
     make_packet(wire,9,102,24480,0x12,&view); assert(!widac_jitter_push(&j,&view));
     assert(j.duplicate_packets==1);
+    make_packet(wire,9,105,25200,0x15,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==100&&!info.concealed&&out[0]==0x10);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==101&&!info.concealed&&out[0]==0x11);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==102&&!info.concealed&&out[0]==0x12);
