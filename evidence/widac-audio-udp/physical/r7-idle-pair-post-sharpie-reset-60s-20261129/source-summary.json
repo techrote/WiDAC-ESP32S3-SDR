@@ -1,0 +1,30 @@
+{
+  "schema": "widac-hid-status-capture-v1",
+  "outcome": "FAIL",
+  "product": "WiDAC UDP Source status",
+  "role": "unknown",
+  "serialOmitted": true,
+  "devicePathOmitted": true,
+  "startedUtc": "2026-11-29T19:09:03.5764245+00:00",
+  "durationSeconds": 60.5127438,
+  "statusReports": 0,
+  "reportVersion": null,
+  "inputTimeouts": 60,
+  "malformedReports": 0,
+  "statusSequenceGaps": 0,
+  "counterDeltas": {
+    "txUsbFrames": 0,
+    "txRingDropped": 0,
+    "txSourceUnderflow": 0,
+    "txDatagrams": 0,
+    "txSendErrors": 0,
+    "rxDatagrams": 0,
+    "rxBadDatagrams": 0,
+    "rxAccepted": 0,
+    "rxMissingPackets": 0,
+    "rxUsbUnderflow": 0,
+    "rxRingDropped": 0,
+    "rxSessionResets": 0
+  },
+  "rawReportsPath": "source-hid.jsonl"
+}

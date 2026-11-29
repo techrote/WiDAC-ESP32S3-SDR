@@ -1,0 +1,51 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r7-idle-pair-post-sharpie-reset-60s-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 23755,
+  "archiveSha256": "aee4e1a28639b1bc2b2917badd651bb3f22656efd6a65138e3e5f8c1d9fa9958",
+  "trialOutcome": "FAIL",
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "files": [
+    {
+      "name": "paired-idle-receipt.json",
+      "sizeBytes": 2513,
+      "sha256": "1cbcc42dbd739a9c0f597e4691e66d5c2487d1bda4fe2023dfdd54eaf23e3638"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 344802,
+      "sha256": "20e4416039a3b2e67876fe4295360b4efa10cd3804b42f83420ecacc6b08625b"
+    },
+    {
+      "name": "sink-summary.json",
+      "sizeBytes": 798,
+      "sha256": "dcca451a1f57d436fcf9f2a6baea9e6628694062e16418d941013d5a9fff4c47"
+    },
+    {
+      "name": "sink.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 621,
+      "sha256": "d61d4a0d4c83e5248d6a402ec06a4586f2be2df29395bd3ed4ed372aad1ec60f"
+    },
+    {
+      "name": "source-summary.json",
+      "sizeBytes": 774,
+      "sha256": "8c1065a33397b24621620dbb492166d4cb04d0edc08ce7fd320f0a37ab54aa95"
+    },
+    {
+      "name": "source.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r7-idle-pair-post-sharpie-reset-60s-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r7-idle-pair-post-sharpie-reset-60s-20261129.zip"
+}

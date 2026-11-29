@@ -1,0 +1,51 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r7-idle-pair-after-source-reset-5s-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 6425,
+  "archiveSha256": "f7395aeb3d4b2bc30e1463d33bcc54ace9a51e13fb2fede6121cc6c8b04c1a1d",
+  "trialOutcome": "FAIL",
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "files": [
+    {
+      "name": "paired-idle-receipt.json",
+      "sizeBytes": 2523,
+      "sha256": "60ff29a6285bec213f6b0f467a284fd8ec9ada2d717482be8ad355c8f3c29ece"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 29792,
+      "sha256": "ac8c042c17e6d68426a43975d91ab04ad5224c12706998ea79a3062009f45abd"
+    },
+    {
+      "name": "sink-summary.json",
+      "sizeBytes": 788,
+      "sha256": "ddac143827c67f45f4d6590034c934be456b3b56ed536a3c93feb244ee77eae3"
+    },
+    {
+      "name": "sink.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 28395,
+      "sha256": "45161dd2792ca0c55e1f8eb5d53d38e0f701a0b2d445d5aff01cd7e13a179579"
+    },
+    {
+      "name": "source-summary.json",
+      "sizeBytes": 795,
+      "sha256": "79f3847eabeeeb7cb02b93f78dc6d420cb98073db6615bb9e29b46bcf986e379"
+    },
+    {
+      "name": "source.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r7-idle-pair-after-source-reset-5s-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r7-idle-pair-after-source-reset-5s-20261129.zip"
+}
