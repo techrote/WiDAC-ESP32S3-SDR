@@ -1,0 +1,191 @@
+{
+  "schema": "widac-tone-stream-assessment-v1",
+  "evidenceId": "r6-tone-10s-after-source-reset-20261129",
+  "trialOutcome": "PASS",
+  "toneAnalysis": {
+    "schema": "widac-tone-analysis-v2",
+    "evidenceClass": "HOST-ANALYSIS",
+    "outcome": "PASS",
+    "sampleRate": 48000,
+    "channels": 2,
+    "capturedFrames": 481920,
+    "analyzedFrames": 477120,
+    "skippedFrames": 4800,
+    "durationSeconds": 10.04,
+    "analyzedDurationSeconds": 9.94,
+    "frequencyHz": 997,
+    "totalRms": 2309.4659719859083,
+    "toneRms": 2309.2730835979023,
+    "toneToTotalRmsRatio": 0.9999164792249179,
+    "toneWindowMs": 250,
+    "medianToneWindowRms": 2309.389809632342,
+    "minimumToneWindowRms": 2307.8011734029506,
+    "attenuatedToneWindows": 0,
+    "frequencySearchHalfWidthHz": 2,
+    "frequencySearchStepHz": 0.1,
+    "minimumEstimatedFrequencyHz": 996.4,
+    "medianEstimatedFrequencyHz": 996.7,
+    "maximumEstimatedFrequencyHz": 996.9,
+    "medianFrequencyOffsetHz": 0.2999999999999545,
+    "maximumMedianFrequencyOffsetHz": 1.5,
+    "medianWindowRms": 2309.459805163681,
+    "minimumWindowRms": 2302.7850617513136,
+    "windowMs": 20,
+    "attenuatedWindows": 0,
+    "clippingSamples": 0,
+    "recordingSha256": "d813cd07fbf75b5fb260ef5b4951372f2a04d751af5d5e48841971e01243e548",
+    "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+  },
+  "hostWasapiContinuity": {
+    "outcome": "PASS",
+    "failures": [],
+    "devicePositionGapFrames": 0,
+    "devicePositionOverlapFrames": 0
+  },
+  "firmwareCountersDuringWASAPIStream": {
+    "source": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "source",
+      "requestedStartUtc": "2026-11-29T17:56:41.8724314+00:00",
+      "requestedEndUtc": "2026-11-29T17:56:51.9124603+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 73.2191,
+      "endBoundaryAgeMilliseconds": 86.6569,
+      "sampledStartUtc": "2026-11-29T17:56:41.7992123+00:00",
+      "sampledEndUtc": "2026-11-29T17:56:51.9991172+00:00",
+      "sampledIntervalSeconds": 10.1999049,
+      "statusReportsInBoundedInterval": 103,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "txUsbFrames": 489552,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 2040,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "reasons": []
+    },
+    "sink": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "sink",
+      "requestedStartUtc": "2026-11-29T17:56:41.8724314+00:00",
+      "requestedEndUtc": "2026-11-29T17:56:51.9124603+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 50.2278,
+      "endBoundaryAgeMilliseconds": 13.6707,
+      "sampledStartUtc": "2026-11-29T17:56:41.8222036+00:00",
+      "sampledEndUtc": "2026-11-29T17:56:51.926131+00:00",
+      "sampledIntervalSeconds": 10.1039274,
+      "statusReportsInBoundedInterval": 102,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 2020,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 2020,
+        "rxMissingPackets": 0,
+        "rxUsbUnderflow": 0,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "reasons": []
+    }
+  },
+  "observedFirmwareCounterChanges": {
+    "source": [
+      {
+        "previousReportUtc": "2026-11-29T17:56:59.599070+00:00",
+        "observationUtc": "2026-11-29T17:56:59.702899+00:00",
+        "observationIntervalMs": 103.829,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSourceUnderflow": {
+            "before": 0,
+            "after": 993
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:56:59.702899+00:00",
+        "observationUtc": "2026-11-29T17:56:59.798905+00:00",
+        "observationIntervalMs": 96.006,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSourceUnderflow": {
+            "before": 993,
+            "after": 4113
+          }
+        }
+      }
+    ],
+    "sink": [
+      {
+        "previousReportUtc": "2026-11-29T17:56:51.926131+00:00",
+        "observationUtc": "2026-11-29T17:56:52.030116+00:00",
+        "observationIntervalMs": 103.985,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxRingDropped": {
+            "before": 0,
+            "after": 1203
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:56:56.534085+00:00",
+        "observationUtc": "2026-11-29T17:56:56.630118+00:00",
+        "observationIntervalMs": 96.033,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxFuturePackets": {
+            "before": 2337,
+            "after": 2340
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:56:56.630118+00:00",
+        "observationUtc": "2026-11-29T17:56:56.734077+00:00",
+        "observationIntervalMs": 103.959,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 7662,
+            "after": 7672
+          },
+          "rxFuturePackets": {
+            "before": 2340,
+            "after": 2344
+          },
+          "rxSequenceResyncs": {
+            "before": 593,
+            "after": 594
+          }
+        }
+      }
+    ]
+  },
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "ee9c353e5d034a074984d2563cc3ba5e559a0feafdec97e8e257f99618385fa9",
+  "usbAudioStreamStartUtc": "2026-11-29T17:56:41.8724314+00:00",
+  "usbAudioStreamStopUtc": "2026-11-29T17:56:51.9124603+00:00",
+  "interpretation": "Preserve the trial's FAIL outcome. Tone analysis and WASAPI host-position continuity are reported independently; the full capture is retained. The tone analyzer's fixed 100 ms startup exclusion does not erase firmware counters.",
+  "measurementLimitations": [
+    "Counter changes are localized only to the interval between adjacent HID reports; observation time is not the exact event time.",
+    "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
+    "Tone presence and WASAPI position continuity do not prove exact PCM sample identity."
+  ]
+}

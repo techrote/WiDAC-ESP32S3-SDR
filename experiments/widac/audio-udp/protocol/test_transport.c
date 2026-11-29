@@ -44,47 +44,84 @@ static void test_jitter(void) {
     make_packet(wire,9,100,24000,0x10,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,9,102,24480,0x12,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,9,101,24240,0x11,&view); assert(widac_jitter_push(&j,&view));
-    assert(!widac_jitter_pop(&j,out,&info)); /* Four packets are required before playout. */
     make_packet(wire,9,103,24720,0x13,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,104,24960,0x14,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,105,25200,0x15,&view); assert(widac_jitter_push(&j,&view));
+    assert(!widac_jitter_pop(&j,out,&info)); /* Six packets are required before playout. */
+    make_packet(wire,9,102,24480,0x12,&view); assert(!widac_jitter_push(&j,&view));
+    assert(j.duplicate_packets==1);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==100&&!info.concealed&&out[0]==0x10);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==101&&!info.concealed&&out[0]==0x11);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==102&&!info.concealed&&out[0]==0x12);
-    assert(!widac_jitter_push(&j,&view));
-    make_packet(wire,9,105,25200,0x15,&view); assert(widac_jitter_push(&j,&view));
-    make_packet(wire,9,106,25440,0x16,&view); assert(widac_jitter_push(&j,&view));
-    make_packet(wire,9,107,25680,0x17,&view); assert(widac_jitter_push(&j,&view));
-    make_packet(wire,9,108,25920,0x18,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==103&&!info.concealed);
-    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==104&&info.concealed&&out[0]==0);
-    assert(j.missing_packets==1&&j.duplicate_packets==1);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==104&&!info.concealed);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==105&&!info.concealed);
+
+    /* A delayed packet arriving before six later packets are queued is recovered. */
+    for (uint32_t sequence=107;sequence<=111;++sequence) {
+        make_packet(wire,9,sequence,24000u+(sequence-100u)*WIDAC_PACKET_FRAMES,
+                    (uint8_t)sequence,&view);
+        assert(widac_jitter_push(&j,&view));
+    }
+    assert(j.queued==5&&!widac_jitter_pop(&j,out,&info));
+    make_packet(wire,9,106,24000u+6u*WIDAC_PACKET_FRAMES,0x16,&view);
+    assert(widac_jitter_push(&j,&view));
+    for (uint32_t sequence=106;sequence<=111;++sequence)
+        assert(widac_jitter_pop(&j,out,&info)&&info.sequence==sequence&&!info.concealed);
+    assert(j.missing_packets==0&&j.duplicate_packets==1);
+
+    /* Once six future packets are queued, conceal a genuinely absent frame. */
+    make_packet(wire,9,113,24000u+13u*WIDAC_PACKET_FRAMES,0x17,&view);
+    assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,114,24000u+14u*WIDAC_PACKET_FRAMES,0x18,&view);
+    assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,115,24000u+15u*WIDAC_PACKET_FRAMES,0x19,&view);
+    assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,116,24000u+16u*WIDAC_PACKET_FRAMES,0x1A,&view);
+    assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,117,24000u+17u*WIDAC_PACKET_FRAMES,0x1B,&view);
+    assert(widac_jitter_push(&j,&view));
+    assert(j.queued==5&&!widac_jitter_pop(&j,out,&info));
+    make_packet(wire,9,118,24000u+18u*WIDAC_PACKET_FRAMES,0x1C,&view);
+    assert(widac_jitter_push(&j,&view));
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==112&&info.concealed&&out[0]==0);
+    assert(j.missing_packets==1);
     widac_jitter_init(&j);
     make_packet(wire,1,UINT32_MAX,0,0xA1,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,1,0,240,0xA2,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,1,1,480,0xA3,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,1,2,720,0xA4,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,1,3,960,0xA5,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,1,4,1200,0xA6,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==UINT32_MAX);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==0);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==1);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==2);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==3);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==4);
     make_packet(wire,2,45,1000,0xB0,&view); assert(widac_jitter_push(&j,&view));
     assert(j.session_resets==1);
     assert(!widac_jitter_push(&j,&view)&&j.duplicate_packets==1);
 
-    /* A burst of lost transport packets must not strand a partially primed window. */
+    /* A burst beyond the larger receive horizon re-anchors a starved window. */
     widac_jitter_init(&j);
     make_packet(wire,3,10,2400,0x10,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,3,11,2640,0x11,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,3,12,2880,0x12,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,3,13,3120,0x13,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,3,14,3360,0x14,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,3,15,3600,0x15,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==10&&!info.concealed);
-    assert(j.queued==3&&j.expected_sequence==11);
-    make_packet(wire,3,24,5760,0x24,&view); assert(widac_jitter_push(&j,&view));
-    assert(j.sequence_resyncs==1&&j.missing_packets==13&&j.queued==1);
-    make_packet(wire,3,25,6000,0x25,&view); assert(widac_jitter_push(&j,&view));
-    make_packet(wire,3,26,6240,0x26,&view); assert(widac_jitter_push(&j,&view));
-    make_packet(wire,3,27,6480,0x27,&view); assert(widac_jitter_push(&j,&view));
-    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==24&&!info.concealed&&out[0]==0x24);
-    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==25&&!info.concealed&&out[0]==0x25);
-    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==26&&!info.concealed&&out[0]==0x26);
+    assert(j.queued==5&&j.expected_sequence==11);
+    make_packet(wire,3,30,7200,0x30,&view); assert(widac_jitter_push(&j,&view));
+    assert(j.sequence_resyncs==1&&j.missing_packets==19&&j.queued==1);
+    for (uint32_t sequence=31;sequence<=35;++sequence) {
+        make_packet(wire,3,sequence,7200u+(uint64_t)(sequence-30u)*WIDAC_PACKET_FRAMES,
+                    (uint8_t)sequence,&view);
+        assert(widac_jitter_push(&j,&view));
+    }
+    for (uint32_t sequence=30;sequence<=35;++sequence)
+        assert(widac_jitter_pop(&j,out,&info)&&info.sequence==sequence&&!info.concealed);
 
     /* Sequence and frame origin must agree before a starved window is re-anchored. */
     widac_jitter_init(&j);
@@ -92,8 +129,10 @@ static void test_jitter(void) {
     make_packet(wire,4,1,240,0x11,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,4,2,480,0x12,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,4,3,720,0x13,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,4,4,960,0x14,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,4,5,1200,0x15,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==0);
-    make_packet(wire,4,12,2881,0x1C,&view); assert(!widac_jitter_push(&j,&view));
+    make_packet(wire,4,18,4321,0x1C,&view); assert(!widac_jitter_push(&j,&view));
     assert(j.sequence_resyncs==0&&j.future_packets==1);
 }
 

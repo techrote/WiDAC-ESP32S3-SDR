@@ -1,0 +1,45 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r6-idle-after-source-reset-30s-20261129",
+  "archive": "r6-idle-after-source-reset-30s-20261129.zip",
+  "archiveSizeBytes": 21273,
+  "archiveSha256": "9b35302ca92b5685f5b4735ce8df76883fa28e1ef64e6b9bb6cb19f970d1da22",
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "ee9c353e5d034a074984d2563cc3ba5e559a0feafdec97e8e257f99618385fa9",
+  "trialOutcome": "FAIL",
+  "hidServicingOutcome": "PASS",
+  "transportSequenceOutcome": "FAIL",
+  "archiveLocation": "WiDAC R6 physical experiment draft release (pending upload)",
+  "files": [
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 165116,
+      "sha256": "0b044ac8484dafd9ffa34a5d9c7d5af29cf30e4f7aec12c3f5b0b3ad8769f4f8"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 171476,
+      "sha256": "8738678ea9e720549ffd44bdca0fd06cce2a809f05ee325ee002c93b3c53c128"
+    },
+    {
+      "name": "source.stdout.json",
+      "sizeBytes": 795,
+      "sha256": "1dc498d9b6070e8873125fd09e74d715b194f9b2dacbaf09776f48488dcb5cec"
+    },
+    {
+      "name": "sink.stdout.json",
+      "sizeBytes": 794,
+      "sha256": "a12154b3bb3a33c6632b7ada9b9ccc76be869979434a5b3a48a7a81adcfbc78c"
+    },
+    {
+      "name": "source.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "sink.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

@@ -5,8 +5,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define WIDAC_JITTER_SLOTS 8u
-#define WIDAC_JITTER_PRIME_PACKETS 4u
+#define WIDAC_JITTER_SLOTS 16u
+#define WIDAC_JITTER_PRIME_PACKETS 6u
 
 typedef struct {
     bool valid;
