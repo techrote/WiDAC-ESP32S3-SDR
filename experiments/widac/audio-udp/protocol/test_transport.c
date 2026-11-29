@@ -44,14 +44,16 @@ static void test_jitter(void) {
     make_packet(wire,9,100,24000,0x10,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,9,102,24480,0x12,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,9,101,24240,0x11,&view); assert(widac_jitter_push(&j,&view));
+    assert(!widac_jitter_pop(&j,out,&info)); /* Four packets are required before playout. */
+    make_packet(wire,9,103,24720,0x13,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==100&&!info.concealed&&out[0]==0x10);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==101&&!info.concealed&&out[0]==0x11);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==102&&!info.concealed&&out[0]==0x12);
-    make_packet(wire,9,103,24720,0x13,&view); assert(widac_jitter_push(&j,&view));
     assert(!widac_jitter_push(&j,&view));
     make_packet(wire,9,105,25200,0x15,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,9,106,25440,0x16,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,9,107,25680,0x17,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,108,25920,0x18,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==103&&!info.concealed);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==104&&info.concealed&&out[0]==0);
     assert(j.missing_packets==1&&j.duplicate_packets==1);
@@ -59,6 +61,7 @@ static void test_jitter(void) {
     make_packet(wire,1,UINT32_MAX,0,0xA1,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,1,0,240,0xA2,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,1,1,480,0xA3,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,1,2,720,0xA4,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==UINT32_MAX);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==0);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==1);
@@ -71,12 +74,14 @@ static void test_jitter(void) {
     make_packet(wire,3,10,2400,0x10,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,3,11,2640,0x11,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,3,12,2880,0x12,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,3,13,3120,0x13,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==10&&!info.concealed);
-    assert(j.queued==2&&j.expected_sequence==11);
+    assert(j.queued==3&&j.expected_sequence==11);
     make_packet(wire,3,24,5760,0x24,&view); assert(widac_jitter_push(&j,&view));
     assert(j.sequence_resyncs==1&&j.missing_packets==13&&j.queued==1);
     make_packet(wire,3,25,6000,0x25,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,3,26,6240,0x26,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,3,27,6480,0x27,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==24&&!info.concealed&&out[0]==0x24);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==25&&!info.concealed&&out[0]==0x25);
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==26&&!info.concealed&&out[0]==0x26);
@@ -86,6 +91,7 @@ static void test_jitter(void) {
     make_packet(wire,4,0,0,0x10,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,4,1,240,0x11,&view); assert(widac_jitter_push(&j,&view));
     make_packet(wire,4,2,480,0x12,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,4,3,720,0x13,&view); assert(widac_jitter_push(&j,&view));
     assert(widac_jitter_pop(&j,out,&info)&&info.sequence==0);
     make_packet(wire,4,12,2881,0x1C,&view); assert(!widac_jitter_push(&j,&view));
     assert(j.sequence_resyncs==0&&j.future_packets==1);

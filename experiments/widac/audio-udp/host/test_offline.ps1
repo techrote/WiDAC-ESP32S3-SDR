@@ -49,6 +49,13 @@ if ($tone.outcome -ne 'PASS') { throw 'Generated tone did not pass the tone anal
 $wrongFrequency = Invoke-JsonTool $player @('--analyze-tone', '--wav', $toneWav, '--frequency', '1000') 4
 if ($wrongFrequency.outcome -ne 'FAIL') { throw 'Wrong tone frequency unexpectedly passed.' }
 
+$driftToneWav = Join-Path $scratch 'slow-rate-drift-tone.wav'
+Invoke-JsonTool $player @('--generate-tone', '--wav', $driftToneWav, '--seconds', '5', '--frequency', '996.5', '--amplitude', '0.1') | Out-Null
+$driftTone = Invoke-JsonTool $player @('--analyze-tone', '--wav', $driftToneWav, '--frequency', '997')
+if ($driftTone.outcome -ne 'PASS' -or $driftTone.toneWindowMs -ne 250) {
+    throw 'Small slow clock-rate drift caused a false tone rejection.'
+}
+
 $toneBytes = [IO.File]::ReadAllBytes($toneWav)
 if ($toneBytes.Length -lt 44 + 5 * 48000 * 4) { throw 'Generated WAV is unexpectedly short.' }
 $dataOffset = Get-WavPcmDataOffset $toneBytes
@@ -86,7 +93,9 @@ if ($captureChecks.outcome -ne 'PASS' -or $captureChecks.captureQualification.ou
 $hidChecks = Invoke-JsonTool $player @('--hid-self-check')
 if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -ne '1,2' -or
     !$hidChecks.unsupportedVersionRejected -or !$hidChecks.wrongReportIdRejected -or
-    !$hidChecks.missingReportsFail -or !$hidChecks.timeoutsFail -or !$hidChecks.sequenceGapsFail) {
+    !$hidChecks.missingReportsFail -or !$hidChecks.timeoutsFail -or !$hidChecks.sequenceGapsFail -or
+    !$hidChecks.timestampedCounterWindowWraparoundChecked -or !$hidChecks.missingCounterWindowBoundaryInconclusive -or
+    !$hidChecks.statusSequenceGapInWindowInconclusive) {
     throw 'HID v1/v2 report parsing self-check failed.'
 }
 
@@ -94,7 +103,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
-    checks = @('sequence generator/oracle', 'tone analyzer', 'wrong-frequency rejection', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts')
+    checks = @('sequence generator/oracle', 'windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch

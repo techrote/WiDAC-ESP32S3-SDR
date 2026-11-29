@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using HidSharp;
 
@@ -9,6 +10,125 @@ internal static class HidDiagnostics
     private const int ProductId = 0x82D0;
     private const int PayloadBytes = 56;
     private const byte StatusReportId = 2;
+
+    private sealed record WindowSample(DateTimeOffset ObservedUtc, string Role, int Version,
+        ushort Sequence, Dictionary<string, uint> Counters);
+
+    private static readonly string[] SourceCounterNames =
+    [
+        "txUsbFrames", "txRingDropped", "txSourceUnderflow", "txDatagrams", "txSendErrors",
+        "txSendWouldBlock", "txSendNoBuffer", "txSendOtherErrors", "txPeerJoinEvents", "txPeerLeaveEvents",
+    ];
+
+    private static readonly string[] SinkCounterNames =
+    [
+        "rxFrameDiscontinuities", "rxDuplicatePackets", "rxFuturePackets", "rxStalePackets",
+        "rxSequenceResyncs", "rxDatagrams", "rxBadDatagrams", "rxAccepted", "rxMissingPackets",
+        "rxUsbUnderflow", "rxRingDropped", "rxSessionResets",
+    ];
+
+    private static WindowSample? ParseWindowSample(string line)
+    {
+        using var document = JsonDocument.Parse(line);
+        var root = document.RootElement;
+        if (!root.TryGetProperty("observedUtc", out var utcElement) ||
+            !utcElement.TryGetDateTimeOffset(out var observedUtc) ||
+            !root.TryGetProperty("role", out var roleElement) ||
+            !root.TryGetProperty("version", out var versionElement) ||
+            !root.TryGetProperty("reportSequence", out var sequenceElement)) return null;
+        if (roleElement.ValueKind != JsonValueKind.String) return null;
+        var role = roleElement.GetString();
+        if (string.IsNullOrEmpty(role) || !versionElement.TryGetInt32(out var version) ||
+            !sequenceElement.TryGetUInt16(out var sequence)) return null;
+        var names = role switch { "source" => SourceCounterNames, "sink" => SinkCounterNames, _ => null };
+        if (names is null || version != 2) return null;
+        var counters = new Dictionary<string, uint>(names.Length, StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            if (!root.TryGetProperty(name, out var value) || !value.TryGetUInt32(out var counter)) return null;
+            counters.Add(name, counter);
+        }
+        return new WindowSample(observedUtc, role, version, sequence, counters);
+    }
+
+    internal static object AnalyzeWindowLines(IEnumerable<string> lines, DateTimeOffset startUtc,
+        DateTimeOffset endUtc, double maximumBoundaryAgeMilliseconds = 250)
+    {
+        var samples = new List<WindowSample>();
+        foreach (var line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            try
+            {
+                var sample = ParseWindowSample(line);
+                if (sample is not null) samples.Add(sample);
+            }
+            catch (JsonException) { }
+        }
+        samples.Sort((left, right) => left.ObservedUtc.CompareTo(right.ObservedUtc));
+        var before = samples.LastOrDefault(sample => sample.ObservedUtc <= startUtc);
+        var after = samples.FirstOrDefault(sample => sample.ObservedUtc >= endUtc);
+        var reasons = new List<string>();
+        if (endUtc <= startUtc) reasons.Add("invalid_window");
+        if (before is null) reasons.Add("no_status_sample_at_or_before_start");
+        if (after is null) reasons.Add("no_status_sample_at_or_after_end");
+        var startAge = before is null ? (double?)null : (startUtc - before.ObservedUtc).TotalMilliseconds;
+        var endAge = after is null ? (double?)null : (after.ObservedUtc - endUtc).TotalMilliseconds;
+        if (startAge > maximumBoundaryAgeMilliseconds) reasons.Add("start_boundary_sample_too_old");
+        if (endAge > maximumBoundaryAgeMilliseconds) reasons.Add("end_boundary_sample_too_late");
+        if (before is not null && after is not null && before.Role != after.Role) reasons.Add("role_changed_within_window");
+
+        var bounded = before is not null && after is not null && before.Role == after.Role;
+        var selected = bounded
+            ? samples.Where(sample => sample.ObservedUtc >= before!.ObservedUtc && sample.ObservedUtc <= after!.ObservedUtc).ToArray()
+            : Array.Empty<WindowSample>();
+        var sequenceGaps = 0;
+        for (var index = 1; index < selected.Length; index++)
+            if (selected[index].Sequence != unchecked((ushort)(selected[index - 1].Sequence + 1))) sequenceGaps++;
+        if (sequenceGaps != 0) reasons.Add("hid_report_sequence_gap_in_window");
+        var deltas = new Dictionary<string, uint>(StringComparer.Ordinal);
+        if (bounded)
+        {
+            foreach (var name in before!.Counters.Keys)
+                deltas[name] = unchecked(after!.Counters[name] - before.Counters[name]);
+        }
+        var pass = reasons.Count == 0;
+        return new
+        {
+            schema = "widac-hid-counter-window-v1",
+            outcome = pass ? "PASS" : "INCONCLUSIVE",
+            role = bounded ? before!.Role : "unknown",
+            requestedStartUtc = startUtc,
+            requestedEndUtc = endUtc,
+            maximumBoundaryAgeMilliseconds,
+            startBoundaryAgeMilliseconds = startAge,
+            endBoundaryAgeMilliseconds = endAge,
+            sampledStartUtc = before?.ObservedUtc,
+            sampledEndUtc = after?.ObservedUtc,
+            sampledIntervalSeconds = bounded ? (after!.ObservedUtc - before!.ObservedUtc).TotalSeconds : (double?)null,
+            statusReportsInBoundedInterval = selected.Length,
+            statusSequenceGaps = sequenceGaps,
+            counterDeltasIncludeBoundarySamples = true,
+            counterDeltas = deltas,
+            reasons,
+        };
+    }
+
+    public static int AnalyzeWindow(string path, string startUtcText, string endUtcText)
+    {
+        if (!DateTimeOffset.TryParse(startUtcText, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var startUtc) ||
+            !DateTimeOffset.TryParse(endUtcText, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var endUtc))
+        {
+            Console.Error.WriteLine("Start and end must be ISO-8601 UTC timestamps.");
+            return 2;
+        }
+        var report = AnalyzeWindowLines(File.ReadLines(Path.GetFullPath(path)), startUtc, endUtc);
+        Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+        using var result = JsonDocument.Parse(JsonSerializer.Serialize(report));
+        return result.RootElement.GetProperty("outcome").GetString() == "PASS" ? 0 : 4;
+    }
 
     private static int GetPayloadOffset(ReadOnlySpan<byte> report, int read)
     {
@@ -63,6 +183,49 @@ internal static class HidDiagnostics
             GetCaptureOutcome(1, 0, 0, 0) != "INCONCLUSIVE")
             return SelfCheckFailure("HID capture verdict accepted a missing or discontinuous status stream.");
 
+        var windowStart = DateTimeOffset.Parse("2026-01-01T00:00:00.100Z", CultureInfo.InvariantCulture);
+        var windowEnd = DateTimeOffset.Parse("2026-01-01T00:00:00.900Z", CultureInfo.InvariantCulture);
+        string SourceReport(DateTimeOffset utc, ushort sequence, uint frames) => JsonSerializer.Serialize(new
+        {
+            observedUtc = utc,
+            elapsedSeconds = 0.0,
+            reportSequence = sequence,
+            version = 2,
+            role = "source",
+            txUsbFrames = frames,
+            txRingDropped = 0u,
+            txSourceUnderflow = 0u,
+            txDatagrams = 0u,
+            txSendErrors = 0u,
+            txSendWouldBlock = 0u,
+            txSendNoBuffer = 0u,
+            txSendOtherErrors = 0u,
+            txPeerJoinEvents = 0u,
+            txPeerLeaveEvents = 0u,
+        });
+        var windowLines = new[]
+        {
+            SourceReport(windowStart.AddMilliseconds(-100), 10, uint.MaxValue - 2),
+            SourceReport(windowStart.AddMilliseconds(100), 11, uint.MaxValue - 1),
+            SourceReport(windowEnd.AddMilliseconds(100), 12, 3),
+        };
+        using var windowCheck = JsonDocument.Parse(JsonSerializer.Serialize(
+            AnalyzeWindowLines(windowLines, windowStart, windowEnd)));
+        if (windowCheck.RootElement.GetProperty("outcome").GetString() != "PASS" ||
+            windowCheck.RootElement.GetProperty("counterDeltas").GetProperty("txUsbFrames").GetUInt32() != 6 ||
+            windowCheck.RootElement.GetProperty("startBoundaryAgeMilliseconds").GetDouble() != 100 ||
+            windowCheck.RootElement.GetProperty("endBoundaryAgeMilliseconds").GetDouble() != 100)
+            return SelfCheckFailure("HID counter-window analysis failed wraparound or boundary accounting.");
+        using var missingBoundaryCheck = JsonDocument.Parse(JsonSerializer.Serialize(
+            AnalyzeWindowLines(windowLines.Skip(1), windowStart, windowEnd)));
+        if (missingBoundaryCheck.RootElement.GetProperty("outcome").GetString() != "INCONCLUSIVE")
+            return SelfCheckFailure("HID counter-window analysis accepted a missing start boundary.");
+        using var sequenceGapCheck = JsonDocument.Parse(JsonSerializer.Serialize(
+            AnalyzeWindowLines(new[] { windowLines[0], windowLines[2] }, windowStart, windowEnd)));
+        if (sequenceGapCheck.RootElement.GetProperty("outcome").GetString() != "INCONCLUSIVE" ||
+            sequenceGapCheck.RootElement.GetProperty("statusSequenceGaps").GetInt32() != 1)
+            return SelfCheckFailure("HID counter-window analysis accepted a report-sequence gap.");
+
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             schema = "widac-hid-parser-self-check-v1",
@@ -74,6 +237,9 @@ internal static class HidDiagnostics
             missingReportsFail = true,
             timeoutsFail = true,
             sequenceGapsFail = true,
+            timestampedCounterWindowWraparoundChecked = true,
+            missingCounterWindowBoundaryInconclusive = true,
+            statusSequenceGapInWindowInconclusive = true,
         }));
         return 0;
     }
@@ -220,6 +386,7 @@ internal static class HidDiagnostics
                 object record = currentVersion == 1
                     ? new
                     {
+                        observedUtc = DateTimeOffset.UtcNow,
                         elapsedSeconds = watch.Elapsed.TotalSeconds,
                         reportSequence = sequence,
                         version = currentVersion,
@@ -234,6 +401,7 @@ internal static class HidDiagnostics
                     : currentRole == 1
                     ? new
                     {
+                        observedUtc = DateTimeOffset.UtcNow,
                         elapsedSeconds = watch.Elapsed.TotalSeconds,
                         reportSequence = sequence,
                         version = currentVersion,
@@ -248,6 +416,7 @@ internal static class HidDiagnostics
                     }
                     : new
                     {
+                        observedUtc = DateTimeOffset.UtcNow,
                         elapsedSeconds = watch.Elapsed.TotalSeconds,
                         reportSequence = sequence,
                         version = currentVersion,

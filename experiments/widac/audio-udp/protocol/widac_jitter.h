@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 #define WIDAC_JITTER_SLOTS 8u
-#define WIDAC_JITTER_PRIME_PACKETS 3u
+#define WIDAC_JITTER_PRIME_PACKETS 4u
 
 typedef struct {
     bool valid;

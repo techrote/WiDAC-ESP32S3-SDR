@@ -99,6 +99,8 @@ internal static class DirectWasapiCapture
         string? errorType = null;
         string? error = null;
         int? errorHResult = null;
+        DateTimeOffset? streamStartedAt = null;
+        DateTimeOffset? streamStoppedAt = null;
         var startedAt = DateTimeOffset.UtcNow;
         var stopwatch = Stopwatch.StartNew();
         var mmcssTaskIndex = 0u;
@@ -141,6 +143,7 @@ internal static class DirectWasapiCapture
             captureClient = client.AudioCaptureClient;
             client.Start();
             streamStarted = true;
+            streamStartedAt = DateTimeOffset.UtcNow;
 
             var deadline = Stopwatch.GetTimestamp() + (long)(seconds * (double)Stopwatch.Frequency);
             var waitMilliseconds = Math.Clamp(bufferMilliseconds * 3, 3, 500);
@@ -257,6 +260,7 @@ internal static class DirectWasapiCapture
             {
                 try { client?.Stop(); }
                 catch (Exception exception) when (error is not null) { _ = exception; }
+                finally { streamStoppedAt = DateTimeOffset.UtcNow; }
             }
             captureClient?.Dispose();
             readyEvent?.Dispose();
@@ -317,6 +321,8 @@ internal static class DirectWasapiCapture
             mmcssRegistered,
             hostElapsedSeconds = stopwatch.Elapsed.TotalSeconds,
             startedUtc = startedAt,
+            streamStartedUtc = streamStartedAt,
+            streamStoppedUtc = streamStoppedAt,
             waveFormat = new
             {
                 format = format.ToString(),

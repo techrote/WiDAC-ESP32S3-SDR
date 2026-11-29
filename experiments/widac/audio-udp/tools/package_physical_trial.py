@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Create a hash-addressed ZIP for one WiDAC Windows physical trial."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import tempfile
+import zipfile
+from pathlib import Path
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def wav_data(path: Path) -> bytes:
+    raw = path.read_bytes()
+    if raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
+        raise ValueError(f"not a RIFF/WAVE file: {path}")
+    offset = 12
+    while offset + 8 <= len(raw):
+        name = raw[offset : offset + 4]
+        size = int.from_bytes(raw[offset + 4 : offset + 8], "little")
+        start = offset + 8
+        if name == b"data":
+            end = start + size
+            if end > len(raw):
+                raise ValueError(f"truncated WAVE data: {path}")
+            return raw[start:end]
+        offset = start + size + (size & 1)
+    raise ValueError(f"WAVE data chunk missing: {path}")
+
+
+def read_json(path: Path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def write_json(path: Path, value) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--run-dir", type=Path, required=True)
+    parser.add_argument("--evidence-id", required=True)
+    parser.add_argument("--source-role", default="source")
+    parser.add_argument("--sink-role", default="sink")
+    args = parser.parse_args()
+    repo = args.repo.resolve()
+    run = args.run_dir.resolve()
+    if not repo.is_dir() or not run.is_dir():
+        parser.error("repo and physical run directory must exist")
+    trial_path = run / "trial-receipt.json"
+    trial = read_json(trial_path)
+    signal = trial.get("signal", "tone")
+    source_wav_name = f"source-{signal}.wav"
+    source_raw_name = f"source-{signal}.raw"
+    sink_wav_name = "sink-capture.wav"
+    sink_raw_name = "sink-capture.raw"
+    if wav_data(run / source_wav_name) != (run / source_raw_name).read_bytes():
+        raise ValueError("source WAV data differs from its raw PCM file")
+    if wav_data(run / sink_wav_name) != (run / sink_raw_name).read_bytes():
+        raise ValueError("capture WAV data differs from its raw PCM file")
+
+    capture = read_json(run / "sink-capture.receipt.json")
+    source_build = read_json(repo / "evidence/widac-audio-udp/builds/tx-r4.json")
+    sink_build = read_json(repo / "evidence/widac-audio-udp/builds/rx-r3.json")
+    correction = {
+        "schema": "widac-physical-trial-metadata-correction-v1",
+        "evidenceId": args.evidence_id,
+        "originalTrialReceiptPreserved": "trial-receipt.json",
+        "corrections": [
+            {
+                "field": "sourceTone",
+                "originalValue": trial.get("sourceTone"),
+                "correction": "This run used the PR28-compatible frame-index plus CRC sequence generator, not a 997 Hz tone.",
+            },
+            {
+                "field": "toneExitCode",
+                "originalValue": trial.get("toneExitCode"),
+                "correction": "The tone analyzer was not run for sequence mode; the runner left its default value in the receipt. It is not a tone-analysis result.",
+            },
+        ],
+        "recordingDisposition": capture.get("recordingDisposition"),
+        "hostStrictOutcome": capture.get("strictOutcome"),
+        "hostStrictReasons": capture.get("strictOutcomeReasons"),
+    }
+    write_json(run / "trial-metadata-correction.json", correction)
+
+    sequence = capture.get("sequenceOracle")
+    source_window = trial.get("sourceHidCaptureWindow", {})
+    sink_window = trial.get("sinkHidCaptureWindow", {})
+    assessment = {
+        "schema": "widac-asrc-sequence-oracle-assessment-v1",
+        "evidenceId": args.evidence_id,
+        "outcome": "ORACLE-INAPPLICABLE-FAIL",
+        "oracleResult": sequence,
+        "interpretation": (
+            "The PR28 frame-index plus CRC waveform requires each PCM frame codeword to survive exactly. "
+            "This WiDAC path intentionally linearly interpolates in the source USB-to-UDP ASRC and again "
+            "in the sink UDP-to-USB ASRC, so ordinary frame codewords and CRC bytes are changed even "
+            "with continuous transport. The very low valid-frame count and huge inferred missing count "
+            "are therefore not a defensible count of dropped audio samples. Keep the strict test FAIL; "
+            "replace this oracle with an ASRC-aware pilot/correlation detector before using it for transport qualification."
+        ),
+        "hostWasapiContinuity": {
+            "outcome": "PASS" if trial.get("hostContinuityClean") else "FAIL",
+            "failures": trial.get("hostContinuityFailures", []),
+            "devicePositionGapFrames": capture.get("devicePositionGapFrames"),
+            "devicePositionOverlapFrames": capture.get("devicePositionOverlapFrames"),
+        },
+        "firmwareCountersDuringWASAPIStream": {
+            "source": source_window,
+            "sink": sink_window,
+        },
+        "sourceFirmwareSha256": source_build["image_sha256"],
+        "sinkFirmwareSha256": sink_build["image_sha256"],
+        "usbAudioStreamStartUtc": capture.get("streamStartedUtc"),
+        "usbAudioStreamStopUtc": capture.get("streamStoppedUtc"),
+        "measurementLimitations": [
+            "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
+            "HID counters are application-level observations, not proof that a packet reached the USB host.",
+            "The ASRC-aware sample continuity oracle has not yet been implemented.",
+        ],
+    }
+    write_json(run / "asrc-sequence-assessment.json", assessment)
+
+    include = [
+        source_wav_name,
+        sink_wav_name,
+        "source-generation.json",
+        "source-playing.json",
+        "sink-capture.receipt.json",
+        "trial-receipt.json",
+        "trial-metadata-correction.json",
+        "asrc-sequence-assessment.json",
+        "source-hid.jsonl",
+        "sink-hid.jsonl",
+        "source-hid.stdout.json",
+        "sink-hid.stdout.json",
+        "player.stdout.json",
+        "capture.stdout.json",
+    ]
+    files = [name for name in include if (run / name).is_file()]
+    missing = sorted(set(include) - set(files))
+    if missing:
+        raise FileNotFoundError(f"missing evidence files: {', '.join(missing)}")
+    evidence_dir = repo / "evidence/widac-audio-udp/physical" / args.evidence_id
+    archive = evidence_dir / "trial-evidence.zip"
+    with tempfile.TemporaryDirectory(prefix="widac-physical-trial-") as temp_dir:
+        stage = Path(temp_dir)
+        for name in files:
+            shutil.copy2(run / name, stage / name)
+        manifest = {
+            "schema": "widac-physical-archive-manifest-v1",
+            "evidenceId": args.evidence_id,
+            "signal": signal,
+            "omittedMachineIdentifiers": True,
+            "omittedRedundantFiles": [source_raw_name, sink_raw_name],
+            "rawPcmPreservation": "Both WAV data chunks were byte-compared with their raw PCM files before packaging.",
+            "files": [
+                {"name": name, "sizeBytes": (stage / name).stat().st_size,
+                 "sha256": sha256(stage / name)}
+                for name in files
+            ],
+        }
+        write_json(stage / "archive-manifest.json", manifest)
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
+            for path in sorted(stage.iterdir()):
+                bundle.write(path, arcname=path.name)
+
+    write_json(
+        evidence_dir / "archive-receipt.json",
+        {
+            "schema": "widac-physical-archive-receipt-v1",
+            "evidenceId": args.evidence_id,
+            "archive": archive.name,
+            "archiveSizeBytes": archive.stat().st_size,
+            "archiveSha256": sha256(archive),
+            "sourceFirmwareSha256": source_build["image_sha256"],
+            "sinkFirmwareSha256": sink_build["image_sha256"],
+            "trialOutcome": trial.get("outcome"),
+            "sequenceOracleDisposition": assessment["outcome"],
+            "files": manifest["files"],
+        },
+    )
+    print(json.dumps({"archive": str(archive), "sha256": sha256(archive),
+                      "sequenceAssessment": assessment["outcome"],
+                      "sourceWindow": source_window.get("counterDeltas"),
+                      "sinkWindow": sink_window.get("counterDeltas")}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

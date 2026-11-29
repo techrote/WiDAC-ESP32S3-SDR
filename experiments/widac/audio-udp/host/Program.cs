@@ -7,7 +7,7 @@ using NAudio.Wave;
 
 static int Usage()
 {
-    Console.Error.WriteLine("WiDACHost --list | --hid-list | --hid-self-check | --hid-capture --product-contains TEXT --seconds N --output PATH | --generate --wav PATH --seconds N [--first-sequence N] | --generate-tone --wav PATH --seconds N [--frequency Hz] [--amplitude 0..0.5] | --analyze-tone --wav PATH [--frequency Hz] [--window-ms N] [--skip-seconds N] | --play --device-id ID --wav PATH --ready-file PATH [--buffer-ms N]");
+    Console.Error.WriteLine("WiDACHost --list | --hid-list | --hid-self-check | --hid-capture --product-contains TEXT --seconds N --output PATH | --hid-window --log PATH --start-utc ISO8601 --end-utc ISO8601 | --generate --wav PATH --seconds N [--first-sequence N] | --generate-tone --wav PATH --seconds N [--frequency Hz] [--amplitude 0..0.5] | --analyze-tone --wav PATH [--frequency Hz] [--window-ms N] [--skip-seconds N] | --play --device-id ID --wav PATH --ready-file PATH [--buffer-ms N]");
     return 2;
 }
 
@@ -105,15 +105,36 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
     }
     var windowFrames = 48 * windowMs;
     var windows = new List<double>((int)((expectedFrames + windowFrames - 1) / windowFrames));
+    const int toneWindowMs = 250;
+    const int toneWindowFrames = 48 * toneWindowMs;
+    var toneWindows = new List<double>((int)((expectedFrames + toneWindowFrames - 1) / toneWindowFrames));
     var buffer = new byte[16 * 1024];
     long capturedFrames = 0;
     long analyzedFrames = 0;
     long clipped = 0;
     double totalSquares = 0;
     double windowSquares = 0;
+    double weightedToneSquares = 0;
+    long toneFramesMeasured = 0;
     int framesInWindow = 0;
+    int toneFramesInWindow = 0;
     double left1 = 0, left2 = 0, right1 = 0, right2 = 0;
     var coefficient = 2.0 * Math.Cos(2.0 * Math.PI * frequency / 48_000);
+    void FinishToneWindow()
+    {
+        if (toneFramesInWindow == 0) return;
+        var leftPower = Math.Max(0, left1 * left1 + left2 * left2 - coefficient * left1 * left2);
+        var rightPower = Math.Max(0, right1 * right1 + right2 * right2 - coefficient * right1 * right2);
+        var leftTone = Math.Sqrt(2.0 * leftPower) / toneFramesInWindow;
+        var rightTone = Math.Sqrt(2.0 * rightPower) / toneFramesInWindow;
+        var toneWindowRms = Math.Sqrt((leftTone * leftTone + rightTone * rightTone) / 2.0);
+        toneWindows.Add(toneWindowRms);
+        weightedToneSquares += toneWindowRms * toneWindowRms * toneFramesInWindow;
+        toneFramesMeasured += toneFramesInWindow;
+        toneFramesInWindow = 0;
+        left1 = left2 = right1 = right2 = 0;
+    }
+
     while (true)
     {
         var read = reader.Read(buffer, 0, buffer.Length);
@@ -141,6 +162,9 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
             var nextRight = r + coefficient * right1 - right2;
             right2 = right1; right1 = nextRight;
             analyzedFrames++;
+            toneFramesInWindow++;
+            if (toneFramesInWindow == toneWindowFrames)
+                FinishToneWindow();
             if (framesInWindow == windowFrames)
             {
                 windows.Add(Math.Sqrt(windowSquares / (2.0 * framesInWindow)));
@@ -151,17 +175,21 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
     }
     if (framesInWindow > 0)
         windows.Add(Math.Sqrt(windowSquares / (2.0 * framesInWindow)));
+    FinishToneWindow();
 
     var totalRms = analyzedFrames == 0 ? 0 : Math.Sqrt(totalSquares / (2.0 * analyzedFrames));
-    var leftToneRms = analyzedFrames == 0 ? 0 : Math.Sqrt(2.0 * (left1 * left1 + left2 * left2 - coefficient * left1 * left2)) / analyzedFrames;
-    var rightToneRms = analyzedFrames == 0 ? 0 : Math.Sqrt(2.0 * (right1 * right1 + right2 * right2 - coefficient * right1 * right2)) / analyzedFrames;
-    var toneRms = Math.Sqrt((leftToneRms * leftToneRms + rightToneRms * rightToneRms) / 2.0);
+    var toneRms = toneFramesMeasured == 0 ? 0 : Math.Sqrt(weightedToneSquares / toneFramesMeasured);
     var sortedWindows = windows.Order().ToArray();
     var medianWindowRms = sortedWindows.Length == 0 ? 0 : sortedWindows[sortedWindows.Length / 2];
     var minimumWindowRms = sortedWindows.Length == 0 ? 0 : sortedWindows[0];
     var attenuatedWindows = windows.Count(v => medianWindowRms > 0 && v < medianWindowRms * 0.92);
+    var sortedToneWindows = toneWindows.Order().ToArray();
+    var medianToneWindowRms = sortedToneWindows.Length == 0 ? 0 : sortedToneWindows[sortedToneWindows.Length / 2];
+    var minimumToneWindowRms = sortedToneWindows.Length == 0 ? 0 : sortedToneWindows[0];
+    var attenuatedToneWindows = toneWindows.Count(v => medianToneWindowRms > 0 && v < medianToneWindowRms * 0.92);
     var toneRatio = totalRms == 0 ? 0 : toneRms / totalRms;
-    var pass = analyzedFrames >= 48_000 && toneRms >= 50 && toneRatio >= 0.8 && clipped == 0 && attenuatedWindows == 0;
+    var pass = analyzedFrames >= 48_000 && toneRms >= 50 && toneRatio >= 0.8 && clipped == 0 &&
+        attenuatedWindows == 0 && attenuatedToneWindows == 0;
     var report = new
     {
         schema = "widac-tone-analysis-v1",
@@ -178,13 +206,17 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
         totalRms,
         toneRms,
         toneToTotalRmsRatio = toneRatio,
+        toneWindowMs = toneWindowMs,
+        medianToneWindowRms,
+        minimumToneWindowRms,
+        attenuatedToneWindows,
         medianWindowRms,
         minimumWindowRms,
         windowMs,
         attenuatedWindows,
         clippingSamples = clipped,
         recordingSha256 = Sha256(Path.GetFullPath(wavPath)),
-        criteria = "After the declared startup exclusion: at least one second, clear requested tone, no clipped samples, and no window below 92% of the median window RMS. The full recording remains retained and host continuity is checked separately. This does not prove bit identity.",
+        criteria = "After the declared startup exclusion: at least one second, requested-tone energy measured in independent 250 ms windows to tolerate slow clock-rate drift, no clipped samples, and no 20 ms RMS or tone window below 92% of its median. The full recording remains retained and host continuity is checked separately. This does not prove bit identity.",
     };
     Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
     return pass ? 0 : 4;
@@ -309,6 +341,15 @@ if (cliArgs.Contains("--hid-capture"))
     if (productContains is null || outputPath is null || !int.TryParse(Option("--seconds"), out var seconds))
         return Usage();
     return HidDiagnostics.Capture(productContains, seconds, outputPath);
+}
+
+if (cliArgs.Contains("--hid-window"))
+{
+    var logPath = Option("--log");
+    var startUtc = Option("--start-utc");
+    var endUtc = Option("--end-utc");
+    if (logPath is null || startUtc is null || endUtc is null) return Usage();
+    return HidDiagnostics.AnalyzeWindow(logPath, startUtc, endUtc);
 }
 
 if (cliArgs.Contains("--play"))

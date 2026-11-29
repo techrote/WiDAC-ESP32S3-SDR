@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$SinkDeviceId,
     [ValidateRange(10, 1800)][int]$Seconds = 30,
     [ValidateRange(3, 250)][int]$BufferMs = 40,
+    [ValidateSet('tone', 'sequence')][string]$Signal = 'tone',
     [string]$EvidenceDirectory = (Join-Path 'C:\cyd-diviner\widac-evidence' (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 )
 
@@ -83,7 +84,7 @@ if ($source.Count -ne 1 -or $sink.Count -ne 1 -or !$sourceRoleVerified -or !$sin
 }
 
 $toneSeconds = $Seconds + 10
-$sourceWav = Join-Path $EvidenceDirectory 'source-tone.wav'
+$sourceWav = Join-Path $EvidenceDirectory "source-$Signal.wav"
 $captureWav = Join-Path $EvidenceDirectory 'sink-capture.wav'
 $readyFile = Join-Path $EvidenceDirectory 'source-playing.json'
 $playerOut = Join-Path $EvidenceDirectory 'player.stdout.json'
@@ -102,8 +103,12 @@ function Start-DotnetProcess([string[]]$arguments, [string]$stdoutPath, [string]
     Start-Process -FilePath 'dotnet' -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
 }
 
-& dotnet $player --generate-tone --wav $sourceWav --seconds $toneSeconds --frequency 997 --amplitude 0.1 | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
-if ($LASTEXITCODE -ne 0) { throw 'The deterministic low-level source tone could not be generated.' }
+if ($Signal -eq 'tone') {
+    & dotnet $player --generate-tone --wav $sourceWav --seconds $toneSeconds --frequency 997 --amplitude 0.1 | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
+} else {
+    & dotnet $player --generate --wav $sourceWav --seconds $toneSeconds --first-sequence 0 | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
+}
+if ($LASTEXITCODE -ne 0) { throw "The deterministic $Signal source could not be generated." }
 
 $hidDuration = $toneSeconds + 4
 $sourceHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Source','--seconds',"$hidDuration",'--output',$sourceHidPath) -stdoutPath $sourceHidOut -stderrPath $sourceHidErr
@@ -118,7 +123,9 @@ if (!(Test-Path $readyFile)) {
 }
 Start-Sleep -Seconds 2
 
-$captureArgs = @($capture,'--device-id',$SinkDeviceId,'--mode','exclusive','--format','pcm16','--implementation','direct-client','--buffer-ms',"$BufferMs",'--seconds',"$Seconds",'--output',$captureWav,'--strict-continuity','false','--sequence-oracle','false')
+$strictCapture = if ($Signal -eq 'sequence') { 'true' } else { 'false' }
+$sequenceOracle = if ($Signal -eq 'sequence') { 'true' } else { 'false' }
+$captureArgs = @($capture,'--device-id',$SinkDeviceId,'--mode','exclusive','--format','pcm16','--implementation','direct-client','--buffer-ms',"$BufferMs",'--seconds',"$Seconds",'--output',$captureWav,'--strict-continuity',$strictCapture,'--sequence-oracle',$sequenceOracle)
 $record = Start-DotnetProcess -arguments $captureArgs -stdoutPath $captureOut -stderrPath $captureErr
 $record.WaitForExit()
 $captureExit = $record.ExitCode
@@ -144,8 +151,8 @@ if ($null -eq $captureReport) {
 $hostContinuityClean = $null -ne $captureReport -and $hostContinuityFailures.Count -eq 0
 
 $toneReport = $null
-$toneExit = 3
-if (Test-Path $captureWav) {
+$toneExit = $null
+if ($Signal -eq 'tone' -and (Test-Path $captureWav)) {
     & dotnet $player --analyze-tone --wav $captureWav --frequency 997 --window-ms 20 --skip-seconds 0.1 | Set-Content (Join-Path $EvidenceDirectory 'tone-analysis.json')
     $toneExit = $LASTEXITCODE
     if (Test-Path (Join-Path $EvidenceDirectory 'tone-analysis.json')) {
@@ -166,20 +173,37 @@ if (Test-Path $sourceHidOut) { try { $sourceStatus = Get-Content $sourceHidOut -
 if (Test-Path $sinkHidOut) { try { $sinkStatus = Get-Content $sinkHidOut -Raw | ConvertFrom-Json } catch {} }
 $sourceCounters = $sourceStatus.counterDeltas
 $sinkCounters = $sinkStatus.counterDeltas
-$sourceClean = $null -ne $sourceCounters -and $sourceStatus.outcome -eq 'PASS' -and $sourceStatus.role -eq 'source' -and
-    $sourceStatus.reportVersion -eq 2 -and $sourceCounters.txPeerAssociated -and
-    $sourceCounters.txRingDropped -eq 0 -and $sourceCounters.txSourceUnderflow -eq 0 -and
-    $sourceCounters.txSendErrors -eq 0 -and $sourceCounters.txSendWouldBlock -eq 0 -and
-    $sourceCounters.txSendNoBuffer -eq 0 -and $sourceCounters.txSendOtherErrors -eq 0 -and
-    $sourceCounters.txPeerJoinEvents -eq 0 -and $sourceCounters.txPeerLeaveEvents -eq 0
-$sinkClean = $null -ne $sinkCounters -and $sinkStatus.outcome -eq 'PASS' -and $sinkStatus.role -eq 'sink' -and
-    $sinkStatus.reportVersion -eq 2 -and $sinkCounters.rxDatagrams -gt 0 -and $sinkCounters.rxAccepted -gt 0 -and
-    $sinkCounters.rxBadDatagrams -eq 0 -and $sinkCounters.rxMissingPackets -eq 0 -and
-    $sinkCounters.rxUsbUnderflow -eq 0 -and $sinkCounters.rxRingDropped -eq 0 -and
-    $sinkCounters.rxFuturePackets -eq 0 -and $sinkCounters.rxStalePackets -eq 0 -and
-    $sinkCounters.rxDuplicatePackets -eq 0 -and $sinkCounters.rxFrameDiscontinuities -eq 0 -and
-    $sinkCounters.rxSequenceResyncs -eq 0 -and $sinkCounters.rxSessionResets -eq 0
-$outcome = if ($captureExit -eq 0 -and $hostContinuityClean -and $toneExit -eq 0 -and $sourceClean -and $sinkClean) { 'PASS' } else { 'FAIL' }
+$sourceWindow = $null
+$sinkWindow = $null
+if ($null -ne $captureReport -and $captureReport.streamStartedUtc -and $captureReport.streamStoppedUtc) {
+    $startUtc = ([DateTimeOffset]$captureReport.streamStartedUtc).ToUniversalTime().ToString('o')
+    $endUtc = ([DateTimeOffset]$captureReport.streamStoppedUtc).ToUniversalTime().ToString('o')
+    $sourceWindowLines = & dotnet $player --hid-window --log $sourceHidPath --start-utc $startUtc --end-utc $endUtc
+    if ($LASTEXITCODE -in @(0,4)) { try { $sourceWindow = ($sourceWindowLines -join "`n") | ConvertFrom-Json } catch {} }
+    $sinkWindowLines = & dotnet $player --hid-window --log $sinkHidPath --start-utc $startUtc --end-utc $endUtc
+    if ($LASTEXITCODE -in @(0,4)) { try { $sinkWindow = ($sinkWindowLines -join "`n") | ConvertFrom-Json } catch {} }
+}
+$sourceWindowCounters = $sourceWindow.counterDeltas
+$sinkWindowCounters = $sinkWindow.counterDeltas
+$sourceClean = $null -ne $sourceWindowCounters -and $sourceWindow.outcome -eq 'PASS' -and
+    $sourceStatus.outcome -eq 'PASS' -and $sourceStatus.role -eq 'source' -and
+    $sourceStatus.reportVersion -eq 2 -and $sourceCounters.txPeerAssociated -and $sourceWindowCounters.txDatagrams -gt 0 -and
+    $sourceWindowCounters.txRingDropped -eq 0 -and $sourceWindowCounters.txSourceUnderflow -eq 0 -and
+    $sourceWindowCounters.txSendErrors -eq 0 -and $sourceWindowCounters.txSendWouldBlock -eq 0 -and
+    $sourceWindowCounters.txSendNoBuffer -eq 0 -and $sourceWindowCounters.txSendOtherErrors -eq 0 -and
+    $sourceWindowCounters.txPeerJoinEvents -eq 0 -and $sourceWindowCounters.txPeerLeaveEvents -eq 0
+$sinkClean = $null -ne $sinkWindowCounters -and $sinkWindow.outcome -eq 'PASS' -and
+    $sinkStatus.outcome -eq 'PASS' -and $sinkStatus.role -eq 'sink' -and $sinkStatus.reportVersion -eq 2 -and
+    $sinkWindowCounters.rxDatagrams -gt 0 -and $sinkWindowCounters.rxAccepted -gt 0 -and
+    $sinkWindowCounters.rxBadDatagrams -eq 0 -and $sinkWindowCounters.rxMissingPackets -eq 0 -and
+    $sinkWindowCounters.rxUsbUnderflow -eq 0 -and $sinkWindowCounters.rxRingDropped -eq 0 -and
+    $sinkWindowCounters.rxFuturePackets -eq 0 -and $sinkWindowCounters.rxStalePackets -eq 0 -and
+    $sinkWindowCounters.rxDuplicatePackets -eq 0 -and $sinkWindowCounters.rxFrameDiscontinuities -eq 0 -and
+    $sinkWindowCounters.rxSequenceResyncs -eq 0 -and $sinkWindowCounters.rxSessionResets -eq 0
+$signalPass = if ($Signal -eq 'tone') { $toneExit -eq 0 } else {
+    $captureReport.strictOutcome -eq 'PASS' -and $captureReport.sequenceOracle.outcome -eq 'PASS'
+}
+$outcome = if ($captureExit -eq 0 -and $hostContinuityClean -and $signalPass -and $sourceClean -and $sinkClean) { 'PASS' } else { 'FAIL' }
 
 $receipt = [ordered]@{
     schema = 'widac-physical-trial-v1'
@@ -195,7 +219,9 @@ $receipt = [ordered]@{
     sourceRoleVerifiedThroughPnpHid = [bool]$sourceRoleVerified
     sinkRoleVerifiedThroughPnpHid = [bool]$sinkRoleVerified
     usbRootIdsOmitted = $true
-    sourceTone = '997 Hz, 10% peak, diagnostic signal; not for speaker monitoring'
+    signal = $Signal
+    sourceSignal = if ($Signal -eq 'tone') { '997 Hz, 10% peak, diagnostic signal; not for speaker monitoring' } else { 'Full-range PR28-compatible 24-bit frame index plus CRC-8 diagnostic; DO-NOT-MONITOR audibly' }
+    sourcePlaybackDurationSeconds = $toneSeconds
     captureExitCode = $captureExit
     captureRecordingDisposition = $captureReport.recordingDisposition
     captureStrictOutcome = $captureReport.strictOutcome
@@ -206,6 +232,8 @@ $receipt = [ordered]@{
     toneAnalysis = $toneReport
     sourceHid = $sourceStatus
     sinkHid = $sinkStatus
+    sourceHidCaptureWindow = $sourceWindow
+    sinkHidCaptureWindow = $sinkWindow
     sourceCountersClean = [bool]$sourceClean
     sinkCountersClean = [bool]$sinkClean
     captureOutput = [IO.Path]::GetFileName($captureWav)
