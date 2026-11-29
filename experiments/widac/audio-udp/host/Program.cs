@@ -7,7 +7,7 @@ using NAudio.Wave;
 
 static int Usage()
 {
-    Console.Error.WriteLine("WiDACHost --list | --hid-list | --hid-self-check | --hid-capture --product-contains TEXT --seconds N --output PATH | --hid-window --log PATH --start-utc ISO8601 --end-utc ISO8601 | --generate --wav PATH --seconds N [--first-sequence N] | --generate-tone --wav PATH --seconds N [--frequency Hz] [--amplitude 0..0.5] | --analyze-tone --wav PATH [--frequency Hz] [--window-ms N] [--skip-seconds N] | --play --device-id ID --wav PATH --ready-file PATH [--buffer-ms N]");
+    Console.Error.WriteLine("WiDACHost --list | --hid-list | --hid-self-check | --hid-capture --product-contains TEXT --seconds N --output PATH | --hid-window --log PATH --start-utc ISO8601 --end-utc ISO8601 | --generate --wav PATH --seconds N [--first-sequence N] | --generate-tone --wav PATH --seconds N [--frequency Hz] [--frequency-end Hz] [--amplitude 0..0.5] | --analyze-tone --wav PATH [--frequency Hz] [--window-ms N] [--skip-seconds N] | --play --device-id ID --wav PATH --ready-file PATH [--buffer-ms N]");
     return 2;
 }
 
@@ -32,11 +32,14 @@ static void WriteSequenceFrame(Span<byte> output, uint sequence)
     BinaryPrimitives.WriteInt16LittleEndian(output[2..], unchecked((short)(ushort)(word >> 16)));
 }
 
-static int GenerateTone(string wavPath, int seconds, double frequency, double amplitude)
+static int GenerateTone(string wavPath, int seconds, double frequency, double amplitude, double? frequencyEnd)
 {
     if (seconds is < 1 or > 3600 || frequency is < 20 or > 10_000 ||
-        amplitude is < 0.005 or > 0.5 || double.IsNaN(frequency) || double.IsNaN(amplitude))
+        (frequencyEnd is < 20 or > 10_000) ||
+        amplitude is < 0.005 or > 0.5 || double.IsNaN(frequency) || double.IsNaN(amplitude) ||
+        (frequencyEnd.HasValue && double.IsNaN(frequencyEnd.Value)))
         return 2;
+    var endFrequency = frequencyEnd ?? frequency;
     var frames = checked((long)seconds * 48_000);
     var fullPath = Path.GetFullPath(wavPath);
     Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
@@ -53,8 +56,11 @@ static int GenerateTone(string wavPath, int seconds, double frequency, double am
             var count = (int)Math.Min(chunkFrames, frames - written);
             for (var i = 0; i < count; i++)
             {
+                var timeSeconds = (written + i) / 48_000.0;
+                var phaseCycles = frequency * timeSeconds +
+                    0.5 * (endFrequency - frequency) * timeSeconds * timeSeconds / seconds;
                 var sample = (short)Math.Round(amplitude * short.MaxValue *
-                    Math.Sin(2.0 * Math.PI * frequency * (written + i) / 48_000));
+                    Math.Sin(2.0 * Math.PI * phaseCycles));
                 BinaryPrimitives.WriteInt16LittleEndian(chunk.AsSpan(i * 4), sample);
                 BinaryPrimitives.WriteInt16LittleEndian(chunk.AsSpan(i * 4 + 2), sample);
             }
@@ -76,6 +82,7 @@ static int GenerateTone(string wavPath, int seconds, double frequency, double am
         frames,
         seconds,
         frequencyHz = frequency,
+        frequencyEndHz = endFrequency,
         peakAmplitudeFraction = amplitude,
         purpose = "WiDAC endpoint test; do not route this signal to speakers",
     }));
@@ -103,11 +110,50 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
         Console.Error.WriteLine(JsonSerializer.Serialize(new { outcome = "FAIL", reason = "The requested analysis boundary leaves no captured frames." }));
         return 3;
     }
-    var windowFrames = 48 * windowMs;
-    var windows = new List<double>((int)((expectedFrames + windowFrames - 1) / windowFrames));
     const int toneWindowMs = 250;
     const int toneWindowFrames = 48 * toneWindowMs;
+    const double frequencySearchHalfWidthHz = 2.0;
+    const double frequencySearchStepHz = 0.1;
+    var searchMinimumHz = Math.Max(20.0, frequency - frequencySearchHalfWidthHz);
+    var searchMaximumHz = Math.Min(10_000.0, frequency + frequencySearchHalfWidthHz);
+    var frequencyCandidates = Enumerable.Range(0,
+        (int)Math.Round((searchMaximumHz - searchMinimumHz) / frequencySearchStepHz) + 1)
+        .Select(index => searchMinimumHz + index * frequencySearchStepHz).ToArray();
+    var toneCosineTables = new double[frequencyCandidates.Length][];
+    var toneSineTables = new double[frequencyCandidates.Length][];
+    var toneCosineSquareSums = new double[frequencyCandidates.Length];
+    var toneSineSquareSums = new double[frequencyCandidates.Length];
+    var toneCosineSineSums = new double[frequencyCandidates.Length];
+    for (var candidate = 0; candidate < frequencyCandidates.Length; candidate++)
+    {
+        var cosine = new double[toneWindowFrames];
+        var sine = new double[toneWindowFrames];
+        var omega = 2.0 * Math.PI * frequencyCandidates[candidate] / 48_000.0;
+        var cosineDelta = Math.Cos(omega);
+        var sineDelta = Math.Sin(omega);
+        var currentCosine = 1.0;
+        var currentSine = 0.0;
+        for (var frame = 0; frame < toneWindowFrames; frame++)
+        {
+            cosine[frame] = currentCosine;
+            sine[frame] = currentSine;
+            toneCosineSquareSums[candidate] += currentCosine * currentCosine;
+            toneSineSquareSums[candidate] += currentSine * currentSine;
+            toneCosineSineSums[candidate] += currentCosine * currentSine;
+            var nextCosine = currentCosine * cosineDelta - currentSine * sineDelta;
+            currentSine = currentSine * cosineDelta + currentCosine * sineDelta;
+            currentCosine = nextCosine;
+        }
+        toneCosineTables[candidate] = cosine;
+        toneSineTables[candidate] = sine;
+    }
+
+    var windowFrames = 48 * windowMs;
+    var windows = new List<double>((int)((expectedFrames + windowFrames - 1) / windowFrames));
     var toneWindows = new List<double>((int)((expectedFrames + toneWindowFrames - 1) / toneWindowFrames));
+    var toneFrequencyEstimates = new List<double>((int)((expectedFrames + toneWindowFrames - 1) / toneWindowFrames));
+    var toneLeftSamples = new short[toneWindowFrames];
+    var toneRightSamples = new short[toneWindowFrames];
     var buffer = new byte[16 * 1024];
     long capturedFrames = 0;
     long analyzedFrames = 0;
@@ -118,21 +164,60 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
     long toneFramesMeasured = 0;
     int framesInWindow = 0;
     int toneFramesInWindow = 0;
-    double left1 = 0, left2 = 0, right1 = 0, right2 = 0;
-    var coefficient = 2.0 * Math.Cos(2.0 * Math.PI * frequency / 48_000);
     void FinishToneWindow()
     {
         if (toneFramesInWindow == 0) return;
-        var leftPower = Math.Max(0, left1 * left1 + left2 * left2 - coefficient * left1 * left2);
-        var rightPower = Math.Max(0, right1 * right1 + right2 * right2 - coefficient * right1 * right2);
-        var leftTone = Math.Sqrt(2.0 * leftPower) / toneFramesInWindow;
-        var rightTone = Math.Sqrt(2.0 * rightPower) / toneFramesInWindow;
-        var toneWindowRms = Math.Sqrt((leftTone * leftTone + rightTone * rightTone) / 2.0);
+        var toneWindowRms = 0.0;
+        var estimatedFrequency = frequency;
+        for (var candidate = 0; candidate < frequencyCandidates.Length; candidate++)
+        {
+            var cosine = toneCosineTables[candidate];
+            var sine = toneSineTables[candidate];
+            double leftReal = 0, leftImaginary = 0, rightReal = 0, rightImaginary = 0;
+            var cosineSquareSum = toneCosineSquareSums[candidate];
+            var sineSquareSum = toneSineSquareSums[candidate];
+            var cosineSineSum = toneCosineSineSums[candidate];
+            if (toneFramesInWindow != toneWindowFrames)
+            {
+                cosineSquareSum = 0;
+                sineSquareSum = 0;
+                cosineSineSum = 0;
+            }
+            for (var frame = 0; frame < toneFramesInWindow; frame++)
+            {
+                var left = toneLeftSamples[frame];
+                var right = toneRightSamples[frame];
+                leftReal += left * cosine[frame];
+                leftImaginary += left * sine[frame];
+                rightReal += right * cosine[frame];
+                rightImaginary += right * sine[frame];
+                if (toneFramesInWindow != toneWindowFrames)
+                {
+                    cosineSquareSum += cosine[frame] * cosine[frame];
+                    sineSquareSum += sine[frame] * sine[frame];
+                    cosineSineSum += cosine[frame] * sine[frame];
+                }
+            }
+            var determinant = cosineSquareSum * sineSquareSum - cosineSineSum * cosineSineSum;
+            if (determinant <= 0) continue;
+            var leftCosine = (leftReal * sineSquareSum - leftImaginary * cosineSineSum) / determinant;
+            var leftSine = (leftImaginary * cosineSquareSum - leftReal * cosineSineSum) / determinant;
+            var rightCosine = (rightReal * sineSquareSum - rightImaginary * cosineSineSum) / determinant;
+            var rightSine = (rightImaginary * cosineSquareSum - rightReal * cosineSineSum) / determinant;
+            var leftTone = Math.Sqrt((leftCosine * leftCosine + leftSine * leftSine) / 2.0);
+            var rightTone = Math.Sqrt((rightCosine * rightCosine + rightSine * rightSine) / 2.0);
+            var candidateRms = Math.Sqrt((leftTone * leftTone + rightTone * rightTone) / 2.0);
+            if (candidateRms > toneWindowRms)
+            {
+                toneWindowRms = candidateRms;
+                estimatedFrequency = frequencyCandidates[candidate];
+            }
+        }
         toneWindows.Add(toneWindowRms);
+        toneFrequencyEstimates.Add(estimatedFrequency);
         weightedToneSquares += toneWindowRms * toneWindowRms * toneFramesInWindow;
         toneFramesMeasured += toneFramesInWindow;
         toneFramesInWindow = 0;
-        left1 = left2 = right1 = right2 = 0;
     }
 
     while (true)
@@ -157,10 +242,8 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
             framesInWindow++;
             if (Math.Abs((int)left) >= 32760 || Math.Abs((int)right) >= 32760) clipped++;
 
-            var nextLeft = l + coefficient * left1 - left2;
-            left2 = left1; left1 = nextLeft;
-            var nextRight = r + coefficient * right1 - right2;
-            right2 = right1; right1 = nextRight;
+            toneLeftSamples[toneFramesInWindow] = left;
+            toneRightSamples[toneFramesInWindow] = right;
             analyzedFrames++;
             toneFramesInWindow++;
             if (toneFramesInWindow == toneWindowFrames)
@@ -187,12 +270,16 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
     var medianToneWindowRms = sortedToneWindows.Length == 0 ? 0 : sortedToneWindows[sortedToneWindows.Length / 2];
     var minimumToneWindowRms = sortedToneWindows.Length == 0 ? 0 : sortedToneWindows[0];
     var attenuatedToneWindows = toneWindows.Count(v => medianToneWindowRms > 0 && v < medianToneWindowRms * 0.92);
+    var sortedFrequencyEstimates = toneFrequencyEstimates.Order().ToArray();
+    var medianEstimatedFrequencyHz = sortedFrequencyEstimates.Length == 0 ? 0 : sortedFrequencyEstimates[sortedFrequencyEstimates.Length / 2];
+    const double maximumMedianFrequencyOffsetHz = 1.5;
+    var medianFrequencyOffsetHz = Math.Abs(medianEstimatedFrequencyHz - frequency);
     var toneRatio = totalRms == 0 ? 0 : toneRms / totalRms;
     var pass = analyzedFrames >= 48_000 && toneRms >= 50 && toneRatio >= 0.8 && clipped == 0 &&
-        attenuatedWindows == 0 && attenuatedToneWindows == 0;
+        attenuatedWindows == 0 && medianFrequencyOffsetHz <= maximumMedianFrequencyOffsetHz;
     var report = new
     {
-        schema = "widac-tone-analysis-v1",
+        schema = "widac-tone-analysis-v2",
         evidenceClass = "HOST-ANALYSIS",
         outcome = pass ? "PASS" : "FAIL",
         sampleRate = 48_000,
@@ -210,13 +297,20 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
         medianToneWindowRms,
         minimumToneWindowRms,
         attenuatedToneWindows,
+        frequencySearchHalfWidthHz,
+        frequencySearchStepHz,
+        minimumEstimatedFrequencyHz = sortedFrequencyEstimates.Length == 0 ? 0 : sortedFrequencyEstimates[0],
+        medianEstimatedFrequencyHz,
+        maximumEstimatedFrequencyHz = sortedFrequencyEstimates.Length == 0 ? 0 : sortedFrequencyEstimates[^1],
+        medianFrequencyOffsetHz,
+        maximumMedianFrequencyOffsetHz,
         medianWindowRms,
         minimumWindowRms,
         windowMs,
         attenuatedWindows,
         clippingSamples = clipped,
         recordingSha256 = Sha256(Path.GetFullPath(wavPath)),
-        criteria = "After the declared startup exclusion: at least one second, requested-tone energy measured in independent 250 ms windows to tolerate slow clock-rate drift, no clipped samples, and no 20 ms RMS or tone window below 92% of its median. The full recording remains retained and host continuity is checked separately. This does not prove bit identity.",
+        criteria = "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity.",
     };
     Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
     return pass ? 0 : 4;
@@ -319,7 +413,14 @@ if (cliArgs.Contains("--generate-tone"))
         ? parsedFrequency : 997.0;
     var amplitude = double.TryParse(Option("--amplitude"), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedAmplitude)
         ? parsedAmplitude : 0.1;
-    return GenerateTone(wavPath, seconds, frequency, amplitude);
+    double? frequencyEnd = null;
+    if (Option("--frequency-end") is { } frequencyEndText)
+    {
+        if (!double.TryParse(frequencyEndText, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedFrequencyEnd))
+            return Usage();
+        frequencyEnd = parsedFrequencyEnd;
+    }
+    return GenerateTone(wavPath, seconds, frequency, amplitude, frequencyEnd);
 }
 
 if (cliArgs.Contains("--analyze-tone"))

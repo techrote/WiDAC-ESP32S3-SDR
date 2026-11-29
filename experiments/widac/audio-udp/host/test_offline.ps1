@@ -64,6 +64,14 @@ if ($driftTone.outcome -ne 'PASS' -or $driftTone.toneWindowMs -ne 250) {
     throw 'Small slow clock-rate drift caused a false tone rejection.'
 }
 
+$sweepToneWav = Join-Path $scratch 'slow-frequency-sweep-tone.wav'
+Invoke-JsonTool $player @('--generate-tone', '--wav', $sweepToneWav, '--seconds', '5', '--frequency', '996', '--frequency-end', '998', '--amplitude', '0.1') | Out-Null
+$sweepTone = Invoke-JsonTool $player @('--analyze-tone', '--wav', $sweepToneWav, '--frequency', '997')
+if ($sweepTone.outcome -ne 'PASS' -or $sweepTone.minimumEstimatedFrequencyHz -gt 996.5 -or
+    $sweepTone.maximumEstimatedFrequencyHz -lt 997.5) {
+    throw 'Windowed tone analysis did not track a slow frequency sweep around the nominal pitch.'
+}
+
 $toneBytes = [IO.File]::ReadAllBytes($toneWav)
 if ($toneBytes.Length -lt 44 + 5 * 48000 * 4) { throw 'Generated WAV is unexpectedly short.' }
 $dataOffset = Get-WavPcmDataOffset $toneBytes
@@ -111,7 +119,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
-    checks = @('app-only installer PowerShell syntax', 'sequence generator/oracle', 'windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    checks = @('app-only installer PowerShell syntax', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch

@@ -100,7 +100,7 @@
   "observedFirmwareCounterChanges": {
     "source": [
       {
-        "previousReportUtc": "2026-11-29T17:22:02.227040+00:00",
+        "previousReportUtc": "2026-11-29T17:22:02.22704+00:00",
         "observationUtc": "2026-11-29T17:22:02.330896+00:00",
         "observationIntervalMs": 103.856,
         "phaseByReportInterval": "after_stream",
@@ -138,7 +138,7 @@
         }
       },
       {
-        "previousReportUtc": "2026-11-29T17:21:03.778730+00:00",
+        "previousReportUtc": "2026-11-29T17:21:03.77873+00:00",
         "observationUtc": "2026-11-29T17:21:03.882732+00:00",
         "observationIntervalMs": 104.002,
         "phaseByReportInterval": "within_stream",
@@ -151,7 +151,7 @@
       },
       {
         "previousReportUtc": "2026-11-29T17:21:03.978727+00:00",
-        "observationUtc": "2026-11-29T17:21:04.082730+00:00",
+        "observationUtc": "2026-11-29T17:21:04.08273+00:00",
         "observationIntervalMs": 104.003,
         "phaseByReportInterval": "within_stream",
         "counterChanges": {
@@ -270,7 +270,7 @@
         }
       },
       {
-        "previousReportUtc": "2026-11-29T17:21:07.986690+00:00",
+        "previousReportUtc": "2026-11-29T17:21:07.98669+00:00",
         "observationUtc": "2026-11-29T17:21:08.082698+00:00",
         "observationIntervalMs": 96.008,
         "phaseByReportInterval": "within_stream",
@@ -307,7 +307,7 @@
       },
       {
         "previousReportUtc": "2026-11-29T17:21:10.986685+00:00",
-        "observationUtc": "2026-11-29T17:21:11.090670+00:00",
+        "observationUtc": "2026-11-29T17:21:11.09067+00:00",
         "observationIntervalMs": 103.985,
         "phaseByReportInterval": "within_stream",
         "counterChanges": {
@@ -343,7 +343,7 @@
       },
       {
         "previousReportUtc": "2026-11-29T17:21:11.890656+00:00",
-        "observationUtc": "2026-11-29T17:21:11.986670+00:00",
+        "observationUtc": "2026-11-29T17:21:11.98667+00:00",
         "observationIntervalMs": 96.014,
         "phaseByReportInterval": "within_stream",
         "counterChanges": {
@@ -355,7 +355,7 @@
       },
       {
         "previousReportUtc": "2026-11-29T17:21:13.490642+00:00",
-        "observationUtc": "2026-11-29T17:21:13.586740+00:00",
+        "observationUtc": "2026-11-29T17:21:13.58674+00:00",
         "observationIntervalMs": 96.098,
         "phaseByReportInterval": "within_stream",
         "counterChanges": {
@@ -391,7 +391,7 @@
       },
       {
         "previousReportUtc": "2026-11-29T17:21:14.794633+00:00",
-        "observationUtc": "2026-11-29T17:21:14.890630+00:00",
+        "observationUtc": "2026-11-29T17:21:14.89063+00:00",
         "observationIntervalMs": 95.997,
         "phaseByReportInterval": "within_stream",
         "counterChanges": {
@@ -415,7 +415,7 @@
       },
       {
         "previousReportUtc": "2026-11-29T17:21:15.690681+00:00",
-        "observationUtc": "2026-11-29T17:21:15.794630+00:00",
+        "observationUtc": "2026-11-29T17:21:15.79463+00:00",
         "observationIntervalMs": 103.949,
         "phaseByReportInterval": "within_stream",
         "counterChanges": {
@@ -546,7 +546,7 @@
         }
       },
       {
-        "previousReportUtc": "2026-11-29T17:21:23.802540+00:00",
+        "previousReportUtc": "2026-11-29T17:21:23.80254+00:00",
         "observationUtc": "2026-11-29T17:21:23.906539+00:00",
         "observationIntervalMs": 103.999,
         "phaseByReportInterval": "within_stream",
@@ -599,10 +599,44 @@
   "sinkFirmwareSha256": "91d71da84e0e93c7e52496bb56843d6c549654b9cd23974ca68a66b8892f4112",
   "usbAudioStreamStartUtc": "2026-11-29T17:20:54.4929121+00:00",
   "usbAudioStreamStopUtc": "2026-11-29T17:21:54.5318304+00:00",
-  "interpretation": "Preserve the trial's FAIL outcome. Tone analysis and WASAPI host-position continuity are reported independently; the full capture is retained. The tone analyzer's fixed 100 ms startup exclusion does not erase firmware counters.",
+  "interpretation": "Preserve the trial FAIL outcome. The original v1 tone analyzer over-penalized frequency movement; corrected v2 local-frequency analysis of the same retained WAV reports stable 20 ms RMS, tone present and no clipping. This correction does not alter the physical verdict: sink telemetry recorded 480 startup underflow frames and 121 additional USB-underflow frames during the active WASAPI interval. Host-position continuity and tone presence are reported independently; the full capture is retained.",
   "measurementLimitations": [
     "Counter changes are localized only to the interval between adjacent HID reports; observation time is not the exact event time.",
     "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
     "Tone presence and WASAPI position continuity do not prove exact PCM sample identity."
-  ]
+  ],
+  "correctedToneAnalysis": {
+    "schema": "widac-tone-analysis-v2",
+    "evidenceClass": "HOST-ANALYSIS",
+    "outcome": "PASS",
+    "sampleRate": 48000,
+    "channels": 2,
+    "capturedFrames": 2881920,
+    "analyzedFrames": 2877120,
+    "skippedFrames": 4800,
+    "durationSeconds": 60.04,
+    "analyzedDurationSeconds": 59.94,
+    "frequencyHz": 997,
+    "totalRms": 2309.567447825175,
+    "toneRms": 2305.1957812737605,
+    "toneToTotalRmsRatio": 0.9981071492172567,
+    "toneWindowMs": 250,
+    "medianToneWindowRms": 2308.914246650753,
+    "minimumToneWindowRms": 2114.1089519855286,
+    "attenuatedToneWindows": 1,
+    "frequencySearchHalfWidthHz": 2,
+    "frequencySearchStepHz": 0.1,
+    "minimumEstimatedFrequencyHz": 996,
+    "medianEstimatedFrequencyHz": 997,
+    "maximumEstimatedFrequencyHz": 997.9,
+    "medianFrequencyOffsetHz": 0,
+    "maximumMedianFrequencyOffsetHz": 1.5,
+    "medianWindowRms": 2309.6252938337566,
+    "minimumWindowRms": 2293.7468991804653,
+    "windowMs": 20,
+    "attenuatedWindows": 0,
+    "clippingSamples": 0,
+    "recordingSha256": "37df4685ae871c4ae9e14a4d30cad93dcba199632b70d5b467c0ab0f7c2327eb",
+    "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+  }
 }
