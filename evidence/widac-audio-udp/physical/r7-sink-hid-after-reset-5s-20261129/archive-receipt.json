@@ -22,5 +22,9 @@
       "sizeBytes": 1360,
       "sha256": "53dc813e4de459d2a74f53e96fcb674af8d9024dd224625c332a487918a7a91a"
     }
-  ]
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r7-sink-hid-after-reset-5s-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r7-sink-hid-after-reset-5s-20261129.zip"
 }

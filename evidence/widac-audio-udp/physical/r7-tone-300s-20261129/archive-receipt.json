@@ -74,5 +74,9 @@
       "sizeBytes": 6131,
       "sha256": "29dd2e9919818f4bc12d6f8c0f6cfe663b39e8ebfa7f85ccafbd225c9e0e41d6"
     }
-  ]
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r7-tone-300s-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r7-tone-300s-20261129.zip"
 }

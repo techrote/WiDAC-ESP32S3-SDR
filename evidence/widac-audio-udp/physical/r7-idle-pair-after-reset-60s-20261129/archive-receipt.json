@@ -33,5 +33,9 @@
       "sizeBytes": 2762,
       "sha256": "a10b92123c977426efca1489982082abfd65dfe3f36bee3392bc8cb9e961ef24"
     }
-  ]
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r7-idle-pair-after-reset-60s-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r7-idle-pair-after-reset-60s-20261129.zip"
 }
