@@ -1,0 +1,49 @@
+# WiDAC UDP audio bridge
+
+**Draft / HOLD.** This is an independently buildable ESP32-S3 matched-pair specimen for carrying stereo PCM16 playback from a computer, through the first board's standard USB Audio Class endpoint, over a local Wi-Fi link, and into the second board's standard USB recording endpoint. It uses a local SoftAP and does not require a router, analog codec, extra wiring, or the experimental raw-PHY SDR transmitter.
+
+The source profile is an ordinary UAC2 stereo 48 kHz PCM16 device. Its playback callback writes complete frames to a bounded single-producer/single-consumer ring. A 5 ms sender task uses a bounded linear-interpolation sample-rate servo to track USB playback clock drift, then sends 240 frames per UDP datagram. The receiver validates packets, uses an eight-slot sequence-indexed reorder buffer, conceals a declared missing packet with silence, and feeds a 4096-frame SPSC ring. Its USB capture callback uses a second bounded sample-rate servo to track the independent capture clock. Both servos expose current ring occupancy and correction through diagnostic HID.
+
+The diagnostic HID report exposes compact transport counters; audio streaming does not require a host control program. The standard UAC descriptor also advertises a microphone endpoint on the source and a speaker endpoint on the sink; those unused directions return silence. The intended path remains source playback to sink recording.
+
+## Packet budget
+
+The datagram consists of a 40-byte little-endian header and 960 bytes of stereo PCM. It carries magic/version, session and sequence identifiers, first sample-frame index, sender monotonic time, format lengths, and a CRC32 over the header fields and payload. The 1000-byte datagram stays below the common 1472-byte IPv4/UDP payload limit for a 1500-byte MTU. At 200 packets/s, PCM payload is 768 kbit/s before IP, UDP, Wi-Fi and link overhead.
+
+The receiver holds up to eight 5 ms packets and primes after three packets. That is 15 ms before audio ring fill; the ring target is another 15 ms. The source sends unicast to the receiver's fixed `192.168.4.2` station address over the private SoftAP subnet. These are design starting points, not measured end-to-end latency. Packet CRC is error detection, not authentication or encryption.
+
+## Build and host tests
+
+Pinned build inputs are ESP-IDF 5.5.6 commit 880a203ae603d08a94d06aa01e0d6761958e5e9e, usb_device_uac 1.3.2 and TinyUSB 0.19.0~3. Both profiles use separate build roots:
+
+    .\firmware\build.ps1 -IdfRoot C:\Espressif\frameworks\esp-idf-v5.5.6 -IdfToolsRoot C:\Espressif -OutputRoot C:\widac-build\tx -Role tx
+    .\firmware\build.ps1 -IdfRoot C:\Espressif\frameworks\esp-idf-v5.5.6 -IdfToolsRoot C:\Espressif -OutputRoot C:\widac-build\rx -Role rx
+
+Build receipts include the role, source revision, SDK revision, image byte length and SHA-256. Build only; no port is opened and no firmware is installed.
+
+Run the portable protocol, reordering, loss-concealment, wraparound, ring and simulated ±200 ppm clock-drift checks from WSL:
+
+    wsl.exe -e bash -lc "cd /mnt/c/cyd-diviner/widac-sdr-record && gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined experiments/widac/audio-udp/protocol/widac_wire.c experiments/widac/audio-udp/protocol/widac_jitter.c experiments/widac/audio-udp/protocol/widac_frame_ring.c experiments/widac/audio-udp/protocol/test_transport.c -o /tmp/widac-test && /tmp/widac-test"
+
+Build the Windows playback, capture and HID-diagnostic tools:
+
+    dotnet restore --locked-mode
+    dotnet build --no-restore -c Release
+
+Run `WiDACHost --list` to inspect active endpoint names and exact IDs. The player requires an explicitly selected active render ID whose name contains `WiDAC UDP Source`; it does not fall back to the default endpoint. `--hid-list` and `--hid-capture` enumerate and retain timestamped device transport counters without publishing the private Windows device path or USB serial. `test_offline.ps1` verifies the indexed-signal oracle, tone analyzer, wrong-frequency/silence/gap rejection, and the recorder's offline verdict tests. The PR #28 direct WASAPI recorder is retained byte-for-byte in `host-capture`; its source commit and file hashes are listed in `host-capture/CAPTURE-SOURCE.md`.
+
+Use the sequence generator and sequence oracle for standalone UAC path checks only. The integrated WiDAC path deliberately resamples to follow the two independent USB clocks, so sample-for-sample frame-index codes are not a valid end-to-end oracle for that profile. After both roles enumerate, run `run_trial.ps1` with the exact source render ID and sink capture ID printed by `WiDACHost --list`. The script uses a 997 Hz, 10% peak signal, captures exclusive PCM16 with strict host-position continuity, retains HID counter streams from both boards, and analyzes the recorded tone for gaps, unexpected level excursions and clipping. It retains the entire capture; tone analysis excludes a fixed initial 100 ms to allow the receiver's capture ring to prime. It never routes the signal to speakers and does not claim bit identity.
+
+    .\run_trial.ps1 -SourceDeviceId '{exact active render ID}' -SinkDeviceId '{exact active capture ID}' -Seconds 30 -BufferMs 40
+
+## Qualification status and limits
+
+- Portable protocol and ring host tests: PASS.
+- Target TX/RX builds: PASS locally against the pinned SDK; final committed-source receipts will be regenerated after the implementation commit.
+- Attached-board installation, wireless link, UAC enumeration, source-to-sink capture and long-run drift: NOT-RUN. Both role images build; physical role installation and link tests are the next gate.
+- The old finite OOK/TDM and IQ snapshot evidence remains separate. This UDP application is ordinary ESP-IDF Wi-Fi and makes no raw SDR, FM-video, continuous-IQ, calibrated latency, or RF bandwidth claim.
+- A successful host test or firmware build is not physical continuity qualification.
+
+After build qualification, install only each application image at its already established app offset. Do not write a bootloader, partition table, or eFuses. Use the same host source and capture utility for short tones and sequence-coded PCM, then increase test duration. Preserve startup, disconnect, reconnect, buffer and packet failures instead of excluding them after the fact.
+
+The TX board opens a WPA2 SoftAP named `WIDAC-LINK-24`. The RX station uses the fixed local address `192.168.4.2` and receives unicast UDP on port 49000. The development network is local to the pair; do not reuse the sample password for any external network.

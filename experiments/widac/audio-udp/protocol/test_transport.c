@@ -1,0 +1,136 @@
+#include "widac_frame_ring.h"
+#include "widac_jitter.h"
+#include "widac_wire.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static void make_packet(uint8_t *wire,uint32_t session,uint32_t seq,uint64_t first,
+                        uint8_t value,widac_packet_view_t *view) {
+    static uint8_t pcm[WIDAC_PACKET_PCM_BYTES];
+    memset(pcm,value,sizeof(pcm));
+    assert(widac_packet_encode(wire,WIDAC_PACKET_BYTES,session,seq,first,seq*5000u,
+                               pcm,WIDAC_PACKET_FRAMES)==WIDAC_PACKET_BYTES);
+    assert(widac_packet_decode(wire,WIDAC_PACKET_BYTES,view));
+}
+
+static void test_wire(void) {
+    static uint8_t wire[WIDAC_PACKET_BYTES],pcm[WIDAC_PACKET_PCM_BYTES];
+    for(size_t i=0;i<sizeof(pcm);++i) pcm[i]=(uint8_t)(i*37u+11u);
+    assert(widac_crc32("123456789",9)==UINT32_C(0xCBF43926));
+    assert(widac_packet_encode(wire,sizeof(wire),0x12345678u,0xFFFFFFFEu,
+      UINT64_C(0x123456789ABCDEF0),UINT64_C(0x0102030405060708),pcm,WIDAC_PACKET_FRAMES)==sizeof(wire));
+    widac_packet_view_t view;
+    assert(widac_packet_decode(wire,sizeof(wire),&view));
+    assert(view.session_id==0x12345678u&&view.sequence==0xFFFFFFFEu);
+    assert(view.first_frame==UINT64_C(0x123456789ABCDEF0));
+    assert(view.sender_time_us==UINT64_C(0x0102030405060708));
+    assert(view.frames==WIDAC_PACKET_FRAMES&&view.pcm_bytes==WIDAC_PACKET_PCM_BYTES);
+    assert(memcmp(view.pcm,pcm,sizeof(pcm))==0);
+    assert(!widac_packet_decode(wire,sizeof(wire)-1,&view));
+    wire[WIDAC_WIRE_HEADER_BYTES+77]^=0x40;
+    assert(!widac_packet_decode(wire,sizeof(wire),&view));
+    wire[WIDAC_WIRE_HEADER_BYTES+77]^=0x40;
+    wire[4]=9;
+    assert(!widac_packet_decode(wire,sizeof(wire),&view));
+    assert(widac_packet_encode(wire,sizeof(wire),1,2,0,0,pcm,239)==0);
+}
+
+static void test_jitter(void) {
+    static uint8_t wire[WIDAC_PACKET_BYTES],out[WIDAC_PACKET_PCM_BYTES];
+    widac_packet_view_t view; widac_jitter_t j; widac_playout_info_t info;
+    widac_jitter_init(&j);
+    make_packet(wire,9,100,24000,0x10,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,102,24480,0x12,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,101,24240,0x11,&view); assert(widac_jitter_push(&j,&view));
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==100&&!info.concealed&&out[0]==0x10);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==101&&!info.concealed&&out[0]==0x11);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==102&&!info.concealed&&out[0]==0x12);
+    make_packet(wire,9,103,24720,0x13,&view); assert(widac_jitter_push(&j,&view));
+    assert(!widac_jitter_push(&j,&view));
+    make_packet(wire,9,105,25200,0x15,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,106,25440,0x16,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,9,107,25680,0x17,&view); assert(widac_jitter_push(&j,&view));
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==103&&!info.concealed);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==104&&info.concealed&&out[0]==0);
+    assert(j.missing_packets==1&&j.duplicate_packets==1);
+    widac_jitter_init(&j);
+    make_packet(wire,1,UINT32_MAX,0,0xA1,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,1,0,240,0xA2,&view); assert(widac_jitter_push(&j,&view));
+    make_packet(wire,1,1,480,0xA3,&view); assert(widac_jitter_push(&j,&view));
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==UINT32_MAX);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==0);
+    assert(widac_jitter_pop(&j,out,&info)&&info.sequence==1);
+    make_packet(wire,2,45,1000,0xB0,&view); assert(widac_jitter_push(&j,&view));
+    assert(j.session_resets==1);
+    assert(!widac_jitter_push(&j,&view)&&j.duplicate_packets==1);
+}
+
+static void test_ring(void) {
+    static widac_frame_ring_t ring;
+    static widac_asrc_t asrc;
+    static int16_t input[WIDAC_FRAME_RING_CAPACITY*2u],output[1024*2u];
+    uint32_t underflow=0;
+    widac_frame_ring_init(&ring);
+    for(uint32_t i=0;i<WIDAC_FRAME_RING_CAPACITY;++i) {
+        input[2*i]=(int16_t)i; input[2*i+1]=(int16_t)-((int32_t)i);
+    }
+    assert(widac_frame_ring_write(&ring,input,WIDAC_FRAME_RING_CAPACITY)==WIDAC_FRAME_RING_CAPACITY);
+    assert(widac_frame_ring_used(&ring)==WIDAC_FRAME_RING_CAPACITY);
+    assert(widac_frame_ring_write(&ring,input,1)==0);
+    assert(widac_frame_ring_read_asrc(&ring,&asrc,output,512,720,&underflow)==512);
+    assert(output[0]==input[0]&&output[1]==input[1]);
+    assert(widac_frame_ring_used(&ring)<WIDAC_FRAME_RING_CAPACITY);
+    assert(widac_frame_ring_write(&ring,input,512)==512);
+    assert(widac_frame_ring_read(&ring,output,64)==64);
+    assert(widac_frame_ring_write(&ring,input,64)==64);
+    widac_frame_ring_discard_queued(&ring);
+    assert(widac_frame_ring_used(&ring)==0);
+    assert(widac_frame_ring_write(&ring,input,128)==128);
+    widac_frame_ring_discard_produced(&ring);
+    assert(widac_frame_ring_used(&ring)==0);
+    widac_frame_ring_init(&ring); memset(&asrc,0,sizeof(asrc)); memset(output,0x55,sizeof(output));
+    assert(widac_frame_ring_read_asrc(&ring,&asrc,output,128,720,&underflow)==0);
+    assert(underflow==128);
+    for(size_t i=0;i<128u*2u*sizeof(int16_t);++i) assert(((uint8_t *)output)[i]==0);
+}
+
+static void test_asrc_clock_drift(int32_t source_ppm) {
+    static widac_frame_ring_t ring;
+    static widac_asrc_t asrc;
+    static int16_t input[(720u+WIDAC_PACKET_FRAMES+1u)*2u];
+    static int16_t output[WIDAC_PACKET_FRAMES*2u];
+    widac_frame_ring_init(&ring);
+    memset(&asrc,0,sizeof(asrc));
+    for(size_t i=0;i<sizeof(input)/sizeof(input[0]);++i) input[i]=(int16_t)(i*13u);
+    assert(widac_frame_ring_write(&ring,input,720)==720);
+    int64_t fractional_frames=0;
+    for(uint32_t packet=0;packet<30000;++packet) {
+        fractional_frames+=(int64_t)WIDAC_PACKET_FRAMES*source_ppm;
+        int32_t adjustment=0;
+        if(fractional_frames>=1000000) { adjustment=1; fractional_frames-=1000000; }
+        else if(fractional_frames<=-1000000) { adjustment=-1; fractional_frames+=1000000; }
+        const uint32_t source_frames=(uint32_t)((int32_t)WIDAC_PACKET_FRAMES+adjustment);
+        assert(widac_frame_ring_write(&ring,input,source_frames)==source_frames);
+        uint32_t underflow=0;
+        assert(widac_frame_ring_read_asrc(&ring,&asrc,output,WIDAC_PACKET_FRAMES,
+            720,&underflow)==WIDAC_PACKET_FRAMES);
+        assert(underflow==0);
+        assert(widac_frame_ring_used(&ring)<WIDAC_FRAME_RING_CAPACITY);
+    }
+    const uint32_t occupancy=widac_frame_ring_used(&ring);
+    assert(occupancy>=256&&occupancy<=1536);
+    assert(asrc.correction_ppm>=-2000&&asrc.correction_ppm<=2000);
+}
+
+static void test_asrc_drift(void) {
+    test_asrc_clock_drift(200);
+    test_asrc_clock_drift(-200);
+}
+
+int main(void) {
+    test_wire(); test_jitter(); test_ring(); test_asrc_drift();
+    puts("WiDAC wire/jitter/frame-ring tests PASS");
+    return 0;
+}

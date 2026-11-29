@@ -1,0 +1,189 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Text.Json;
+using HidSharp;
+
+internal static class HidDiagnostics
+{
+    private const int VendorId = 0x303A;
+    private const int ProductId = 0x82D0;
+    private const int PayloadBytes = 56;
+    private const byte StatusReportId = 2;
+
+    public static int List()
+    {
+        var devices = DeviceList.Local.GetHidDevices(VendorId, ProductId).ToArray();
+        foreach (var device in devices)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                product = device.GetProductName(),
+                manufacturer = device.GetManufacturer(),
+                inputReportLength = device.GetMaxInputReportLength(),
+                outputReportLength = device.GetMaxOutputReportLength(),
+                serialOmitted = true,
+                devicePathOmitted = true,
+            }));
+        }
+        if (devices.Length == 0)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                outcome = "NOT-RUN",
+                reason = "No active WiDAC HID status interface is enumerated.",
+                vendorId = $"0x{VendorId:X4}",
+                productId = $"0x{ProductId:X4}",
+            }));
+            return 3;
+        }
+        return 0;
+    }
+
+    public static int Capture(string productContains, int seconds, string outputPath)
+    {
+        if (string.IsNullOrWhiteSpace(productContains) || seconds is < 1 or > 3600)
+            return 2;
+
+        var matches = DeviceList.Local.GetHidDevices(VendorId, ProductId)
+            .Where(d => (d.GetProductName() ?? "").Contains(productContains, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (matches.Length != 1)
+        {
+            Console.Error.WriteLine(JsonSerializer.Serialize(new
+            {
+                outcome = "NOT-RUN",
+                reason = "Expected one HID interface matching the role product name.",
+                productContains,
+                matches = matches.Select(d => new { product = d.GetProductName(), pathOmitted = true }),
+            }));
+            return 3;
+        }
+
+        var device = matches[0];
+        var expectedRole = productContains.Contains("Source", StringComparison.OrdinalIgnoreCase) ? (byte)1 :
+            productContains.Contains("Sink", StringComparison.OrdinalIgnoreCase) ? (byte)2 : (byte)0;
+        if (!device.TryOpen(out var stream))
+        {
+            Console.Error.WriteLine(JsonSerializer.Serialize(new
+            {
+                outcome = "NOT-RUN",
+                reason = "The selected HID status interface could not be opened.",
+                product = device.GetProductName(),
+            }));
+            return 3;
+        }
+
+        var fullPath = Path.GetFullPath(outputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        using (stream)
+        using (var writer = new StreamWriter(new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.Read)))
+        {
+            stream.ReadTimeout = 1000;
+            var reportBuffer = new byte[Math.Max(PayloadBytes + 1, device.GetMaxInputReportLength())];
+            var timeoutCount = 0;
+            var malformedCount = 0;
+            var sequenceGaps = 0;
+            ushort? previousSequence = null;
+            byte? role = null;
+            uint[]? firstCounters = null;
+            uint[]? lastCounters = null;
+            long reportCount = 0;
+            var startUtc = DateTimeOffset.UtcNow;
+            var watch = Stopwatch.StartNew();
+            while (watch.Elapsed < TimeSpan.FromSeconds(seconds))
+            {
+                int read;
+                try
+                {
+                    read = stream.Read(reportBuffer, 0, reportBuffer.Length);
+                }
+                catch (TimeoutException)
+                {
+                    timeoutCount++;
+                    continue;
+                }
+                catch (IOException) when (watch.Elapsed >= TimeSpan.FromSeconds(seconds))
+                {
+                    break;
+                }
+
+                var offset = read == PayloadBytes ? 0 :
+                    read >= PayloadBytes + 1 && reportBuffer[0] == StatusReportId ? 1 : -1;
+                if (offset < 0 || reportBuffer[offset] != 1)
+                {
+                    malformedCount++;
+                    continue;
+                }
+
+                var payload = reportBuffer.AsSpan(offset, PayloadBytes);
+                var currentRole = payload[1];
+                var sequence = BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]);
+                if (previousSequence.HasValue && sequence != (ushort)(previousSequence.Value + 1))
+                    sequenceGaps++;
+                previousSequence = sequence;
+                role ??= currentRole;
+                if (role != currentRole || (expectedRole != 0 && currentRole != expectedRole)) malformedCount++;
+
+                var counters = new uint[12];
+                for (var i = 0; i < counters.Length; i++)
+                    counters[i] = BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(4 + i * 4, 4));
+                firstCounters ??= counters;
+                lastCounters = counters;
+                var ringFrames = BinaryPrimitives.ReadUInt16LittleEndian(payload[52..]);
+                var correctionPpm = BinaryPrimitives.ReadInt16LittleEndian(payload[54..]);
+                writer.WriteLine(JsonSerializer.Serialize(new
+                {
+                    elapsedSeconds = watch.Elapsed.TotalSeconds,
+                    reportSequence = sequence,
+                    role = currentRole == 1 ? "source" : currentRole == 2 ? "sink" : "unknown",
+                    txUsbFrames = counters[0],
+                    txRingDropped = counters[1],
+                    txSourceUnderflow = counters[2],
+                    txDatagrams = counters[3],
+                    txSendErrors = counters[4],
+                    rxDatagrams = counters[5],
+                    rxBadDatagrams = counters[6],
+                    rxAccepted = counters[7],
+                    rxMissingPackets = counters[8],
+                    rxUsbUnderflow = counters[9],
+                    rxRingDropped = counters[10],
+                    rxSessionResets = counters[11],
+                    audioRingFrames = ringFrames,
+                    audioAsrcCorrectionPpm = correctionPpm,
+                    payloadHex = Convert.ToHexString(payload).ToLowerInvariant(),
+                }));
+                reportCount++;
+            }
+            watch.Stop();
+
+            uint Delta(int index) => firstCounters is null || lastCounters is null
+                ? 0 : unchecked(lastCounters[index] - firstCounters[index]);
+            var summary = new
+            {
+                schema = "widac-hid-status-capture-v1",
+                outcome = reportCount >= 2 && malformedCount == 0 ? "PASS" : "INCONCLUSIVE",
+                product = device.GetProductName(),
+                role = role == 1 ? "source" : role == 2 ? "sink" : "unknown",
+                serialOmitted = true,
+                devicePathOmitted = true,
+                startedUtc = startUtc,
+                durationSeconds = watch.Elapsed.TotalSeconds,
+                statusReports = reportCount,
+                inputTimeouts = timeoutCount,
+                malformedReports = malformedCount,
+                statusSequenceGaps = sequenceGaps,
+                counterDeltas = new
+                {
+                    txUsbFrames = Delta(0), txRingDropped = Delta(1), txSourceUnderflow = Delta(2),
+                    txDatagrams = Delta(3), txSendErrors = Delta(4), rxDatagrams = Delta(5),
+                    rxBadDatagrams = Delta(6), rxAccepted = Delta(7), rxMissingPackets = Delta(8),
+                    rxUsbUnderflow = Delta(9), rxRingDropped = Delta(10), rxSessionResets = Delta(11),
+                },
+                rawReportsPath = Path.GetFileName(fullPath),
+            };
+            writer.WriteLine(JsonSerializer.Serialize(new { summary }, new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
+            return reportCount >= 2 && malformedCount == 0 ? 0 : 4;
+        }
+    }
+}

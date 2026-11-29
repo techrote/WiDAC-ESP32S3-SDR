@@ -1,0 +1,531 @@
+#include <stdatomic.h>
+#include <stdint.h>
+#include <string.h>
+#include <errno.h>
+#include <math.h>
+#include <sys/time.h>
+
+#include "esp_event.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/portmacro.h"
+#include "freertos/task.h"
+#include "lwip/inet.h"
+#include "lwip/ip4_addr.h"
+#include "lwip/sockets.h"
+#include "nvs_flash.h"
+#include "tusb.h"
+#include "usb_device_uac.h"
+
+#include "widac_frame_ring.h"
+#include "widac_jitter.h"
+#include "widac_wire.h"
+
+#ifndef WIDAC_ROLE_TX
+#error WIDAC_ROLE_TX must be set by the build profile
+#endif
+
+#define WIDAC_SSID "WIDAC-LINK-24"
+#define WIDAC_PASSWORD "widac-s3-link"
+#define WIDAC_UDP_PORT 49000
+#define WIDAC_UDP_PERIOD_MS 5
+#define WIDAC_ASRC_TARGET_FRAMES 720u
+#define WIDAC_REPORT_BYTES 56u
+
+typedef struct {
+    uint8_t version;
+    uint8_t role;
+    uint16_t sequence;
+    uint32_t tx_usb_frames;
+    uint32_t tx_ring_dropped;
+    uint32_t tx_source_underflow;
+    uint32_t tx_datagrams;
+    uint32_t tx_send_errors;
+    uint32_t rx_datagrams;
+    uint32_t rx_bad_datagrams;
+    uint32_t rx_accepted;
+    uint32_t rx_missing_packets;
+    uint32_t rx_usb_underflow;
+    uint32_t rx_ring_dropped;
+    uint32_t rx_session_resets;
+    uint16_t audio_ring_frames;
+    int16_t audio_asrc_correction_ppm;
+} __attribute__((packed)) widac_status_report_t;
+
+_Static_assert(sizeof(widac_status_report_t) == WIDAC_REPORT_BYTES, "WiDAC HID report size");
+
+typedef struct {
+    _Atomic uint32_t tx_usb_frames;
+    _Atomic uint32_t tx_ring_dropped;
+    _Atomic uint32_t tx_source_underflow;
+    _Atomic uint32_t tx_datagrams;
+    _Atomic uint32_t tx_send_errors;
+    _Atomic uint32_t rx_datagrams;
+    _Atomic uint32_t rx_bad_datagrams;
+    _Atomic uint32_t rx_accepted;
+    _Atomic uint32_t rx_usb_underflow;
+    _Atomic uint32_t rx_ring_dropped;
+} widac_stats_t;
+
+static const char *TAG = "widac";
+static widac_stats_t s_stats;
+static widac_frame_ring_t s_tx_ring;
+static widac_frame_ring_t s_rx_ring;
+#if WIDAC_ROLE_TX
+static widac_asrc_t s_tx_asrc;
+#else
+static widac_asrc_t s_rx_asrc;
+#endif
+static widac_jitter_t s_jitter;
+static portMUX_TYPE s_jitter_lock = portMUX_INITIALIZER_UNLOCKED;
+#if !WIDAC_ROLE_TX
+static portMUX_TYPE s_rx_ring_lock = portMUX_INITIALIZER_UNLOCKED;
+#endif
+static _Atomic bool s_wifi_connected;
+static _Atomic uint32_t s_rx_reset_generation;
+#if !WIDAC_ROLE_TX
+static _Atomic uint32_t s_rx_asrc_generation;
+#endif
+static _Atomic int32_t s_asrc_correction_ppm;
+static _Atomic uint16_t s_hid_sequence;
+#if !WIDAC_ROLE_TX
+static _Atomic uint32_t s_last_rx_capture_ms;
+#endif
+#if WIDAC_ROLE_TX
+static _Atomic uint32_t s_last_tx_callback_ms;
+#endif
+static _Atomic uint32_t s_tx_gain_q16 = UINT32_C(65536);
+static _Atomic bool s_tx_muted;
+
+static void add_counter(_Atomic uint32_t *counter, uint32_t value)
+{
+    atomic_fetch_add_explicit(counter, value, memory_order_relaxed);
+}
+
+#if WIDAC_ROLE_TX
+static void zero_capture(uint8_t *buffer, size_t length, size_t *bytes_read)
+{
+    memset(buffer, 0, length);
+    *bytes_read = length;
+}
+#endif
+
+static esp_err_t playback_cb(uint8_t *buffer, size_t length, void *context)
+{
+    (void)context;
+    const uint32_t frames = (uint32_t)(length / WIDAC_FRAME_BYTES);
+    const uint32_t invalid = (uint32_t)(length % WIDAC_FRAME_BYTES);
+    add_counter(&s_stats.tx_usb_frames, frames);
+#if WIDAC_ROLE_TX
+    const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+    atomic_store_explicit(&s_last_tx_callback_ms, now_ms, memory_order_release);
+    int16_t *samples = (int16_t *)buffer;
+    const uint32_t gain = atomic_load_explicit(&s_tx_gain_q16, memory_order_relaxed);
+    const bool muted = atomic_load_explicit(&s_tx_muted, memory_order_relaxed);
+    if (muted) {
+        memset(buffer, 0, (size_t)frames * WIDAC_FRAME_BYTES);
+    } else if (gain != UINT32_C(65536)) {
+        for (uint32_t i = 0; i < frames * WIDAC_CHANNELS; ++i) {
+            int64_t product = (int64_t)samples[i] * gain;
+            int64_t magnitude = product < 0 ? -product : product;
+            int64_t scaled = (magnitude + 32768) >> 16;
+            if (product < 0) scaled = -scaled;
+            if (scaled > INT16_MAX) scaled = INT16_MAX;
+            if (scaled < INT16_MIN) scaled = INT16_MIN;
+            samples[i] = (int16_t)scaled;
+        }
+    }
+    const uint32_t accepted = widac_frame_ring_write(&s_tx_ring, (const int16_t *)buffer, frames);
+    add_counter(&s_stats.tx_ring_dropped, frames - accepted);
+#else
+    (void)buffer;
+#endif
+    if (invalid != 0) {
+        ESP_LOGW(TAG, "playback callback returned %u non-frame bytes", (unsigned)invalid);
+    }
+    return ESP_OK;
+}
+
+static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, void *context)
+{
+    (void)context;
+#if WIDAC_ROLE_TX
+    zero_capture(buffer, length, bytes_read);
+    return ESP_OK;
+#else
+    const uint32_t frames = (uint32_t)(length / WIDAC_FRAME_BYTES);
+    const uint32_t invalid = (uint32_t)(length % WIDAC_FRAME_BYTES);
+    const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+    const uint32_t previous_ms = atomic_exchange_explicit(&s_last_rx_capture_ms, now_ms,
+                                                           memory_order_acq_rel);
+    if (previous_ms != 0 && now_ms - previous_ms > 100u) {
+        portENTER_CRITICAL(&s_rx_ring_lock);
+        widac_frame_ring_discard_queued(&s_rx_ring);
+        portEXIT_CRITICAL(&s_rx_ring_lock);
+        memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
+    }
+    const uint32_t generation = atomic_load_explicit(&s_rx_reset_generation, memory_order_acquire);
+    if (generation != atomic_load_explicit(&s_rx_asrc_generation, memory_order_relaxed)) {
+        memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
+        atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
+        atomic_store_explicit(&s_rx_asrc_generation, generation, memory_order_release);
+        memset(buffer, 0, length);
+        *bytes_read = length;
+        return ESP_OK;
+    }
+    uint32_t underflow = 0;
+    portENTER_CRITICAL(&s_rx_ring_lock);
+    const uint32_t delivered = widac_frame_ring_read_asrc(&s_rx_ring, &s_rx_asrc,
+        (int16_t *)buffer, frames, WIDAC_ASRC_TARGET_FRAMES, &underflow);
+    portEXIT_CRITICAL(&s_rx_ring_lock);
+    atomic_store_explicit(&s_asrc_correction_ppm, s_rx_asrc.correction_ppm, memory_order_relaxed);
+    if (underflow != 0) {
+        add_counter(&s_stats.rx_usb_underflow, underflow);
+    }
+    *bytes_read = length;
+    if (invalid != 0 || delivered < frames) {
+        /* Preserve the complete callback format; any unaligned tail is silence. */
+        const size_t aligned = (size_t)frames * WIDAC_FRAME_BYTES;
+        if (aligned < length) {
+            memset(buffer + aligned, 0, length - aligned);
+        }
+    }
+    return ESP_OK;
+#endif
+}
+
+static void set_mute(uint32_t mute, void *context)
+{
+    (void)context;
+    atomic_store_explicit(&s_tx_muted, mute != 0, memory_order_release);
+}
+
+static void set_volume(uint32_t volume, void *context)
+{
+    (void)context;
+    if (volume > 100) volume = 100;
+    const float db = -50.0f + ((float)volume * 0.5f);
+    const uint32_t gain = volume >= 100 ? UINT32_C(65536) :
+        (uint32_t)(65536.0f * powf(10.0f, db / 20.0f) + 0.5f);
+    atomic_store_explicit(&s_tx_gain_q16, gain, memory_order_release);
+}
+
+static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)context;
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        atomic_store_explicit(&s_wifi_connected, false, memory_order_release);
+        atomic_fetch_add_explicit(&s_rx_reset_generation, 1, memory_order_acq_rel);
+        ESP_LOGW(TAG, "Wi-Fi station disconnected; reconnecting");
+        (void)esp_wifi_connect();
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        const ip_event_got_ip_t *event = (const ip_event_got_ip_t *)data;
+        atomic_store_explicit(&s_wifi_connected, true, memory_order_release);
+        ESP_LOGI(TAG, "Wi-Fi station address " IPSTR, IP2STR(&event->ip_info.ip));
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STADISCONNECTED) {
+        ESP_LOGW(TAG, "Wi-Fi audio receiver left the source AP");
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
+        ESP_LOGI(TAG, "Wi-Fi audio receiver joined the source AP");
+    }
+}
+
+static void start_wifi(void)
+{
+    ESP_ERROR_CHECK(nvs_flash_init());
+    ESP_ERROR_CHECK(esp_netif_init());
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
+    wifi_init_config_t wifi_init = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&wifi_init));
+    ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+#if WIDAC_ROLE_TX
+    esp_netif_create_default_wifi_ap();
+    wifi_config_t config = {0};
+    memcpy(config.ap.ssid, WIDAC_SSID, sizeof(WIDAC_SSID) - 1);
+    memcpy(config.ap.password, WIDAC_PASSWORD, sizeof(WIDAC_PASSWORD) - 1);
+    config.ap.ssid_len = sizeof(WIDAC_SSID) - 1;
+    config.ap.channel = 6;
+    config.ap.max_connection = 1;
+    config.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    config.ap.pmf_cfg.required = false;
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &config));
+    ESP_ERROR_CHECK(esp_wifi_start());
+    ESP_LOGI(TAG, "SoftAP %s started, UDP audio broadcast enabled", WIDAC_SSID);
+#else
+    esp_netif_t *station = esp_netif_create_default_wifi_sta();
+    ESP_ERROR_CHECK(station == NULL ? ESP_FAIL : ESP_OK);
+    ESP_ERROR_CHECK(esp_netif_dhcpc_stop(station));
+    esp_netif_ip_info_t ip = {0};
+    IP4_ADDR(&ip.ip, 192, 168, 4, 2);
+    IP4_ADDR(&ip.gw, 192, 168, 4, 1);
+    IP4_ADDR(&ip.netmask, 255, 255, 255, 0);
+    ESP_ERROR_CHECK(esp_netif_set_ip_info(station, &ip));
+    wifi_config_t config = {0};
+    memcpy(config.sta.ssid, WIDAC_SSID, sizeof(WIDAC_SSID) - 1);
+    memcpy(config.sta.password, WIDAC_PASSWORD, sizeof(WIDAC_PASSWORD) - 1);
+    config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+    config.sta.pmf_cfg.capable = true;
+    config.sta.pmf_cfg.required = false;
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &config));
+    ESP_ERROR_CHECK(esp_wifi_start());
+    ESP_ERROR_CHECK(esp_wifi_connect());
+    ESP_LOGI(TAG, "Joining source AP %s at fixed 192.168.4.2", WIDAC_SSID);
+#endif
+}
+
+#if WIDAC_ROLE_TX
+static void sender_task(void *context)
+{
+    (void)context;
+    int fd = -1;
+    struct sockaddr_in destination = {0};
+    destination.sin_family = AF_INET;
+    destination.sin_port = htons(WIDAC_UDP_PORT);
+    destination.sin_addr.s_addr = inet_addr("192.168.4.2");
+    while (fd < 0) {
+        fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (fd < 0) {
+            ESP_LOGE(TAG, "UDP source socket failed errno=%d", errno);
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        }
+    }
+    struct timeval timeout = {.tv_sec = 0, .tv_usec = 5000};
+    (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+
+    static uint8_t wire[WIDAC_PACKET_BYTES];
+    static uint8_t pcm[WIDAC_PACKET_PCM_BYTES];
+    static int16_t packet_samples[WIDAC_PACKET_FRAMES * WIDAC_CHANNELS];
+    uint32_t sequence = 0;
+    uint64_t first_frame = 0;
+    uint32_t session = esp_random();
+    TickType_t wake = xTaskGetTickCount();
+    for (;;) {
+        vTaskDelayUntil(&wake, pdMS_TO_TICKS(WIDAC_UDP_PERIOD_MS));
+        const uint32_t last_callback = atomic_load_explicit(&s_last_tx_callback_ms, memory_order_acquire);
+        const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+        const bool stream_active = last_callback != 0 && now_ms - last_callback <= 100u;
+        if (!stream_active) {
+            /* The sender owns the read index; drop stale PCM before a later stream start. */
+            widac_frame_ring_discard_queued(&s_tx_ring);
+            memset(&s_tx_asrc, 0, sizeof(s_tx_asrc));
+            memset(packet_samples, 0, sizeof(packet_samples));
+            atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
+        } else {
+            const bool was_primed = s_tx_asrc.primed;
+            uint32_t underflow = 0;
+            (void)widac_frame_ring_read_asrc(&s_tx_ring, &s_tx_asrc, packet_samples,
+                WIDAC_PACKET_FRAMES, WIDAC_ASRC_TARGET_FRAMES, &underflow);
+            atomic_store_explicit(&s_asrc_correction_ppm, s_tx_asrc.correction_ppm,
+                                  memory_order_relaxed);
+            if (was_primed && underflow != 0) {
+                add_counter(&s_stats.tx_source_underflow, underflow);
+            }
+        }
+        memcpy(pcm, packet_samples, sizeof(pcm));
+        size_t wire_bytes = widac_packet_encode(wire, sizeof(wire), session, sequence,
+            first_frame, (uint64_t)esp_timer_get_time(), pcm, WIDAC_PACKET_FRAMES);
+        if (wire_bytes == WIDAC_PACKET_BYTES) {
+            int sent = sendto(fd, wire, wire_bytes, 0,
+                (const struct sockaddr *)&destination, sizeof(destination));
+            if (sent == (int)wire_bytes) {
+                add_counter(&s_stats.tx_datagrams, 1);
+            } else {
+                add_counter(&s_stats.tx_send_errors, 1);
+            }
+        }
+        sequence++;
+        first_frame += WIDAC_PACKET_FRAMES;
+    }
+}
+#endif
+
+#if !WIDAC_ROLE_TX
+static void receiver_task(void *context)
+{
+    (void)context;
+    int fd = -1;
+    struct sockaddr_in local = {0};
+    local.sin_family = AF_INET;
+    local.sin_port = htons(WIDAC_UDP_PORT);
+    local.sin_addr.s_addr = htonl(INADDR_ANY);
+    while (fd < 0) {
+        fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (fd < 0) {
+            ESP_LOGE(TAG, "UDP receiver socket failed errno=%d", errno);
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        }
+    }
+    struct timeval timeout = {.tv_sec = 0, .tv_usec = 100000};
+    (void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    if (bind(fd, (const struct sockaddr *)&local, sizeof(local)) != 0) {
+        ESP_LOGE(TAG, "UDP bind failed errno=%d", errno);
+        vTaskDelete(NULL);
+    }
+    static uint8_t wire[WIDAC_PACKET_BYTES + 1];
+    for (;;) {
+        int received = recvfrom(fd, wire, sizeof(wire), 0, NULL, NULL);
+        if (received < 0) {
+            continue;
+        }
+        add_counter(&s_stats.rx_datagrams, 1);
+        widac_packet_view_t packet;
+        if (!widac_packet_decode(wire, (size_t)received, &packet)) {
+            add_counter(&s_stats.rx_bad_datagrams, 1);
+            continue;
+        }
+        portENTER_CRITICAL(&s_jitter_lock);
+        const bool new_session = s_jitter.have_session && s_jitter.session_id != packet.session_id;
+        const bool accepted = widac_jitter_push(&s_jitter, &packet);
+        portEXIT_CRITICAL(&s_jitter_lock);
+        if (new_session) {
+            atomic_fetch_add_explicit(&s_rx_reset_generation, 1, memory_order_acq_rel);
+        }
+        if (accepted) {
+            add_counter(&s_stats.rx_accepted, 1);
+        }
+    }
+}
+
+static void playout_task(void *context)
+{
+    (void)context;
+    static uint8_t pcm[WIDAC_PACKET_PCM_BYTES];
+    static int16_t samples[WIDAC_PACKET_FRAMES * 2u];
+    widac_playout_info_t info;
+    uint32_t observed_generation = UINT32_MAX;
+    TickType_t wake = xTaskGetTickCount();
+    for (;;) {
+        vTaskDelayUntil(&wake, pdMS_TO_TICKS(WIDAC_UDP_PERIOD_MS));
+        uint32_t generation = atomic_load_explicit(&s_rx_reset_generation, memory_order_acquire);
+        if (generation != observed_generation) {
+            portENTER_CRITICAL(&s_rx_ring_lock);
+            widac_frame_ring_discard_produced(&s_rx_ring);
+            portEXIT_CRITICAL(&s_rx_ring_lock);
+            observed_generation = generation;
+        }
+        bool ready;
+        portENTER_CRITICAL(&s_jitter_lock);
+        ready = widac_jitter_pop(&s_jitter, pcm, &info);
+        portEXIT_CRITICAL(&s_jitter_lock);
+        if (!ready) {
+            continue;
+        }
+        const uint32_t last_capture = atomic_load_explicit(&s_last_rx_capture_ms, memory_order_acquire);
+        const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+        if (last_capture == 0 || now_ms - last_capture > 100u) {
+            /* Drain network time while USB capture is stopped; never queue stale audio. */
+            portENTER_CRITICAL(&s_rx_ring_lock);
+            widac_frame_ring_discard_produced(&s_rx_ring);
+            portEXIT_CRITICAL(&s_rx_ring_lock);
+            continue;
+        }
+        memcpy(samples, pcm, sizeof(samples));
+        uint32_t accepted = widac_frame_ring_write(&s_rx_ring, samples, WIDAC_PACKET_FRAMES);
+        if (accepted < WIDAC_PACKET_FRAMES) {
+            add_counter(&s_stats.rx_ring_dropped, WIDAC_PACKET_FRAMES - accepted);
+        }
+    }
+}
+#endif
+
+static widac_status_report_t make_status(void)
+{
+    widac_status_report_t r = {0};
+    r.version = 1;
+    r.role = WIDAC_ROLE_TX ? 1 : 2;
+    r.sequence = atomic_fetch_add_explicit(&s_hid_sequence, 1, memory_order_relaxed) + 1u;
+    r.tx_usb_frames = atomic_load_explicit(&s_stats.tx_usb_frames, memory_order_relaxed);
+    r.tx_ring_dropped = atomic_load_explicit(&s_stats.tx_ring_dropped, memory_order_relaxed);
+    r.tx_source_underflow = atomic_load_explicit(&s_stats.tx_source_underflow, memory_order_relaxed);
+    r.tx_datagrams = atomic_load_explicit(&s_stats.tx_datagrams, memory_order_relaxed);
+    r.tx_send_errors = atomic_load_explicit(&s_stats.tx_send_errors, memory_order_relaxed);
+    r.rx_datagrams = atomic_load_explicit(&s_stats.rx_datagrams, memory_order_relaxed);
+    r.rx_bad_datagrams = atomic_load_explicit(&s_stats.rx_bad_datagrams, memory_order_relaxed);
+    r.rx_accepted = atomic_load_explicit(&s_stats.rx_accepted, memory_order_relaxed);
+    r.rx_usb_underflow = atomic_load_explicit(&s_stats.rx_usb_underflow, memory_order_relaxed);
+    r.rx_ring_dropped = atomic_load_explicit(&s_stats.rx_ring_dropped, memory_order_relaxed);
+#if WIDAC_ROLE_TX
+    r.audio_ring_frames = (uint16_t)widac_frame_ring_used(&s_tx_ring);
+#else
+    r.audio_ring_frames = (uint16_t)widac_frame_ring_used(&s_rx_ring);
+#endif
+    r.audio_asrc_correction_ppm = (int16_t)atomic_load_explicit(&s_asrc_correction_ppm, memory_order_relaxed);
+    portENTER_CRITICAL(&s_jitter_lock);
+    r.rx_missing_packets = s_jitter.missing_packets;
+    r.rx_session_resets = s_jitter.session_resets;
+    portEXIT_CRITICAL(&s_jitter_lock);
+    return r;
+}
+
+static void status_task(void *context)
+{
+    (void)context;
+    for (;;) {
+        if (tud_mounted() && tud_hid_ready()) {
+            widac_status_report_t report = make_status();
+            (void)tud_hid_report(2, &report, sizeof(report));
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+uint16_t tud_hid_get_report_cb(uint8_t instance,uint8_t report_id,hid_report_type_t report_type,
+                               uint8_t *buffer,uint16_t requested)
+{
+    (void)instance;
+    if(report_id!=2||report_type!=HID_REPORT_TYPE_INPUT||requested==0) return 0;
+    widac_status_report_t report=make_status();
+    uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
+    memcpy(buffer,&report,n);
+    return n;
+}
+
+void tud_hid_set_report_cb(uint8_t instance,uint8_t report_id,hid_report_type_t report_type,
+                           const uint8_t *buffer,uint16_t length)
+{
+    (void)instance; (void)report_id; (void)report_type; (void)buffer; (void)length;
+}
+
+void app_main(void)
+{
+    widac_frame_ring_init(&s_tx_ring);
+    widac_frame_ring_init(&s_rx_ring);
+    widac_jitter_init(&s_jitter);
+    start_wifi();
+
+    uac_device_config_t config = {
+        .output_cb = playback_cb,
+        .input_cb = capture_cb,
+        .set_mute_cb = set_mute,
+        .set_volume_cb = set_volume,
+        .cb_ctx = NULL,
+        .spk_itf_num = 1,
+        .mic_itf_num = 2,
+    };
+    ESP_ERROR_CHECK(uac_device_init(&config));
+
+#if WIDAC_ROLE_TX
+    BaseType_t ok = xTaskCreatePinnedToCore(sender_task,"widac_tx",6144,NULL,7,NULL,1);
+    ESP_ERROR_CHECK(ok == pdPASS ? ESP_OK : ESP_FAIL);
+#else
+    BaseType_t rx_ok = xTaskCreatePinnedToCore(receiver_task,"widac_rx",6144,NULL,7,NULL,1);
+    BaseType_t play_ok = xTaskCreatePinnedToCore(playout_task,"widac_play",6144,NULL,6,NULL,1);
+    ESP_ERROR_CHECK(rx_ok == pdPASS && play_ok == pdPASS ? ESP_OK : ESP_FAIL);
+#endif
+    BaseType_t hid_ok = xTaskCreatePinnedToCore(status_task,"widac_status",3072,NULL,4,NULL,1);
+    ESP_ERROR_CHECK(hid_ok == pdPASS ? ESP_OK : ESP_FAIL);
+
+#if WIDAC_ROLE_TX
+    ESP_LOGI(TAG,"WiDAC TX: UAC2 playback to 48 kHz stereo PCM16 over local UDP; 240-frame packets");
+#else
+    ESP_LOGI(TAG,"WiDAC RX: local UDP jitter buffer/ASRC to UAC2 capture; target ring %u frames",
+             (unsigned)WIDAC_ASRC_TARGET_FRAMES);
+#endif
+}

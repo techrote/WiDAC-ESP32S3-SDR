@@ -1,0 +1,94 @@
+$ErrorActionPreference = 'Stop'
+
+$player = Join-Path $PSScriptRoot 'bin\Release\net8.0-windows\WiDACHost.dll'
+$capture = Join-Path $PSScriptRoot '..\host-capture\bin\Release\net8.0-windows\UsbAudioCapture.dll'
+if (!(Test-Path $player) -or !(Test-Path $capture)) {
+    throw 'Build WiDACHost and UsbAudioCapture in Release before running the offline checks.'
+}
+
+$scratch = Join-Path $env:TEMP ('widac-offline-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $scratch | Out-Null
+
+function Invoke-JsonTool([string]$dll, [string[]]$arguments, [int]$expectedExit = 0) {
+    $lines = & dotnet $dll @arguments
+    $actualExit = $LASTEXITCODE
+    $json = ($lines -join "`n") | ConvertFrom-Json
+    if ($actualExit -ne $expectedExit) {
+        throw "Unexpected exit $actualExit from $dll; expected $expectedExit."
+    }
+    return $json
+}
+
+function Get-WavPcmDataOffset([byte[]]$wavBytes) {
+    if ([Text.Encoding]::ASCII.GetString($wavBytes, 0, 4) -ne 'RIFF' -or
+        [Text.Encoding]::ASCII.GetString($wavBytes, 8, 4) -ne 'WAVE') {
+        throw 'The generated source is not a RIFF/WAVE file.'
+    }
+    $offset = 12
+    while ($offset + 8 -le $wavBytes.Length) {
+        $chunkName = [Text.Encoding]::ASCII.GetString($wavBytes, $offset, 4)
+        $chunkSize = [BitConverter]::ToUInt32($wavBytes, $offset + 4)
+        if ($chunkName -eq 'data') { return ($offset + 8) }
+        $offset += 8 + $chunkSize + ($chunkSize % 2)
+    }
+    throw 'No data chunk was found in the generated WAV.'
+}
+
+$sequenceWav = Join-Path $scratch 'sequence.wav'
+Invoke-JsonTool $player @('--generate', '--wav', $sequenceWav, '--seconds', '3') | Out-Null
+$sequence = Invoke-JsonTool $capture @('--analyze-sequence', [IO.Path]::ChangeExtension($sequenceWav, '.raw'))
+if ($sequence.result.outcome -ne 'PASS' -or $sequence.result.validSequenceFrames -ne 144000) {
+    throw 'Generated indexed sequence did not pass the capture oracle.'
+}
+
+$toneWav = Join-Path $scratch 'tone.wav'
+Invoke-JsonTool $player @('--generate-tone', '--wav', $toneWav, '--seconds', '5', '--frequency', '997', '--amplitude', '0.1') | Out-Null
+$tone = Invoke-JsonTool $player @('--analyze-tone', '--wav', $toneWav, '--frequency', '997')
+if ($tone.outcome -ne 'PASS') { throw 'Generated tone did not pass the tone analyzer.' }
+
+$wrongFrequency = Invoke-JsonTool $player @('--analyze-tone', '--wav', $toneWav, '--frequency', '1000') 4
+if ($wrongFrequency.outcome -ne 'FAIL') { throw 'Wrong tone frequency unexpectedly passed.' }
+
+$toneBytes = [IO.File]::ReadAllBytes($toneWav)
+if ($toneBytes.Length -lt 44 + 5 * 48000 * 4) { throw 'Generated WAV is unexpectedly short.' }
+$dataOffset = Get-WavPcmDataOffset $toneBytes
+$startupBytes = [byte[]]$toneBytes.Clone()
+[Array]::Clear($startupBytes, $dataOffset, 4800 * 4)
+$startupWav = Join-Path $scratch 'startup-silence.wav'
+[IO.File]::WriteAllBytes($startupWav, $startupBytes)
+$startupUntrimmed = Invoke-JsonTool $player @('--analyze-tone', '--wav', $startupWav, '--frequency', '997') 4
+$startupTrimmed = Invoke-JsonTool $player @('--analyze-tone', '--wav', $startupWav, '--frequency', '997', '--skip-seconds', '0.1')
+if ($startupUntrimmed.outcome -ne 'FAIL' -or $startupTrimmed.outcome -ne 'PASS' -or $startupTrimmed.skippedFrames -ne 4800) {
+    throw 'The declared startup analysis boundary did not behave as specified.'
+}
+$silentBytes = [byte[]]$toneBytes.Clone()
+[Array]::Clear($silentBytes, $dataOffset, $silentBytes.Length - $dataOffset)
+$silentWav = Join-Path $scratch 'silence.wav'
+[IO.File]::WriteAllBytes($silentWav, $silentBytes)
+$silence = Invoke-JsonTool $player @('--analyze-tone', '--wav', $silentWav, '--frequency', '997') 4
+if ($silence.outcome -ne 'FAIL') { throw 'Silence unexpectedly passed.' }
+
+$gapBytes = [byte[]]$toneBytes.Clone()
+$gapStart = $dataOffset + (2 * 48000 * 4)
+[Array]::Clear($gapBytes, $gapStart, 240 * 4)
+$gapWav = Join-Path $scratch 'gap.wav'
+[IO.File]::WriteAllBytes($gapWav, $gapBytes)
+$gap = Invoke-JsonTool $player @('--analyze-tone', '--wav', $gapWav, '--frequency', '997') 4
+if ($gap.outcome -ne 'FAIL' -or $gap.attenuatedWindows -eq 0) {
+    throw 'A synthetic 5 ms attenuation was not detected.'
+}
+
+$captureChecks = Invoke-JsonTool $capture @('--self-check')
+if ($captureChecks.outcome -ne 'PASS' -or $captureChecks.captureQualification.outcome -ne 'PASS') {
+    throw 'The WASAPI recorder offline acceptance checks failed.'
+}
+
+@{
+    schema = 'widac-offline-check-v1'
+    outcome = 'PASS'
+    hardwareAccessed = $false
+    checks = @('sequence generator/oracle', 'tone analyzer', 'wrong-frequency rejection', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check')
+    sequenceFrames = $sequence.result.validSequenceFrames
+    gapWindowsRejected = $gap.attenuatedWindows
+    scratchDirectory = $scratch
+} | ConvertTo-Json -Depth 5
