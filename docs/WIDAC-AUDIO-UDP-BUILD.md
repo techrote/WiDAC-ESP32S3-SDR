@@ -14,8 +14,9 @@ Wi-Fi SoftAP; `rx` is the Wi-Fi station and USB recording sink.
 Both receipts pin source commit `35303489882098e4fca4255c27554f88babf0afe`,
 ESP-IDF 5.5.6 commit `880a203ae603d08a94d06aa01e0d6761958e5e9e`, the Xtensa
 14.2.0 toolchain, and the component manifest and lockfile hashes. The image
-files are generated in external build directories and are not duplicated in
-Git. Rebuild them with the commands in the
+files are generated in external build directories, not duplicated in Git, and
+are attached to the [Draft/HOLD firmware release](https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-249a5688a845c6bcf91f).
+Rebuild them with the commands in the
 [specimen README](../experiments/widac/audio-udp/README.md), then compare the
 new image hash and byte length with the receipts before installation.
 
