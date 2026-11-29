@@ -56,6 +56,12 @@ def import_snapshot(source, revision):
                "origin_commit": commit,
                "scope": "Focused source copy, not firmware/image attestation or physical execution",
                "files": {}}
+    manifest = DESTINATION / "provenance/source-snapshot.json"
+    if manifest.exists():
+        raise ValueError("Historical source manifest already exists; verify the frozen baseline instead of re-importing over active source")
+    for destination, name in sorted(mapping.items()):
+        if (DESTINATION / destination).exists():
+            raise ValueError("Source destination already exists: " + destination)
     for destination, name in sorted(mapping.items()):
         data = git(source, "show", f"{commit}:{name}")
         path = DESTINATION / destination

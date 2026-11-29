@@ -86,26 +86,59 @@ Build receipts include current repository identities. A WiDAC build therefore
 gets a WiDAC source identity, even when its files were imported byte-for-byte;
 the historical physical image retains its original Diviner identity.
 
+## Independent WiDAC qualification
+
+CI uses a full Git checkout to retain the immutable research baseline. The
+foundation workflow runs host tests, sanitizers, provenance tests and isolated
+ESP-IDF builds. Its firmware artifacts are build evidence only, not physical
+qualification or flash authorization.
+
+Run `python tools/verify_record.py --git-ref HEAD` to verify committed record
+bytes; use `--index` for staged bytes or no flag for the working tree. For
+append-only enforcement against previously accepted evidence, add
+`--protect-ref main` (or the precise prior accepted commit). CI checks the
+protected base of pull requests. A full clone is required; do not squash away
+the historical baseline commit.
+
 ## Updating the record
 
-`tools/import_diviner_snapshot.py --source-checkout PATH --revision FULL_COMMIT`
-copies only the focused tracked-source allowlist and local Python dependency
-closure. It reads Git objects, not mutable worktree files, and refreshes the
-source manifest. Review the resulting diff, license notices and cohort labels.
-Evidence is separately frozen with exact bytes/checksums and source origins.
-The source verifier checks imported bytes against those manifests; it does not
-establish where or whether firmware ran.
+The original source import and evidence were frozen at WiDAC commit
+`d14b172dc0c1e7890b92fce5e4be012612f34ed5`. The original source manifest
+remains unchanged and verifies the original Git objects, even when the active
+source tree evolves. Active firmware is identified by its own Git commit,
+dirty state and source/build artifact hashes. `import_diviner_snapshot.py`
+is a historical bootstrap tool; it refuses to re-import over an existing
+record. Do not use it to update active firmware.
 
-The recorded evidence publication is
-`28aa418c4b809a284cfbd298fe07fd35913ceea9`. Additional closed report/receipt
-basenames can be supplied with repeated `--extra-file`; these require a commit,
-so an active follow-up cannot be imported by that path. To reproduce the exact
-selection, use the basenames listed by `provenance/evidence-snapshot.json`.
-Imported original Markdown keeps its original bytes and relative link context;
-the manifest records the resolved canonical URLs and Git objects checked in
-the publication tree. WiDAC's own index links omitted large artifacts upstream.
+Append a closed new Diviner publication with explicit names and its own
+manifest:
 
-Append a later closed cohort with `--extra-only`, repeated `--extra-file` and
-its own `--manifest-name fan-evidence-snapshot.json`, for example. This preserves the
-earlier publication manifest and imported result bytes. The verifier checks
-all cohort evidence manifests together with the original source snapshot.
+```sh
+python tools/import_closed_evidence.py --source-checkout /path/to/diviner \
+  --publication-revision FULL_COMMIT --extra-file NEW-RESULT.json \
+  --manifest-name new-cohort-evidence-snapshot.json
+```
+
+The importer reads exact Git objects and preflights the entire cohort. It
+never overwrites an existing file or manifest. Exact re-imports are no-ops.
+It uses exclusive same-filesystem file creation, publishes the manifest last,
+and rolls back newly created files on caught failures. It requires a local
+filesystem supporting hard links (such as NTFS/ext4). A hard process kill or
+power loss may leave a lock and unpublished files: inspect the worktree and
+compare against the proposed cohort before removing only unpublished files
+and the stale lock. Do not remove or replace previously recorded evidence.
+Commit the new cohort as one Git commit.
+
+## Optional raw archive verification
+
+The [evidence index](../evidence/README.md) lists the immutable upstream
+archive links, byte counts and SHA-256 values. Download the original archive
+from its pinned GitHub page (Download raw file), then verify offline:
+
+```sh
+python tools/verify_archive.py /path/to/PHYSICAL-CAPTURES-METAL-FAST.zip
+```
+
+This checks archive identity, not inner analysis correctness or RF origin.
+The original archives remain in Diviner; keep access to the pinned Git
+objects. No archive is extracted or flashed by this command.
