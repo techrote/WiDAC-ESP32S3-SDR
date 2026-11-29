@@ -1,0 +1,11 @@
+{
+  "schema": "widac-firmware-bundle-receipt-v1",
+  "archive": "rx-r6-firmware.zip",
+  "imageSha256": "ee9c353e5d034a074984d2563cc3ba5e559a0feafdec97e8e257f99618385fa9",
+  "imageSizeBytes": 796208,
+  "sourceRevision": "6ccffb412b913fb5d22223e462303f5a2740d5a2",
+  "sourceDirty": false,
+  "role": "rx",
+  "target": "esp32s3",
+  "writeScope": "App only at 0x10000"
+}
