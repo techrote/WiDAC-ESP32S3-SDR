@@ -150,6 +150,8 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
 
     var windowFrames = 48 * windowMs;
     var windows = new List<double>((int)((expectedFrames + windowFrames - 1) / windowFrames));
+    var windowStartFrames = new List<long>((int)((expectedFrames + windowFrames - 1) / windowFrames));
+    var windowFrameCounts = new List<int>((int)((expectedFrames + windowFrames - 1) / windowFrames));
     var toneWindows = new List<double>((int)((expectedFrames + toneWindowFrames - 1) / toneWindowFrames));
     var toneFrequencyEstimates = new List<double>((int)((expectedFrames + toneWindowFrames - 1) / toneWindowFrames));
     var toneLeftSamples = new short[toneWindowFrames];
@@ -251,13 +253,19 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
             if (framesInWindow == windowFrames)
             {
                 windows.Add(Math.Sqrt(windowSquares / (2.0 * framesInWindow)));
+                windowStartFrames.Add(capturedFrames - framesInWindow);
+                windowFrameCounts.Add(framesInWindow);
                 windowSquares = 0;
                 framesInWindow = 0;
             }
         }
     }
     if (framesInWindow > 0)
+    {
         windows.Add(Math.Sqrt(windowSquares / (2.0 * framesInWindow)));
+        windowStartFrames.Add(capturedFrames - framesInWindow);
+        windowFrameCounts.Add(framesInWindow);
+    }
     FinishToneWindow();
 
     var totalRms = analyzedFrames == 0 ? 0 : Math.Sqrt(totalSquares / (2.0 * analyzedFrames));
@@ -266,6 +274,35 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
     var medianWindowRms = sortedWindows.Length == 0 ? 0 : sortedWindows[sortedWindows.Length / 2];
     var minimumWindowRms = sortedWindows.Length == 0 ? 0 : sortedWindows[0];
     var attenuatedWindows = windows.Count(v => medianWindowRms > 0 && v < medianWindowRms * 0.92);
+    var attenuatedWindowRuns = new List<object>();
+    for (var index = 0; index < windows.Count;)
+    {
+        if (medianWindowRms <= 0 || windows[index] >= medianWindowRms * 0.92)
+        {
+            index++;
+            continue;
+        }
+
+        var first = index;
+        var minimumRunRms = windows[index];
+        while (index < windows.Count && windows[index] < medianWindowRms * 0.92)
+        {
+            minimumRunRms = Math.Min(minimumRunRms, windows[index]);
+            index++;
+        }
+        var last = index - 1;
+        var startFrame = windowStartFrames[first];
+        var endFrameExclusive = windowStartFrames[last] + windowFrameCounts[last];
+        attenuatedWindowRuns.Add(new
+        {
+            startFrame,
+            endFrameExclusive,
+            startSeconds = startFrame / 48_000.0,
+            endSeconds = endFrameExclusive / 48_000.0,
+            windowCount = index - first,
+            minimumRms = minimumRunRms,
+        });
+    }
     var sortedToneWindows = toneWindows.Order().ToArray();
     var medianToneWindowRms = sortedToneWindows.Length == 0 ? 0 : sortedToneWindows[sortedToneWindows.Length / 2];
     var minimumToneWindowRms = sortedToneWindows.Length == 0 ? 0 : sortedToneWindows[0];
@@ -308,6 +345,7 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
         minimumWindowRms,
         windowMs,
         attenuatedWindows,
+        attenuatedWindowRuns,
         clippingSamples = clipped,
         recordingSha256 = Sha256(Path.GetFullPath(wavPath)),
         criteria = "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity.",

@@ -117,6 +117,7 @@ def main() -> int:
         raise ValueError("capture WAV data differs from its raw PCM file")
 
     capture = read_json(run / "sink-capture.receipt.json")
+    detailed_tone = read_json(run / "tone-analysis.json") if signal == "tone" else None
     build_dir = repo / "evidence/widac-audio-udp/builds"
     source_build = read_json(build_dir / args.source_build)
     sink_build = read_json(build_dir / args.sink_build)
@@ -197,6 +198,7 @@ def main() -> int:
             "evidenceId": args.evidence_id,
             "trialOutcome": trial.get("outcome"),
             "toneAnalysis": trial.get("toneAnalysis"),
+            "detailedToneAnalysis": detailed_tone,
             "hostWasapiContinuity": {
                 "outcome": "PASS" if trial.get("hostContinuityClean") else "FAIL",
                 "failures": trial.get("hostContinuityFailures", []),
@@ -245,7 +247,7 @@ def main() -> int:
     if signal == "sequence":
         include.extend(["trial-metadata-correction.json", assessment_name])
     else:
-        include.append(assessment_name)
+        include.extend(["tone-analysis.json", assessment_name])
     files = [name for name in include if (run / name).is_file()]
     missing = sorted(set(include) - set(files))
     if missing:

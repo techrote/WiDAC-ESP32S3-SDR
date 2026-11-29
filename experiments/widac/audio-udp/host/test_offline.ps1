@@ -13,6 +13,13 @@ $parseErrors = $null
 if ($parseErrors.Count -ne 0) {
     throw "Application installer has PowerShell parse errors: $($parseErrors -join '; ')"
 }
+$idleScript = Join-Path $PSScriptRoot 'run_idle_pair.ps1'
+$idleTokens = $null
+$idleErrors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($idleScript, [ref]$idleTokens, [ref]$idleErrors) | Out-Null
+if ($idleErrors.Count -ne 0) {
+    throw "Paired idle capture utility has PowerShell parse errors: $($idleErrors -join '; ')"
+}
 
 $scratch = Join-Path $env:TEMP ('widac-offline-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
@@ -97,7 +104,10 @@ $gapStart = $dataOffset + (2 * 48000 * 4)
 $gapWav = Join-Path $scratch 'gap.wav'
 [IO.File]::WriteAllBytes($gapWav, $gapBytes)
 $gap = Invoke-JsonTool $player @('--analyze-tone', '--wav', $gapWav, '--frequency', '997') 4
-if ($gap.outcome -ne 'FAIL' -or $gap.attenuatedWindows -eq 0) {
+if ($gap.outcome -ne 'FAIL' -or $gap.attenuatedWindows -eq 0 -or
+    @($gap.attenuatedWindowRuns).Count -ne 1 -or
+    [math]::Abs([double]$gap.attenuatedWindowRuns[0].startSeconds - 2.0) -gt 0.001 -or
+    $gap.attenuatedWindowRuns[0].windowCount -ne 1) {
     throw 'A synthetic 5 ms attenuation was not detected.'
 }
 
@@ -119,7 +129,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
-    checks = @('app-only installer PowerShell syntax', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    checks = @('app-only installer and paired idle capture PowerShell syntax', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch
