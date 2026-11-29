@@ -1,0 +1,71 @@
+name: WiDAC UDP audio
+
+on:
+  push:
+    branches:
+      - codex/widac-s3-audio-udp
+    paths:
+      - '.github/workflows/widac-audio-udp.yml'
+      - 'experiments/widac/audio-udp/**'
+      - 'docs/WIDAC-AUDIO-UDP-BUILD.md'
+      - 'evidence/widac-audio-udp/**'
+  pull_request:
+    paths:
+      - '.github/workflows/widac-audio-udp.yml'
+      - 'experiments/widac/audio-udp/**'
+      - 'docs/WIDAC-AUDIO-UDP-BUILD.md'
+      - 'evidence/widac-audio-udp/**'
+
+permissions:
+  contents: read
+
+jobs:
+  protocol-sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build portable transport tests with ASan and UBSan
+        run: >-
+          gcc -std=c11 -O2 -Wall -Wextra -Werror
+          -fsanitize=address,undefined
+          experiments/widac/audio-udp/protocol/widac_wire.c
+          experiments/widac/audio-udp/protocol/widac_jitter.c
+          experiments/widac/audio-udp/protocol/widac_frame_ring.c
+          experiments/widac/audio-udp/protocol/test_transport.c
+          -o "$RUNNER_TEMP/widac-test"
+      - name: Exercise framing, jitter, ring and clock-drift cases
+        run: "$RUNNER_TEMP/widac-test"
+
+  windows-host-tools:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore locked WiDAC host dependencies
+        shell: pwsh
+        run: |
+          dotnet restore --locked-mode experiments/widac/audio-udp/host/WiDACHost.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore --locked-mode experiments/widac/audio-udp/host-capture/UsbAudioCapture.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build playback, diagnostics and WASAPI capture tools
+        shell: pwsh
+        run: |
+          dotnet build --no-restore --configuration Release experiments/widac/audio-udp/host/WiDACHost.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build --no-restore --configuration Release experiments/widac/audio-udp/host-capture/UsbAudioCapture.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run offline evaluator and negative cases
+        shell: pwsh
+        run: |
+          $resultPath = Join-Path $env:RUNNER_TEMP 'widac-offline-check.json'
+          & ./experiments/widac/audio-udp/host/test_offline.ps1 | Tee-Object -FilePath $resultPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widac-offline-check
+          path: ${{ runner.temp }}/widac-offline-check.json
+          if-no-files-found: ignore

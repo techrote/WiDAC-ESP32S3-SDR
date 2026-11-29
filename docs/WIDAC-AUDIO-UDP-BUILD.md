@@ -20,6 +20,11 @@ Rebuild them with the commands in the
 [specimen README](../experiments/widac/audio-udp/README.md), then compare the
 new image hash and byte length with the receipts before installation.
 
+The [WiDAC hosted workflow](../.github/workflows/widac-audio-udp.yml) runs the
+portable protocol suite under ASan/UBSan and restores/builds the locked Windows
+host tools before running the offline negative cases. The physical ESP-IDF
+build receipts above remain a separate, locally executed target-build record.
+
 Installation writes only the selected app image to `0x10000`. The bootloader,
 partition table and eFuses are not part of this profile's installation step.
 Physical installation and source-to-sink streaming remain pending; build and
