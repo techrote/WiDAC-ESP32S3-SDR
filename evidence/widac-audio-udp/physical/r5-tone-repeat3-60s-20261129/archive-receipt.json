@@ -74,5 +74,8 @@
       "sizeBytes": 20507,
       "sha256": "bde7530785d0848579b1d526a5d0060bbebeb6ee70a7e58c7ace2f8f11b753e6"
     }
-  ]
+  ],
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-42782c772e617817ea34",
+  "archiveUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-42782c772e617817ea34/r5-tone-repeat3-60s-20261129.zip",
+  "releaseAssetName": "r5-tone-repeat3-60s-20261129.zip"
 }

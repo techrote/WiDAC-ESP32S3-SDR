@@ -79,5 +79,8 @@
       "sizeBytes": 7765,
       "sha256": "a1adf9fbbf91ecd9112a29b93dfd5903120c8e0015ecd0e02ae8e2f61e9259a2"
     }
-  ]
+  ],
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-42782c772e617817ea34",
+  "archiveUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-42782c772e617817ea34/r5-sequence-repeat2-10s-20261129.zip",
+  "releaseAssetName": "r5-sequence-repeat2-10s-20261129.zip"
 }
