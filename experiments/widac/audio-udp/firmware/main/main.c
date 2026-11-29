@@ -34,6 +34,7 @@
 #define WIDAC_UDP_PORT 49000
 #define WIDAC_UDP_PERIOD_MS 5
 #define WIDAC_ASRC_TARGET_FRAMES 720u
+#define WIDAC_TX_TASK_PRIORITY 4
 #define WIDAC_REPORT_BYTES 56u
 #define WIDAC_STATUS_VERSION 2u
 
@@ -587,7 +588,9 @@ void app_main(void)
     ESP_ERROR_CHECK(uac_device_init(&config));
 
 #if WIDAC_ROLE_TX
-    BaseType_t ok = xTaskCreatePinnedToCore(sender_task,"widac_tx",6144,NULL,7,NULL,1);
+    /* Keep UDP work below UAC/TinyUSB (priority 5) so catch-up sends cannot starve USB. */
+    BaseType_t ok = xTaskCreatePinnedToCore(sender_task,"widac_tx",6144,NULL,
+                                             WIDAC_TX_TASK_PRIORITY,NULL,1);
     ESP_ERROR_CHECK(ok == pdPASS ? ESP_OK : ESP_FAIL);
 #else
     BaseType_t rx_ok = xTaskCreatePinnedToCore(receiver_task,"widac_rx",6144,NULL,7,NULL,1);

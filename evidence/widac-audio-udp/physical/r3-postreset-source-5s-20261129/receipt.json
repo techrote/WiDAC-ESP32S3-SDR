@@ -1,0 +1,38 @@
+{
+  "schema": "widac-r3-post-reset-observation-v1",
+  "evidenceClass": "PHYSICAL-WINDOWS-HID-OBSERVATION",
+  "outcome": "FAIL",
+  "observation": "After resetting Sharpie (the sink), the unmarked source HID interface remained listed but returned no status reports; the sink continued reporting and received UDP datagrams.",
+  "source": {
+    "role": "source",
+    "resetDuringTrial": false,
+    "durationSeconds": 5.0370289,
+    "statusReports": 0,
+    "inputTimeouts": 5,
+    "malformedReports": 0,
+    "sequenceGaps": 0,
+    "rawFile": "source-hid.jsonl",
+    "rawSha256": "5627935d93cdf10596c7398679c2ee285de9a2cad0357e809c2b72a815c5850f"
+  },
+  "sink": {
+    "role": "sink",
+    "resetDuringTrial": true,
+    "durationSeconds": 5.093532,
+    "statusReports": 51,
+    "inputTimeouts": 0,
+    "malformedReports": 0,
+    "sequenceGaps": 0,
+    "datagramsDelta": 917,
+    "acceptedDelta": 889,
+    "missingPacketDelta": 114,
+    "sequenceResyncDelta": 5,
+    "rawFile": "sink-hid.jsonl",
+    "rawSha256": "58970aac448bec0767877dcda5000266d774685de550e1cce92558c3cabd3c95"
+  },
+  "testStartUtc": "2026-11-29T14:58:26Z",
+  "limitations": [
+    "The source and sink HID windows were nearly simultaneous but not hardware-synchronized.",
+    "Sink receive deltas establish continued network traffic, not source sample integrity.",
+    "This observation does not identify the cause of the source HID timeout."
+  ]
+}
