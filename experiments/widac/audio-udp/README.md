@@ -39,7 +39,7 @@ Use the sequence generator and sequence oracle for standalone UAC path checks on
 ## Qualification status and limits
 
 - Portable protocol and ring host tests: PASS.
-- Target TX/RX builds: PASS locally against the pinned SDK; final committed-source receipts will be regenerated after the implementation commit.
+- Target TX/RX builds: PASS against the pinned SDK at source revision `35303489882098e4fca4255c27554f88babf0afe`. The exact app sizes and SHA-256 values are retained in [the TX build receipt](../../../evidence/widac-audio-udp/builds/tx.json) and [the RX build receipt](../../../evidence/widac-audio-udp/builds/rx.json). The generated `.bin` files are kept outside the source tree until published as firmware assets.
 - Attached-board installation, wireless link, UAC enumeration, source-to-sink capture and long-run drift: NOT-RUN. Both role images build; physical role installation and link tests are the next gate.
 - The old finite OOK/TDM and IQ snapshot evidence remains separate. This UDP application is ordinary ESP-IDF Wi-Fi and makes no raw SDR, FM-video, continuous-IQ, calibrated latency, or RF bandwidth claim.
 - A successful host test or firmware build is not physical continuity qualification.
