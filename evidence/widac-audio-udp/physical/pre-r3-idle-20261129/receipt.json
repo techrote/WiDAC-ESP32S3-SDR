@@ -1,0 +1,26 @@
+{
+  "schema": "widac-pre-r3-idle-capture-v1",
+  "outcome": "INCONCLUSIVE",
+  "evidenceClass": "PHYSICAL-USB-HID",
+  "firmware": "TX/RX r2, source revision 45ec0162bc5abc1a3e5dc8d69fe25e7092cbd4fe",
+  "playbackActive": false,
+  "note": "Source and sink captures were sequential, not synchronized; their send/receive counts are not a packet-loss comparison. The v1 HID report has no send errno or peer-association field. The repeated source send errors and zero sink accepts reproduced the idle fault.",
+  "source": {
+    "durationSeconds": 2.0692603,
+    "statusReports": 21,
+    "reportVersion": 1,
+    "txDatagrams": 26,
+    "txSendErrors": 374
+  },
+  "sink": {
+    "durationSeconds": 2.015683,
+    "statusReports": 21,
+    "reportVersion": 1,
+    "rxDatagrams": 105,
+    "rxAccepted": 0
+  },
+  "rawRecords": [
+    "source-hid-v1.jsonl",
+    "sink-hid-v1.jsonl"
+  ]
+}
