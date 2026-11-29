@@ -44,6 +44,11 @@ Use the sequence generator and sequence oracle for standalone UAC path checks on
 - The old finite OOK/TDM and IQ snapshot evidence remains separate. This UDP application is ordinary ESP-IDF Wi-Fi and makes no raw SDR, FM-video, continuous-IQ, calibrated latency, or RF bandwidth claim.
 - A successful host test or firmware build is not physical continuity qualification.
 
-After build qualification, install only each application image at its already established app offset. Do not write a bootloader, partition table, or eFuses. Use the same host source and capture utility for short tones and sequence-coded PCM, then increase test duration. Preserve startup, disconnect, reconnect, buffer and packet failures instead of excluding them after the fact.
+After build qualification, put the attached boards in ROM download mode and flash only the application images. Assign the lower COM number to the USB playback source and the higher COM number to the USB recording sink. The checked installer validates the role receipt, image hash/length, and ESP32-S3 ROM/flash response, then writes and reads back only `0x10000`:
+
+    .\firmware\flash-app.ps1 -Port COM22 -Role tx -BuildRoot C:\cyd-diviner\_build-widac-tx
+    .\firmware\flash-app.ps1 -Port COM23 -Role rx -BuildRoot C:\cyd-diviner\_build-widac-rx
+
+Replace the example COM numbers with the two ROM ports Windows reports. No bootloader, partition table, or eFuse writes are part of this procedure. Use the same host source and capture utility for short tones and sequence-coded PCM, then increase test duration. Preserve startup, disconnect, reconnect, buffer and packet failures instead of excluding them after the fact.
 
 The TX board opens a WPA2 SoftAP named `WIDAC-LINK-24`. The RX station uses the fixed local address `192.168.4.2` and receives unicast UDP on port 49000. The development network is local to the pair; do not reuse the sample password for any external network.
