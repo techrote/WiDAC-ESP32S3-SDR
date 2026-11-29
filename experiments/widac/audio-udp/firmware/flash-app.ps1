@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory = $true)][string]$BuildRoot,
     [string]$PythonPath = 'C:\Espressif\python_env\idf5.5_py3.12_env\Scripts\python.exe',
     [string]$BoardLabel = 'unspecified',
-    [string]$ReceiptPath
+    [string]$InstallReceiptPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,8 +64,8 @@ Write-Host "Writing only the app image at 0x10000 on $Port, then verifying it."
 if ($LASTEXITCODE -ne 0) { throw 'Application write or read-back verification failed.' }
 Write-Host "WiDAC $Role app installed and verified on $Port."
 
-if ($ReceiptPath) {
-    $receiptFullPath = [IO.Path]::GetFullPath($ReceiptPath)
+if ($InstallReceiptPath) {
+    $receiptFullPath = [IO.Path]::GetFullPath($InstallReceiptPath)
     $receiptDirectory = Split-Path -Parent $receiptFullPath
     if ($receiptDirectory) { New-Item -ItemType Directory -Force -Path $receiptDirectory | Out-Null }
     $installReceipt = [ordered]@{
