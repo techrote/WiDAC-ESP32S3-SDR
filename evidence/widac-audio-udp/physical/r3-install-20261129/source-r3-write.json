@@ -1,0 +1,20 @@
+{
+  "schema": "widac-app-install-v1",
+  "outcome": "PASS",
+  "evidenceClass": "PHYSICAL-ESP32-S3-FLASH",
+  "boardLabel": "unmarked",
+  "role": "tx",
+  "firmwareRevision": "8aa514a261d4f4c10032aa7d380da157460f282e",
+  "firmwareImage": "widac_udp_audio.bin",
+  "imageSizeBytes": 792944,
+  "imageSha256": "d6dc4a30bfd9dfeab25e2a260e684728657d9964408693abda987609a8f97a1e",
+  "flashOffset": "0x10000",
+  "chip": "ESP32-S3 revision 0.2",
+  "flash": "4 MiB XMC",
+  "embeddedPsram": "2 MiB",
+  "esptoolReadbackVerified": true,
+  "bootloaderWritten": false,
+  "partitionTableWritten": false,
+  "efusesWritten": false,
+  "note": "App write and read-back hash verification passed. After a manual RESET, Windows enumerated the WiDAC Source UAC and HID interfaces. The HID v2 status stream was read successfully: 51 reports in 5.02 s, no malformed reports or sequence gaps."
+}

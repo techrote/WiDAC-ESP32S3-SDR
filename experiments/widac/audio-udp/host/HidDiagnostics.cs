@@ -10,6 +10,66 @@ internal static class HidDiagnostics
     private const int PayloadBytes = 56;
     private const byte StatusReportId = 2;
 
+    private static int GetPayloadOffset(ReadOnlySpan<byte> report, int read)
+    {
+        if (read < 0 || read > report.Length) return -1;
+        var offset = read == PayloadBytes ? 0 :
+            read >= PayloadBytes + 1 && report[0] == StatusReportId ? 1 : -1;
+        if (offset < 0 || report[offset] is not (1 or 2)) return -1;
+        return offset;
+    }
+
+    public static int SelfCheck()
+    {
+        foreach (var version in new byte[] { 1, 2 })
+        {
+            var payload = new byte[PayloadBytes];
+            payload[0] = version;
+            payload[1] = 1;
+            if (GetPayloadOffset(payload, payload.Length) != 0)
+                return SelfCheckFailure($"Version {version} payload was rejected.");
+
+            var numbered = new byte[PayloadBytes + 1];
+            numbered[0] = StatusReportId;
+            payload.CopyTo(numbered, 1);
+            if (GetPayloadOffset(numbered, numbered.Length) != 1)
+                return SelfCheckFailure($"Version {version} report-ID payload was rejected.");
+        }
+
+        var unsupported = new byte[PayloadBytes];
+        unsupported[0] = 3;
+        if (GetPayloadOffset(unsupported, unsupported.Length) >= 0)
+            return SelfCheckFailure("Unsupported report version was accepted.");
+
+        var wrongId = new byte[PayloadBytes + 1];
+        wrongId[0] = 1;
+        wrongId[1] = 2;
+        if (GetPayloadOffset(wrongId, wrongId.Length) >= 0)
+            return SelfCheckFailure("Unexpected HID report ID was accepted.");
+
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            schema = "widac-hid-parser-self-check-v1",
+            outcome = "PASS",
+            acceptedVersions = new[] { 1, 2 },
+            checkedReportId = StatusReportId,
+            unsupportedVersionRejected = true,
+            wrongReportIdRejected = true,
+        }));
+        return 0;
+    }
+
+    private static int SelfCheckFailure(string reason)
+    {
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            schema = "widac-hid-parser-self-check-v1",
+            outcome = "FAIL",
+            reason,
+        }));
+        return 4;
+    }
+
     public static int List()
     {
         var devices = DeviceList.Local.GetHidDevices(VendorId, ProductId).ToArray();
@@ -108,9 +168,8 @@ internal static class HidDiagnostics
                     break;
                 }
 
-                var offset = read == PayloadBytes ? 0 :
-                    read >= PayloadBytes + 1 && reportBuffer[0] == StatusReportId ? 1 : -1;
-                if (offset < 0 || reportBuffer[offset] != 1)
+                var offset = GetPayloadOffset(reportBuffer, read);
+                if (offset < 0)
                 {
                     malformedCount++;
                     continue;

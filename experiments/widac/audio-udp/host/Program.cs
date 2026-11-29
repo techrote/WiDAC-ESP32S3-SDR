@@ -7,7 +7,7 @@ using NAudio.Wave;
 
 static int Usage()
 {
-    Console.Error.WriteLine("WiDACHost --list | --hid-list | --hid-capture --product-contains TEXT --seconds N --output PATH | --generate --wav PATH --seconds N [--first-sequence N] | --generate-tone --wav PATH --seconds N [--frequency Hz] [--amplitude 0..0.5] | --analyze-tone --wav PATH [--frequency Hz] [--window-ms N] [--skip-seconds N] | --play --device-id ID --wav PATH --ready-file PATH [--buffer-ms N]");
+    Console.Error.WriteLine("WiDACHost --list | --hid-list | --hid-self-check | --hid-capture --product-contains TEXT --seconds N --output PATH | --generate --wav PATH --seconds N [--first-sequence N] | --generate-tone --wav PATH --seconds N [--frequency Hz] [--amplitude 0..0.5] | --analyze-tone --wav PATH [--frequency Hz] [--window-ms N] [--skip-seconds N] | --play --device-id ID --wav PATH --ready-file PATH [--buffer-ms N]");
     return 2;
 }
 
@@ -224,6 +224,9 @@ if (cliArgs.Length == 1 && cliArgs[0] == "--list")
 
 if (cliArgs.Length == 1 && cliArgs[0] == "--hid-list")
     return HidDiagnostics.List();
+
+if (cliArgs.Length == 1 && cliArgs[0] == "--hid-self-check")
+    return HidDiagnostics.SelfCheck();
 
 if (cliArgs.Contains("--generate"))
 {

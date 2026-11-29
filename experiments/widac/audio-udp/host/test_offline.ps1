@@ -83,11 +83,17 @@ if ($captureChecks.outcome -ne 'PASS' -or $captureChecks.captureQualification.ou
     throw 'The WASAPI recorder offline acceptance checks failed.'
 }
 
+$hidChecks = Invoke-JsonTool $player @('--hid-self-check')
+if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -ne '1,2' -or
+    !$hidChecks.unsupportedVersionRejected -or !$hidChecks.wrongReportIdRejected) {
+    throw 'HID v1/v2 report parsing self-check failed.'
+}
+
 @{
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
-    checks = @('sequence generator/oracle', 'tone analyzer', 'wrong-frequency rejection', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check')
+    checks = @('sequence generator/oracle', 'tone analyzer', 'wrong-frequency rejection', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 and invalid-header self-check')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch
