@@ -1,0 +1,21 @@
+{
+  "schema": "widac-audio-udp-app-install-v1",
+  "installedAtUtc": "2026-11-29T19:34:00.3633325+00:00",
+  "boardLabel": "unmarked source",
+  "serialPort": "COM22",
+  "target": "esp32s3",
+  "role": "tx",
+  "imageAddress": "0x10000",
+  "writeScope": "application-only",
+  "imageSizeBytes": 792944,
+  "imageSha256": "3ef635bdff7ce036fa1c9235770cd7252522d44b9ac31e3c9a2bf41f60f9606f",
+  "sourceRevision": "d90f4549762dae26cea7c9ad8d74643063ab8414",
+  "idfVersion": "5.5.6",
+  "detectedFlashBytes": 4194304,
+  "flashIdReadOnlyCheckPassed": true,
+  "applicationReadbackVerificationPassed": true,
+  "bootloaderWritten": false,
+  "partitionTableWritten": false,
+  "eFusesWritten": false,
+  "privateChipIdentifiersRecorded": false
+}
