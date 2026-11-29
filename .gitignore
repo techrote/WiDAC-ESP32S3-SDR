@@ -17,4 +17,6 @@ private-backups/
 !evidence/widac-audio-udp/builds/*.zip
 # Full WAV/HID physical trial bundles are published as release assets.
 evidence/widac-audio-udp/physical/**/trial-evidence.zip
+evidence/widac-audio-udp/physical/**/*.wav
+evidence/widac-audio-udp/physical/**/*.raw
 .widac-import.lock/
