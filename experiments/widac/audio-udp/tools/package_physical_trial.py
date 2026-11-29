@@ -48,6 +48,11 @@ def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
 
 
+def copy_unless_same_file(source: Path, destination: Path) -> None:
+    if source.resolve() != destination.resolve():
+        shutil.copy2(source, destination)
+
+
 def hid_counter_changes(path: Path, keys: list[str], stream_start: str, stream_stop: str) -> list[dict]:
     start = datetime.fromisoformat(stream_start.replace("Z", "+00:00"))
     stop = datetime.fromisoformat(stream_stop.replace("Z", "+00:00"))
@@ -273,10 +278,12 @@ def main() -> int:
         }
         write_json(stage / "archive-manifest.json", manifest)
         evidence_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(run / assessment_name, evidence_dir / assessment_name)
+        copy_unless_same_file(run / assessment_name, evidence_dir / assessment_name)
         if signal == "sequence":
-            shutil.copy2(run / "trial-metadata-correction.json",
-                         evidence_dir / "trial-metadata-correction.json")
+            copy_unless_same_file(
+                run / "trial-metadata-correction.json",
+                evidence_dir / "trial-metadata-correction.json",
+            )
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
             for path in sorted(stage.iterdir()):
                 bundle.write(path, arcname=path.name)

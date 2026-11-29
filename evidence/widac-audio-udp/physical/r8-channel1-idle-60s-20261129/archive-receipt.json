@@ -1,0 +1,47 @@
+{
+  "schema": "widac-paired-idle-archive-receipt-v1",
+  "evidenceId": "r8-channel1-idle-60s-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 38528,
+  "archiveSha256": "df2cdec55b6b3671b791793d674e537fae904d96039a00870701a5313f6e1353",
+  "outcome": "FAIL",
+  "sourceFirmwareSha256": "3ef635bdff7ce036fa1c9235770cd7252522d44b9ac31e3c9a2bf41f60f9606f",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "files": [
+    {
+      "name": "paired-idle-receipt.json",
+      "sizeBytes": 2537,
+      "sha256": "7bed624ab019f220c0697b122e83f0145bfda7d55c5b159200061cad90b58f97"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 333617,
+      "sha256": "8c8101472b0652ade190351fd183fd70e56383565856c699edc1e1190a10f6fc"
+    },
+    {
+      "name": "sink-summary.json",
+      "sizeBytes": 797,
+      "sha256": "9ff194125059af4f9909507e9143c15da99ea6e2bb4060cace51497cfad5a7fd"
+    },
+    {
+      "name": "sink.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 331881,
+      "sha256": "af8b4b69d909f6966cbd105a37979f387a5c926f34a5d1ee876823caaa44437a"
+    },
+    {
+      "name": "source-summary.json",
+      "sizeBytes": 799,
+      "sha256": "f7f6b046294483688b9e1b1a9a7a7fc8776a1603f34e6ff09337bd8a2528630d"
+    },
+    {
+      "name": "source.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

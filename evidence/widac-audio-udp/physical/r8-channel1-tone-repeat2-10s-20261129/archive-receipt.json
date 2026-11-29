@@ -1,0 +1,83 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r8-channel1-tone-repeat2-10s-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 2330294,
+  "archiveSha256": "448f95b075a671a272d571efd1981e30368502cb095553cb72f36abfb8284a22",
+  "sourceFirmwareSha256": "3ef635bdff7ce036fa1c9235770cd7252522d44b9ac31e3c9a2bf41f60f9606f",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "trialOutcome": "FAIL",
+  "signalAssessment": "FAIL",
+  "files": [
+    {
+      "name": "source-tone.wav",
+      "sizeBytes": 3840046,
+      "sha256": "ec66f413274bee98ea1bb7a568b1ccbd43f74d6e082ac56522f7590cf7df50f9"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 1927726,
+      "sha256": "335ac4215ccbf84277cac1910fe05ca27f7cbb4919aa1a405517b3f0372f0c2e"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 461,
+      "sha256": "5ff4d8485e4638385ff5c2c4e77b33a1ee3b81ccbd70dc42443728a3135f3da9"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3362,
+      "sha256": "fe71690ac93a1df86cc56356f53187ce632c6db1280a8e40d08ebc42d3995f24"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 6677,
+      "sha256": "4ae4fc3731509c17bf3e4fa552063e522f0d5e5d84a70371d38fb3d52c758705"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 136681,
+      "sha256": "228a7c314a6259b211435cff8b1ee1eb283c883d61e310de6d96136aa49584ed"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 136367,
+      "sha256": "c5ddb40314954589ffa2fe6240fd405470d0bd740dc0755c95f163c1e6504b19"
+    },
+    {
+      "name": "source-hid.stdout.json",
+      "sizeBytes": 806,
+      "sha256": "d05e1e1ff9d0f2752baa24ccaf31628942b41a7478bf9af4fa139a37063a6545"
+    },
+    {
+      "name": "sink-hid.stdout.json",
+      "sizeBytes": 802,
+      "sha256": "f8339cfa86de155489fef2eca2d5ac00e249ac40653bceef98705f19796b97ae"
+    },
+    {
+      "name": "player.stdout.json",
+      "sizeBytes": 441,
+      "sha256": "b499a655d63e4525b0b3e877d48874e8045822d576c898ee0540b959636d38c2"
+    },
+    {
+      "name": "capture.stdout.json",
+      "sizeBytes": 3364,
+      "sha256": "cc6c4bb328f054c244cba23ff7ed1532cc4b6a467f3a57d9bc9dc52b0645dba4"
+    },
+    {
+      "name": "tone-analysis.json",
+      "sizeBytes": 1708,
+      "sha256": "001cc423ac19972b73a6acba78a617af3399d9ce5a43ac207183b1fcbc67673c"
+    },
+    {
+      "name": "tone-stream-assessment.json",
+      "sizeBytes": 12843,
+      "sha256": "9f3051a2aac1204797f77a4feac043eac1e664ca66037b3152300a0dbae7ecb3"
+    }
+  ]
+}
