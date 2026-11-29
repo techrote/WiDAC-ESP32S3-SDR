@@ -1,0 +1,49 @@
+{
+  "schema": "widac-ci-receipt-v1",
+  "evidenceClass": "HOSTED-CI",
+  "sourceCommit": "e7b1885e4df342e22899b7dbda179ea93e878883",
+  "recordedUtc": "2026-11-29T18:15:18Z",
+  "runs": [
+    {
+      "outcome": "PASS",
+      "workflow": "WiDAC UDP audio",
+      "trigger": "push",
+      "runId": "46293878702",
+      "jobs": [
+        "protocol-sanitizers",
+        "windows-host-tools"
+      ]
+    },
+    {
+      "outcome": "PASS",
+      "workflow": "WiDAC UDP audio",
+      "trigger": "pull_request",
+      "runId": "46293884561",
+      "jobs": [
+        "protocol-sanitizers",
+        "windows-host-tools"
+      ]
+    },
+    {
+      "outcome": "PASS",
+      "workflow": "WiDAC independent foundation",
+      "trigger": "pull_request",
+      "runId": "46293884497",
+      "jobs": [
+        "Record integrity (ubuntu-latest)",
+        "Record integrity (windows-latest)",
+        "Host models and isolated hardware fakes",
+        "Pinned SDK (cyd_sdr_metal_tx_s3)",
+        "Pinned SDK (s3_metal_snapshot)",
+        "Pinned SDK (cyd_sdr_metal_tx)",
+        "Pinned SDK (cyd_sdr_tx_probe)"
+      ]
+    }
+  ],
+  "scope": "Hosted compilation and deterministic tests only; no physical qualification",
+  "links": [
+    "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46293878702",
+    "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46293884561",
+    "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46293884497"
+  ]
+}
