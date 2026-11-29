@@ -20,8 +20,8 @@ HEX40 = re.compile(r"[0-9a-f]{40}")
 ORIGIN = "https://github.com/techrote/cyd-diviner"
 
 
-def git(root, *args):
-    return subprocess.check_output(["git", "-C", str(root), *args])
+def git(root, *args, **kwargs):
+    return subprocess.check_output(["git", "-C", str(root), *args], **kwargs)
 
 
 def valid_path(path):
@@ -74,7 +74,13 @@ class Inventory:
         if path not in self.files:
             raise ValueError("Missing regular file: " + path)
         if self.mode == "worktree":
-            return (self.root / path).read_bytes()
+            # Verify the bytes Git would record, not a checkout's platform-specific
+            # line endings. This keeps Windows core.autocrlf checkouts equivalent
+            # to the committed evidence while still detecting content edits.
+            data = (self.root / path).read_bytes()
+            oid = git(self.root, "hash-object", "-w", "--path=" + path, "--stdin",
+                      input=data).decode().strip()
+            return git(self.root, "cat-file", "blob", oid)
         return git(self.root, "cat-file", "blob", self.files[path])
 
     def manifests(self):
