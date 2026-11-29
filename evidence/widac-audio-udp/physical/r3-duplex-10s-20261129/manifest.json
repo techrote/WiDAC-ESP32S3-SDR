@@ -1,0 +1,21 @@
+{
+  "schema": "widac-physical-evidence-bundle-v1",
+  "outcome": "FAIL",
+  "sourceRevision": "8aa514a261d4f4c10032aa7d380da157460f282e",
+  "test": "10-second exclusive WASAPI duplex; requested 40 ms; PCM16 stereo 48 kHz",
+  "zip": "r3-duplex-10s-evidence.zip",
+  "zipBytes": 1590717,
+  "zipSha256": "4bb2b5a9d49df2ec4101f62d0e0ce4369b0f3b8c12212b63cd45b29a5de650c1",
+  "contains": [
+    "source-tone.wav",
+    "sink-capture.wav",
+    "source-hid.jsonl",
+    "sink-hid.jsonl",
+    "tone-analysis.json",
+    "trial-receipt.json",
+    "initial-pnp-not-run.json"
+  ],
+  "sourceToneRegenerable": true,
+  "sourceRawDuplicateOmitted": true,
+  "sinkRawPcmDuplicateOmitted": true
+}

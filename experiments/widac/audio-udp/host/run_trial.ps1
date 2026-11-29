@@ -56,11 +56,19 @@ function Get-WiDACHidRoleRoots {
 # audio endpoint through PnP to its USB composite and match it to the role HID.
 $source = @($endpoints | Where-Object { $_.id -eq $SourceDeviceId -and $_.flow -eq 'Render' -and $_.sampleRate -eq 48000 -and $_.channels -eq 2 })
 $sink = @($endpoints | Where-Object { $_.id -eq $SinkDeviceId -and $_.flow -eq 'Capture' -and $_.sampleRate -eq 48000 -and $_.channels -eq 2 })
-$sourceUsbRoot = if ($source.Count -eq 1) { Get-AudioUsbRoot -EndpointId $source[0].id } else { $null }
-$sinkUsbRoot = if ($sink.Count -eq 1) { Get-AudioUsbRoot -EndpointId $sink[0].id } else { $null }
-$hidRoleRoots = Get-WiDACHidRoleRoots
-$sourceRoleVerified = $null -ne $sourceUsbRoot -and $hidRoleRoots[$sourceUsbRoot] -eq 'source'
-$sinkRoleVerified = $null -ne $sinkUsbRoot -and $hidRoleRoots[$sinkUsbRoot] -eq 'sink'
+$mappingStarted = Get-Date
+$mappingDeadline = $mappingStarted.AddSeconds(8)
+do {
+    $sourceUsbRoot = if ($source.Count -eq 1) { Get-AudioUsbRoot -EndpointId $source[0].id } else { $null }
+    $sinkUsbRoot = if ($sink.Count -eq 1) { Get-AudioUsbRoot -EndpointId $sink[0].id } else { $null }
+    $hidRoleRoots = Get-WiDACHidRoleRoots
+    $sourceRoleVerified = $null -ne $sourceUsbRoot -and $hidRoleRoots[$sourceUsbRoot] -eq 'source'
+    $sinkRoleVerified = $null -ne $sinkUsbRoot -and $hidRoleRoots[$sinkUsbRoot] -eq 'sink'
+    $mappingReady = $source.Count -eq 1 -and $sink.Count -eq 1 -and $sourceRoleVerified -and
+        $sinkRoleVerified -and $sourceUsbRoot -ne $sinkUsbRoot
+    if (!$mappingReady -and (Get-Date) -lt $mappingDeadline) { Start-Sleep -Milliseconds 250 }
+} while (!$mappingReady -and (Get-Date) -lt $mappingDeadline)
+$mappingWaitMs = [math]::Round(((Get-Date) - $mappingStarted).TotalMilliseconds, 0)
 if ($source.Count -ne 1 -or $sink.Count -ne 1 -or !$sourceRoleVerified -or !$sinkRoleVerified -or $sourceUsbRoot -eq $sinkUsbRoot) {
     [ordered]@{
         schema = 'widac-physical-trial-v1'; outcome = 'NOT-RUN';
@@ -68,6 +76,7 @@ if ($source.Count -ne 1 -or $sink.Count -ne 1 -or !$sourceRoleVerified -or !$sin
         endpoints = @($endpoints | Select-Object flow,name,sampleRate,channels)
         sourceRoleVerified = [bool]$sourceRoleVerified
         sinkRoleVerified = [bool]$sinkRoleVerified
+        mappingWaitMs = $mappingWaitMs
         endpointIdsOmitted = $true
     } | ConvertTo-Json -Depth 5 | Write-Output
     exit 3
@@ -177,6 +186,7 @@ $receipt = [ordered]@{
     outcome = $outcome
     evidenceClass = 'PHYSICAL-HOST-AND-FIRMWARE'
     durationSeconds = $Seconds
+    pnpRoleMappingWaitMs = $mappingWaitMs
     mode = 'WASAPI exclusive PCM16 stereo 48 kHz'
     bufferRequestMs = $BufferMs
     sourceEndpointName = $source[0].name

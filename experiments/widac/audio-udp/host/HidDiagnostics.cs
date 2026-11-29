@@ -19,6 +19,14 @@ internal static class HidDiagnostics
         return offset;
     }
 
+    private static string GetCaptureOutcome(long reports, int timeouts, int malformed, int sequenceGaps)
+    {
+        if (timeouts != 0 || malformed != 0 || sequenceGaps != 0) return "FAIL";
+        return reports >= 2 ? "PASS" : "INCONCLUSIVE";
+    }
+
+    private static int GetCaptureExitCode(string outcome) => outcome == "PASS" ? 0 : 4;
+
     public static int SelfCheck()
     {
         foreach (var version in new byte[] { 1, 2 })
@@ -47,6 +55,14 @@ internal static class HidDiagnostics
         if (GetPayloadOffset(wrongId, wrongId.Length) >= 0)
             return SelfCheckFailure("Unexpected HID report ID was accepted.");
 
+        if (GetCaptureOutcome(50, 0, 0, 0) != "PASS" ||
+            GetCaptureOutcome(0, 5, 0, 0) != "FAIL" ||
+            GetCaptureOutcome(20, 1, 0, 0) != "FAIL" ||
+            GetCaptureOutcome(20, 0, 1, 0) != "FAIL" ||
+            GetCaptureOutcome(20, 0, 0, 1) != "FAIL" ||
+            GetCaptureOutcome(1, 0, 0, 0) != "INCONCLUSIVE")
+            return SelfCheckFailure("HID capture verdict accepted a missing or discontinuous status stream.");
+
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             schema = "widac-hid-parser-self-check-v1",
@@ -55,6 +71,9 @@ internal static class HidDiagnostics
             checkedReportId = StatusReportId,
             unsupportedVersionRejected = true,
             wrongReportIdRejected = true,
+            missingReportsFail = true,
+            timeoutsFail = true,
+            sequenceGapsFail = true,
         }));
         return 0;
     }
@@ -273,10 +292,11 @@ internal static class HidDiagnostics
                     rxBadDatagrams = Delta(6), rxAccepted = Delta(7), rxMissingPackets = Delta(8),
                     rxUsbUnderflow = Delta(9), rxRingDropped = Delta(10), rxSessionResets = Delta(11),
                 };
+            var outcome = GetCaptureOutcome(reportCount, timeoutCount, malformedCount, sequenceGaps);
             var summary = new
             {
                 schema = "widac-hid-status-capture-v1",
-                outcome = reportCount >= 2 && malformedCount == 0 ? "PASS" : "INCONCLUSIVE",
+                outcome,
                 product = device.GetProductName(),
                 role = role == 1 ? "source" : role == 2 ? "sink" : "unknown",
                 serialOmitted = true,
@@ -293,7 +313,7 @@ internal static class HidDiagnostics
             };
             writer.WriteLine(JsonSerializer.Serialize(new { summary }));
             Console.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
-            return reportCount >= 2 && malformedCount == 0 ? 0 : 4;
+            return GetCaptureExitCode(outcome);
         }
     }
 }

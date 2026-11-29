@@ -1,0 +1,37 @@
+{
+  "schema": "widac-r3-pair-idle-v1",
+  "outcome": "FAIL",
+  "evidenceClass": "PHYSICAL-USB-HID",
+  "pair": "unmarked TX r3 / Sharpie RX r3",
+  "playbackActive": false,
+  "source": {
+    "outcome": "PASS",
+    "durationSeconds": 5.0706752,
+    "reportVersion": 2,
+    "statusReports": 51,
+    "inputTimeouts": 0,
+    "txDatagrams": 552,
+    "txSendErrors": 448,
+    "txSendOtherErrors": 448,
+    "txPeerAssociated": true,
+    "lastSendErrno": 12
+  },
+  "sink": {
+    "outcome": "PASS",
+    "durationSeconds": 5.0236759,
+    "reportVersion": 2,
+    "statusReports": 51,
+    "inputTimeouts": 0,
+    "rxDatagrams": 458,
+    "rxAccepted": 348,
+    "rxFuturePackets": 110,
+    "rxSequenceResyncs": 31,
+    "rxMissingPackets": 711,
+    "rxUsbUnderflow": 0
+  },
+  "note": "Both HID streams were captured concurrently. Source reported 552 sends and 448 send errors; sink reported 458 received datagrams and 348 accepted packets. Sequence gaps/resynchronization and sender errors fail the idle continuity gate.",
+  "rawRecords": [
+    "source-hid-v2.jsonl",
+    "sink-hid-v2.jsonl"
+  ]
+}

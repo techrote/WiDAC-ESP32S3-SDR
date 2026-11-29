@@ -85,7 +85,8 @@ if ($captureChecks.outcome -ne 'PASS' -or $captureChecks.captureQualification.ou
 
 $hidChecks = Invoke-JsonTool $player @('--hid-self-check')
 if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -ne '1,2' -or
-    !$hidChecks.unsupportedVersionRejected -or !$hidChecks.wrongReportIdRejected) {
+    !$hidChecks.unsupportedVersionRejected -or !$hidChecks.wrongReportIdRejected -or
+    !$hidChecks.missingReportsFail -or !$hidChecks.timeoutsFail -or !$hidChecks.sequenceGapsFail) {
     throw 'HID v1/v2 report parsing self-check failed.'
 }
 
@@ -93,7 +94,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
-    checks = @('sequence generator/oracle', 'tone analyzer', 'wrong-frequency rejection', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 and invalid-header self-check')
+    checks = @('sequence generator/oracle', 'tone analyzer', 'wrong-frequency rejection', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch
