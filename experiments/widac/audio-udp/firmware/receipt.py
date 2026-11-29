@@ -10,6 +10,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--build", required=True)
 parser.add_argument("--sdk", required=True)
 parser.add_argument("--role", choices=("tx", "rx"), required=True)
+parser.add_argument("--ap-channel", choices=("1", "6", "11"), default=None)
 args = parser.parse_args()
 build = pathlib.Path(args.build).resolve()
 app = build / "widac_udp_audio.bin"
@@ -46,6 +47,7 @@ def optional_sha(path):
 record = {
     "schema": "widac-audio-udp-build-receipt-v1",
     "role": args.role,
+    "ap_channel": int(args.ap_channel) if args.role == "tx" and args.ap_channel else None,
     "source_revision": subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip(),
     "source_dirty": bool(status),
     "source_tree_sha256": tree.hexdigest(),

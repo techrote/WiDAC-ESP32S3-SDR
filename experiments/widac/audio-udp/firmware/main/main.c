@@ -273,7 +273,7 @@ static void start_wifi(void)
     memcpy(config.ap.ssid, WIDAC_SSID, sizeof(WIDAC_SSID) - 1);
     memcpy(config.ap.password, WIDAC_PASSWORD, sizeof(WIDAC_PASSWORD) - 1);
     config.ap.ssid_len = sizeof(WIDAC_SSID) - 1;
-    config.ap.channel = 6;
+    config.ap.channel = WIDAC_AP_CHANNEL;
     config.ap.max_connection = 1;
     config.ap.authmode = WIFI_AUTH_WPA2_PSK;
     config.ap.pmf_cfg.required = false;
