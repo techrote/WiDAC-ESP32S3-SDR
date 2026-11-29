@@ -34,8 +34,10 @@ for path in sorted(p for p in specimen.rglob("*") if p.is_file()):
     with path.open("rb") as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):
             tree.update(block)
+specimen_relative = specimen.relative_to(repo).as_posix()
 status = subprocess.check_output(
-    ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all"], text=True
+    ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all", "--", specimen_relative],
+    text=True,
 )
 toolchain = shutil.which("xtensa-esp-elf-gcc") or shutil.which("xtensa-esp32s3-elf-gcc")
 toolchain_version = None
