@@ -6,6 +6,14 @@ if (!(Test-Path $player) -or !(Test-Path $capture)) {
     throw 'Build WiDACHost and UsbAudioCapture in Release before running the offline checks.'
 }
 
+$flashScript = Join-Path $PSScriptRoot '..\firmware\flash-app.ps1'
+$parseTokens = $null
+$parseErrors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($flashScript, [ref]$parseTokens, [ref]$parseErrors) | Out-Null
+if ($parseErrors.Count -ne 0) {
+    throw "Application installer has PowerShell parse errors: $($parseErrors -join '; ')"
+}
+
 $scratch = Join-Path $env:TEMP ('widac-offline-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 
@@ -103,7 +111,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
-    checks = @('sequence generator/oracle', 'windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    checks = @('app-only installer PowerShell syntax', 'sequence generator/oracle', 'windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch

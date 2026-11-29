@@ -2,7 +2,9 @@ param(
     [Parameter(Mandatory = $true)][ValidatePattern('^COM[0-9]+$')][string]$Port,
     [Parameter(Mandatory = $true)][ValidateSet('tx', 'rx')][string]$Role,
     [Parameter(Mandatory = $true)][string]$BuildRoot,
-    [string]$PythonPath = 'C:\Espressif\python_env\idf5.5_py3.12_env\Scripts\python.exe'
+    [string]$PythonPath = 'C:\Espressif\python_env\idf5.5_py3.12_env\Scripts\python.exe',
+    [string]$BoardLabel = 'unspecified',
+    [string]$ReceiptPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -61,3 +63,32 @@ Write-Host "Writing only the app image at 0x10000 on $Port, then verifying it."
 & $python -m esptool --chip esp32s3 --port $Port --baud 460800 --before no_reset --after hard_reset write_flash --flash_mode dio --verify 0x10000 $image
 if ($LASTEXITCODE -ne 0) { throw 'Application write or read-back verification failed.' }
 Write-Host "WiDAC $Role app installed and verified on $Port."
+
+if ($ReceiptPath) {
+    $receiptFullPath = [IO.Path]::GetFullPath($ReceiptPath)
+    $receiptDirectory = Split-Path -Parent $receiptFullPath
+    if ($receiptDirectory) { New-Item -ItemType Directory -Force -Path $receiptDirectory | Out-Null }
+    $installReceipt = [ordered]@{
+        schema = 'widac-audio-udp-app-install-v1'
+        installedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
+        boardLabel = $BoardLabel
+        serialPort = $Port
+        target = $receipt.target
+        role = $Role
+        imageAddress = '0x10000'
+        writeScope = 'application-only'
+        imageSizeBytes = $length
+        imageSha256 = $actual.Hash.ToLowerInvariant()
+        sourceRevision = $receipt.source_revision
+        idfVersion = $receipt.idf_version
+        detectedFlashBytes = $flashBytes
+        flashIdReadOnlyCheckPassed = $true
+        applicationReadbackVerificationPassed = $true
+        bootloaderWritten = $false
+        partitionTableWritten = $false
+        eFusesWritten = $false
+        privateChipIdentifiersRecorded = $false
+    }
+    $installReceipt | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $receiptFullPath -Encoding utf8
+    Write-Host "Install receipt: $receiptFullPath"
+}

@@ -68,10 +68,10 @@ Use the sequence generator and sequence oracle for standalone UAC path checks on
 - The old finite OOK/TDM and IQ snapshot evidence remains separate. This UDP application is ordinary ESP-IDF Wi-Fi and makes no raw SDR, FM-video, continuous-IQ, calibrated latency, or RF bandwidth claim.
 - A successful host test or firmware build is not physical continuity qualification.
 
-After build qualification, map a ROM port to a physical board by putting that specific board into ROM download mode and checking which Windows UAC/HID interfaces disappear. Do not assign roles from COM-number order. The checked installer validates the role receipt, image hash/length, ESP32-S3 ROM response, and detected flash capacity, then writes and reads back only the application partition at `0x10000`:
+After build qualification, use the board's physical label and put that specific board into ROM download mode. The checked installer validates the role receipt, image hash/length, ESP32-S3 ROM response, and detected flash capacity, then writes and reads back only the application partition at `0x10000`. Pass `-BoardLabel` and `-ReceiptPath` to retain a sanitized install receipt containing the image hash and write scope, without private chip identifiers:
 
-    .\firmware\flash-app.ps1 -Port <source-ROM-COM> -Role tx -BuildRoot C:\cyd-diviner\_build-widac-tx-r3
-    .\firmware\flash-app.ps1 -Port <sink-ROM-COM> -Role rx -BuildRoot C:\cyd-diviner\_build-widac-rx-r3
+    .\firmware\flash-app.ps1 -Port <source-ROM-COM> -Role tx -BuildRoot C:\cyd-diviner\_build-widac-tx-r3 -BoardLabel 'unmarked source' -ReceiptPath .\evidence\widac-audio-udp\physical\tx-install\install-receipt.json
+    .\firmware\flash-app.ps1 -Port <sink-ROM-COM> -Role rx -BuildRoot C:\cyd-diviner\_build-widac-rx-r3 -BoardLabel Sharpie -ReceiptPath .\evidence\widac-audio-udp\physical\rx-install\install-receipt.json
 
 Replace each placeholder with the COM port reported for the specific board that was just placed in ROM mode. No bootloader, partition table, or eFuse writes are part of this procedure. Use the same host source and capture utility for short tones and sequence-coded PCM, then increase test duration. Preserve startup, disconnect, reconnect, buffer and packet failures instead of excluding them after the fact.
 
