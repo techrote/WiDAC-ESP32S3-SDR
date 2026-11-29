@@ -126,15 +126,16 @@ static void test_ring(void) {
     for(size_t i=0;i<128u*2u*sizeof(int16_t);++i) assert(((uint8_t *)output)[i]==0);
 }
 
-static void test_asrc_clock_drift(int32_t source_ppm) {
+static void test_asrc_clock_drift(int32_t source_ppm, uint32_t target_frames) {
     static widac_frame_ring_t ring;
     static widac_asrc_t asrc;
-    static int16_t input[(720u+WIDAC_PACKET_FRAMES+1u)*2u];
+    static int16_t input[(960u+WIDAC_PACKET_FRAMES+1u)*2u];
     static int16_t output[WIDAC_PACKET_FRAMES*2u];
     widac_frame_ring_init(&ring);
     memset(&asrc,0,sizeof(asrc));
     for(size_t i=0;i<sizeof(input)/sizeof(input[0]);++i) input[i]=(int16_t)(i*13u);
-    assert(widac_frame_ring_write(&ring,input,720)==720);
+    assert(target_frames<=960u);
+    assert(widac_frame_ring_write(&ring,input,target_frames)==target_frames);
     int64_t fractional_frames=0;
     for(uint32_t packet=0;packet<30000;++packet) {
         fractional_frames+=(int64_t)WIDAC_PACKET_FRAMES*source_ppm;
@@ -145,18 +146,20 @@ static void test_asrc_clock_drift(int32_t source_ppm) {
         assert(widac_frame_ring_write(&ring,input,source_frames)==source_frames);
         uint32_t underflow=0;
         assert(widac_frame_ring_read_asrc(&ring,&asrc,output,WIDAC_PACKET_FRAMES,
-            720,&underflow)==WIDAC_PACKET_FRAMES);
+            target_frames,&underflow)==WIDAC_PACKET_FRAMES);
         assert(underflow==0);
         assert(widac_frame_ring_used(&ring)<WIDAC_FRAME_RING_CAPACITY);
     }
     const uint32_t occupancy=widac_frame_ring_used(&ring);
-    assert(occupancy>=256&&occupancy<=1536);
+    assert(occupancy>=target_frames-512u&&occupancy<=target_frames+512u);
     assert(asrc.correction_ppm>=-2000&&asrc.correction_ppm<=2000);
 }
 
 static void test_asrc_drift(void) {
-    test_asrc_clock_drift(200);
-    test_asrc_clock_drift(-200);
+    test_asrc_clock_drift(200,720);
+    test_asrc_clock_drift(-200,720);
+    test_asrc_clock_drift(200,960);
+    test_asrc_clock_drift(-200,960);
 }
 
 int main(void) {

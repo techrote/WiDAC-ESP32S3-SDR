@@ -33,7 +33,8 @@
 #define WIDAC_PASSWORD "widac-s3-link"
 #define WIDAC_UDP_PORT 49000
 #define WIDAC_UDP_PERIOD_MS 5
-#define WIDAC_ASRC_TARGET_FRAMES 720u
+#define WIDAC_TX_ASRC_TARGET_FRAMES 720u
+#define WIDAC_RX_ASRC_TARGET_FRAMES 960u
 #define WIDAC_TX_TASK_PRIORITY 4
 #define WIDAC_REPORT_BYTES 56u
 #define WIDAC_STATUS_VERSION 2u
@@ -191,7 +192,7 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     uint32_t underflow = 0;
     portENTER_CRITICAL(&s_rx_ring_lock);
     const uint32_t delivered = widac_frame_ring_read_asrc(&s_rx_ring, &s_rx_asrc,
-        (int16_t *)buffer, frames, WIDAC_ASRC_TARGET_FRAMES, &underflow);
+        (int16_t *)buffer, frames, WIDAC_RX_ASRC_TARGET_FRAMES, &underflow);
     portEXIT_CRITICAL(&s_rx_ring_lock);
     atomic_store_explicit(&s_asrc_correction_ppm, s_rx_asrc.correction_ppm, memory_order_relaxed);
     if (underflow != 0) {
@@ -364,7 +365,7 @@ static void sender_task(void *context)
             const bool was_primed = s_tx_asrc.primed;
             uint32_t underflow = 0;
             (void)widac_frame_ring_read_asrc(&s_tx_ring, &s_tx_asrc, packet_samples,
-                WIDAC_PACKET_FRAMES, WIDAC_ASRC_TARGET_FRAMES, &underflow);
+                WIDAC_PACKET_FRAMES, WIDAC_TX_ASRC_TARGET_FRAMES, &underflow);
             atomic_store_explicit(&s_asrc_correction_ppm, s_tx_asrc.correction_ppm,
                                   memory_order_relaxed);
             if (was_primed && underflow != 0) {
@@ -604,6 +605,6 @@ void app_main(void)
     ESP_LOGI(TAG,"WiDAC TX: UAC2 playback to 48 kHz stereo PCM16 over local UDP; 240-frame packets");
 #else
     ESP_LOGI(TAG,"WiDAC RX: local UDP jitter buffer/ASRC to UAC2 capture; target ring %u frames",
-             (unsigned)WIDAC_ASRC_TARGET_FRAMES);
+             (unsigned)WIDAC_RX_ASRC_TARGET_FRAMES);
 #endif
 }

@@ -9,6 +9,7 @@ import json
 import shutil
 import tempfile
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 
@@ -47,6 +48,46 @@ def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
 
 
+def hid_counter_changes(path: Path, keys: list[str], stream_start: str, stream_stop: str) -> list[dict]:
+    start = datetime.fromisoformat(stream_start.replace("Z", "+00:00"))
+    stop = datetime.fromisoformat(stream_stop.replace("Z", "+00:00"))
+    changes = []
+    previous = None
+    with path.open("r", encoding="utf-8-sig") as stream:
+        for line in stream:
+            current = json.loads(line)
+            if "observedUtc" not in current:
+                continue
+            observed = datetime.fromisoformat(current["observedUtc"].replace("Z", "+00:00"))
+            values = {key: current[key] for key in keys if key in current}
+            if previous is not None:
+                changed = {
+                    key: {"before": previous["values"][key], "after": values[key]}
+                    for key in values
+                    if key in previous["values"] and values[key] != previous["values"][key]
+                }
+                if changed:
+                    interval_start = previous["observed"]
+                    interval_stop = observed
+                    if interval_stop < start:
+                        phase = "before_stream"
+                    elif interval_start > stop:
+                        phase = "after_stream"
+                    elif interval_start >= start and interval_stop <= stop:
+                        phase = "within_stream"
+                    else:
+                        phase = "boundary_interval_overlaps_stream_edge"
+                    changes.append({
+                        "previousReportUtc": interval_start.isoformat(),
+                        "observationUtc": observed.isoformat(),
+                        "observationIntervalMs": round((interval_stop - interval_start).total_seconds() * 1000, 3),
+                        "phaseByReportInterval": phase,
+                        "counterChanges": changed,
+                    })
+            previous = {"observed": observed, "values": values}
+    return changes
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", type=Path, required=True)
@@ -79,65 +120,113 @@ def main() -> int:
     build_dir = repo / "evidence/widac-audio-udp/builds"
     source_build = read_json(build_dir / args.source_build)
     sink_build = read_json(build_dir / args.sink_build)
-    correction = {
-        "schema": "widac-physical-trial-metadata-correction-v1",
-        "evidenceId": args.evidence_id,
-        "originalTrialReceiptPreserved": "trial-receipt.json",
-        "corrections": [
-            {
-                "field": "sourceTone",
-                "originalValue": trial.get("sourceTone"),
-                "correction": "This run used the PR28-compatible frame-index plus CRC sequence generator, not a 997 Hz tone.",
-            },
-            {
-                "field": "toneExitCode",
-                "originalValue": trial.get("toneExitCode"),
-                "correction": "The tone analyzer was not run for sequence mode; the runner left its default value in the receipt. It is not a tone-analysis result.",
-            },
-        ],
-        "recordingDisposition": capture.get("recordingDisposition"),
-        "hostStrictOutcome": capture.get("strictOutcome"),
-        "hostStrictReasons": capture.get("strictOutcomeReasons"),
-    }
-    write_json(run / "trial-metadata-correction.json", correction)
-
     sequence = capture.get("sequenceOracle")
     source_window = trial.get("sourceHidCaptureWindow", {})
     sink_window = trial.get("sinkHidCaptureWindow", {})
-    assessment = {
-        "schema": "widac-asrc-sequence-oracle-assessment-v1",
-        "evidenceId": args.evidence_id,
-        "outcome": "ORACLE-INAPPLICABLE-FAIL",
-        "oracleResult": sequence,
-        "interpretation": (
-            "The PR28 frame-index plus CRC waveform requires each PCM frame codeword to survive exactly. "
-            "This WiDAC path intentionally linearly interpolates in the source USB-to-UDP ASRC and again "
-            "in the sink UDP-to-USB ASRC, so ordinary frame codewords and CRC bytes are changed even "
-            "with continuous transport. The very low valid-frame count and huge inferred missing count "
-            "are therefore not a defensible count of dropped audio samples. Keep the strict test FAIL; "
-            "replace this oracle with an ASRC-aware pilot/correlation detector before using it for transport qualification."
-        ),
-        "hostWasapiContinuity": {
-            "outcome": "PASS" if trial.get("hostContinuityClean") else "FAIL",
-            "failures": trial.get("hostContinuityFailures", []),
-            "devicePositionGapFrames": capture.get("devicePositionGapFrames"),
-            "devicePositionOverlapFrames": capture.get("devicePositionOverlapFrames"),
-        },
-        "firmwareCountersDuringWASAPIStream": {
-            "source": source_window,
-            "sink": sink_window,
-        },
-        "sourceFirmwareSha256": source_build["image_sha256"],
-        "sinkFirmwareSha256": sink_build["image_sha256"],
-        "usbAudioStreamStartUtc": capture.get("streamStartedUtc"),
-        "usbAudioStreamStopUtc": capture.get("streamStoppedUtc"),
-        "measurementLimitations": [
-            "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
-            "HID counters are application-level observations, not proof that a packet reached the USB host.",
-            "The ASRC-aware sample continuity oracle has not yet been implemented.",
-        ],
-    }
-    write_json(run / "asrc-sequence-assessment.json", assessment)
+    stream_start = capture.get("streamStartedUtc")
+    stream_stop = capture.get("streamStoppedUtc")
+    if not stream_start or not stream_stop:
+        raise ValueError("capture receipt is missing stream boundary timestamps")
+    if signal == "sequence":
+        correction = {
+            "schema": "widac-physical-trial-metadata-correction-v1",
+            "evidenceId": args.evidence_id,
+            "originalTrialReceiptPreserved": "trial-receipt.json",
+            "corrections": [
+                {
+                    "field": "sourceTone",
+                    "originalValue": trial.get("sourceTone"),
+                    "correction": "This run used the PR28-compatible frame-index plus CRC sequence generator, not a 997 Hz tone.",
+                },
+                {
+                    "field": "toneExitCode",
+                    "originalValue": trial.get("toneExitCode"),
+                    "correction": "The tone analyzer was not run for sequence mode; the runner left its default value in the receipt. It is not a tone-analysis result.",
+                },
+            ],
+            "recordingDisposition": capture.get("recordingDisposition"),
+            "hostStrictOutcome": capture.get("strictOutcome"),
+            "hostStrictReasons": capture.get("strictOutcomeReasons"),
+        }
+        write_json(run / "trial-metadata-correction.json", correction)
+        assessment_name = "asrc-sequence-assessment.json"
+        assessment = {
+            "schema": "widac-asrc-sequence-oracle-assessment-v1",
+            "evidenceId": args.evidence_id,
+            "outcome": "ORACLE-INAPPLICABLE-FAIL",
+            "oracleResult": sequence,
+            "interpretation": (
+                "The PR28 frame-index plus CRC waveform requires each PCM frame codeword to survive exactly. "
+                "This WiDAC path intentionally linearly interpolates in the source USB-to-UDP ASRC and again "
+                "in the sink UDP-to-USB ASRC, so ordinary frame codewords and CRC bytes are changed even "
+                "with continuous transport. The very low valid-frame count and huge inferred missing count "
+                "are therefore not a defensible count of dropped audio samples. Keep the strict test FAIL; "
+                "replace this oracle with an ASRC-aware pilot/correlation detector before using it for transport qualification."
+            ),
+            "hostWasapiContinuity": {
+                "outcome": "PASS" if trial.get("hostContinuityClean") else "FAIL",
+                "failures": trial.get("hostContinuityFailures", []),
+                "devicePositionGapFrames": capture.get("devicePositionGapFrames"),
+                "devicePositionOverlapFrames": capture.get("devicePositionOverlapFrames"),
+            },
+            "firmwareCountersDuringWASAPIStream": {
+                "source": source_window,
+                "sink": sink_window,
+            },
+            "observedFirmwareCounterChanges": {
+                "source": hid_counter_changes(run / "source-hid.jsonl",
+                    ["txRingDropped", "txSourceUnderflow", "txSendErrors"], stream_start, stream_stop),
+                "sink": hid_counter_changes(run / "sink-hid.jsonl",
+                    ["rxMissingPackets", "rxFuturePackets", "rxSequenceResyncs", "rxUsbUnderflow", "rxRingDropped"], stream_start, stream_stop),
+            },
+            "sourceFirmwareSha256": source_build["image_sha256"],
+            "sinkFirmwareSha256": sink_build["image_sha256"],
+            "usbAudioStreamStartUtc": stream_start,
+            "usbAudioStreamStopUtc": stream_stop,
+            "measurementLimitations": [
+                "Counter changes are localized only to the interval between adjacent HID reports; observation time is not the exact event time.",
+                "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
+                "HID counters are application-level observations, not proof that a packet reached the USB host.",
+                "The ASRC-aware sample continuity oracle has not yet been implemented.",
+            ],
+        }
+    elif signal == "tone":
+        assessment_name = "tone-stream-assessment.json"
+        assessment = {
+            "schema": "widac-tone-stream-assessment-v1",
+            "evidenceId": args.evidence_id,
+            "trialOutcome": trial.get("outcome"),
+            "toneAnalysis": trial.get("toneAnalysis"),
+            "hostWasapiContinuity": {
+                "outcome": "PASS" if trial.get("hostContinuityClean") else "FAIL",
+                "failures": trial.get("hostContinuityFailures", []),
+                "devicePositionGapFrames": capture.get("devicePositionGapFrames"),
+                "devicePositionOverlapFrames": capture.get("devicePositionOverlapFrames"),
+            },
+            "firmwareCountersDuringWASAPIStream": {"source": source_window, "sink": sink_window},
+            "observedFirmwareCounterChanges": {
+                "source": hid_counter_changes(run / "source-hid.jsonl",
+                    ["txRingDropped", "txSourceUnderflow", "txSendErrors"], stream_start, stream_stop),
+                "sink": hid_counter_changes(run / "sink-hid.jsonl",
+                    ["rxMissingPackets", "rxFuturePackets", "rxSequenceResyncs", "rxUsbUnderflow", "rxRingDropped"], stream_start, stream_stop),
+            },
+            "sourceFirmwareSha256": source_build["image_sha256"],
+            "sinkFirmwareSha256": sink_build["image_sha256"],
+            "usbAudioStreamStartUtc": stream_start,
+            "usbAudioStreamStopUtc": stream_stop,
+            "interpretation": (
+                "Preserve the trial's FAIL outcome. Tone analysis and WASAPI host-position continuity are reported independently; "
+                "the full capture is retained. The tone analyzer's fixed 100 ms startup exclusion does not erase firmware counters."
+            ),
+            "measurementLimitations": [
+                "Counter changes are localized only to the interval between adjacent HID reports; observation time is not the exact event time.",
+                "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
+                "Tone presence and WASAPI position continuity do not prove exact PCM sample identity.",
+            ],
+        }
+    else:
+        raise ValueError(f"unsupported signal type: {signal}")
+    write_json(run / assessment_name, assessment)
 
     include = [
         source_wav_name,
@@ -146,8 +235,6 @@ def main() -> int:
         "source-playing.json",
         "sink-capture.receipt.json",
         "trial-receipt.json",
-        "trial-metadata-correction.json",
-        "asrc-sequence-assessment.json",
         "source-hid.jsonl",
         "sink-hid.jsonl",
         "source-hid.stdout.json",
@@ -155,6 +242,10 @@ def main() -> int:
         "player.stdout.json",
         "capture.stdout.json",
     ]
+    if signal == "sequence":
+        include.extend(["trial-metadata-correction.json", assessment_name])
+    else:
+        include.append(assessment_name)
     files = [name for name in include if (run / name).is_file()]
     missing = sorted(set(include) - set(files))
     if missing:
@@ -180,6 +271,10 @@ def main() -> int:
         }
         write_json(stage / "archive-manifest.json", manifest)
         evidence_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(run / assessment_name, evidence_dir / assessment_name)
+        if signal == "sequence":
+            shutil.copy2(run / "trial-metadata-correction.json",
+                         evidence_dir / "trial-metadata-correction.json")
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
             for path in sorted(stage.iterdir()):
                 bundle.write(path, arcname=path.name)
@@ -195,12 +290,12 @@ def main() -> int:
             "sourceFirmwareSha256": source_build["image_sha256"],
             "sinkFirmwareSha256": sink_build["image_sha256"],
             "trialOutcome": trial.get("outcome"),
-            "sequenceOracleDisposition": assessment["outcome"],
+            "signalAssessment": assessment.get("outcome", assessment.get("trialOutcome")),
             "files": manifest["files"],
         },
     )
     print(json.dumps({"archive": str(archive), "sha256": sha256(archive),
-                      "sequenceAssessment": assessment["outcome"],
+                      "signalAssessment": assessment.get("outcome", assessment.get("trialOutcome")),
                       "sourceWindow": source_window.get("counterDeltas"),
                       "sinkWindow": sink_window.get("counterDeltas")}, indent=2))
     return 0
