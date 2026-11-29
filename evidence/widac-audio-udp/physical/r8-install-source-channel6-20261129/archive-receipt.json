@@ -1,0 +1,28 @@
+{
+  "schema": "widac-app-install-archive-receipt-v1",
+  "evidenceId": "r8-install-source-channel6-20261129",
+  "archive": "install-evidence.zip",
+  "archiveSizeBytes": 2354,
+  "archiveSha256": "083b745806c60629b47c3a94f5539c26691d5b81af740f9687628b5615f3b5e9",
+  "boardLabel": "Blankie",
+  "port": "COM22",
+  "imageSha256": "a434d7632d9a5931004044b1cefa6ce775eb3023d1d3423aee5bce2f2074c988",
+  "bootObservation": "confirmed",
+  "files": [
+    {
+      "name": "install-receipt.json",
+      "sizeBytes": 763,
+      "sha256": "3f890b0d6e425ac7e82f9a5099cf654e267363aa925bd83bcafb83eb409a8f23"
+    },
+    {
+      "name": "build-receipt.json",
+      "sizeBytes": 823,
+      "sha256": "a9dd680c12b134caecb441b3cb175d9fdab39bd8a675053b56a2dfe5f1bb0d9b"
+    },
+    {
+      "name": "post-install-observation.txt",
+      "sizeBytes": 979,
+      "sha256": "e78738253cc06ce0111e0a103fbadc8ef3182593cfbd59127b75943420184868"
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "schema": "widac-tone-analysis-v2",
+  "evidenceClass": "HOST-ANALYSIS",
+  "outcome": "FAIL",
+  "sampleRate": 48000,
+  "channels": 2,
+  "capturedFrames": 2881920,
+  "analyzedFrames": 2877120,
+  "skippedFrames": 4800,
+  "durationSeconds": 60.04,
+  "analyzedDurationSeconds": 59.94,
+  "frequencyHz": 997,
+  "totalRms": 2295.009865908101,
+  "toneRms": 2286.3219368905798,
+  "toneToTotalRmsRatio": 0.9962144262878436,
+  "toneWindowMs": 250,
+  "medianToneWindowRms": 2308.849787923974,
+  "minimumToneWindowRms": 92.09878389677846,
+  "attenuatedToneWindows": 7,
+  "frequencySearchHalfWidthHz": 2,
+  "frequencySearchStepHz": 0.1,
+  "minimumEstimatedFrequencyHz": 995,
+  "medianEstimatedFrequencyHz": 996.7,
+  "maximumEstimatedFrequencyHz": 997.6,
+  "medianFrequencyOffsetHz": 0.2999999999999545,
+  "maximumMedianFrequencyOffsetHz": 1.5,
+  "medianWindowRms": 2309.391335981915,
+  "minimumWindowRms": 0,
+  "windowMs": 20,
+  "attenuatedWindows": 43,
+  "attenuatedWindowRuns": [
+    {
+      "startFrame": 367680,
+      "endFrameExclusive": 368640,
+      "startSeconds": 7.66,
+      "endSeconds": 7.68,
+      "windowCount": 1,
+      "minimumRms": 1253.9333868039669
+    },
+    {
+      "startFrame": 399360,
+      "endFrameExclusive": 400320,
+      "startSeconds": 8.32,
+      "endSeconds": 8.34,
+      "windowCount": 1,
+      "minimumRms": 1638.0015357898783
+    },
+    {
+      "startFrame": 698880,
+      "endFrameExclusive": 706560,
+      "startSeconds": 14.56,
+      "endSeconds": 14.72,
+      "windowCount": 8,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 708480,
+      "endFrameExclusive": 725760,
+      "startSeconds": 14.76,
+      "endSeconds": 15.12,
+      "windowCount": 18,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 727680,
+      "endFrameExclusive": 728640,
+      "startSeconds": 15.16,
+      "endSeconds": 15.18,
+      "windowCount": 1,
+      "minimumRms": 1635.4902625690968
+    },
+    {
+      "startFrame": 729600,
+      "endFrameExclusive": 731520,
+      "startSeconds": 15.2,
+      "endSeconds": 15.24,
+      "windowCount": 2,
+      "minimumRms": 1649.5516960424934
+    },
+    {
+      "startFrame": 1253760,
+      "endFrameExclusive": 1263360,
+      "startSeconds": 26.12,
+      "endSeconds": 26.32,
+      "windowCount": 10,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 1266240,
+      "endFrameExclusive": 1268160,
+      "startSeconds": 26.38,
+      "endSeconds": 26.42,
+      "windowCount": 2,
+      "minimumRms": 1149.698365333273
+    }
+  ],
+  "clippingSamples": 0,
+  "recordingSha256": "ab59dc4b0623b0088a061baba1e7df0b0a094f7f4b8c470691a906f7158263ff",
+  "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+}
