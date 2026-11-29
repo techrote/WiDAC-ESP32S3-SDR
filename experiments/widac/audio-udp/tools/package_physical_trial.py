@@ -54,6 +54,10 @@ def main() -> int:
     parser.add_argument("--evidence-id", required=True)
     parser.add_argument("--source-role", default="source")
     parser.add_argument("--sink-role", default="sink")
+    parser.add_argument("--source-build", default="tx-r4.json",
+                        help="source firmware build receipt filename under evidence/widac-audio-udp/builds")
+    parser.add_argument("--sink-build", default="rx-r3.json",
+                        help="sink firmware build receipt filename under evidence/widac-audio-udp/builds")
     args = parser.parse_args()
     repo = args.repo.resolve()
     run = args.run_dir.resolve()
@@ -72,8 +76,9 @@ def main() -> int:
         raise ValueError("capture WAV data differs from its raw PCM file")
 
     capture = read_json(run / "sink-capture.receipt.json")
-    source_build = read_json(repo / "evidence/widac-audio-udp/builds/tx-r4.json")
-    sink_build = read_json(repo / "evidence/widac-audio-udp/builds/rx-r3.json")
+    build_dir = repo / "evidence/widac-audio-udp/builds"
+    source_build = read_json(build_dir / args.source_build)
+    sink_build = read_json(build_dir / args.sink_build)
     correction = {
         "schema": "widac-physical-trial-metadata-correction-v1",
         "evidenceId": args.evidence_id,

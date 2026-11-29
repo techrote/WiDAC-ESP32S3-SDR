@@ -1,0 +1,13 @@
+{
+  "schema": "widac-firmware-bundle-receipt-v1",
+  "archive": "rx-r5-firmware.zip",
+  "archiveSizeBytes": 519491,
+  "archiveSha256": "68ab8ca055bc6e8da2c14bff61c03f4afdabce693de01683d06c0e3b221b9f1a",
+  "imageSha256": "91d71da84e0e93c7e52496bb56843d6c549654b9cd23974ca68a66b8892f4112",
+  "imageSizeBytes": 796208,
+  "sourceRevision": "8303ffe0e4cfef1889c28f9b12d9b6efa2de10e1",
+  "sourceDirty": false,
+  "role": "rx",
+  "target": "esp32s3",
+  "writeScope": "App only at 0x10000"
+}

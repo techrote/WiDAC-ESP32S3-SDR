@@ -14,4 +14,5 @@ private-backups/
 *.map
 *.zip
 !evidence/widac-audio-udp/physical/**/*.zip
+!evidence/widac-audio-udp/builds/*.zip
 .widac-import.lock/
