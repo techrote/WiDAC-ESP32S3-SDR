@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory=$true)][string]$IdfToolsRoot,
     [Parameter(Mandatory=$true)][string]$OutputRoot,
     [ValidateSet('tx','rx')][string]$Role='tx',
-    [ValidateSet('1','6','11')][string]$ApChannel='6'
+    [ValidateSet('1','6','11','13')][string]$ApChannel='6'
 )
 $ErrorActionPreference='Stop'
 $sdkCommit=(& git -C $IdfRoot rev-parse HEAD).Trim()

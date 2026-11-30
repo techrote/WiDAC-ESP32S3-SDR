@@ -292,6 +292,11 @@ static void start_wifi(void)
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
 #if WIDAC_ROLE_TX
+#if WIDAC_AP_CHANNEL == 13
+    /* Channel 13 needs the local regulatory domain; keep this experimental setting in RAM. */
+    ESP_ERROR_CHECK(esp_wifi_set_country_code("GB", false));
+    ESP_LOGI(TAG, "Channel-13 test uses GB Wi-Fi regulatory rules in RAM");
+#endif
     esp_netif_create_default_wifi_ap();
     wifi_config_t config = {0};
     memcpy(config.ap.ssid, WIDAC_SSID, sizeof(WIDAC_SSID) - 1);

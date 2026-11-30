@@ -10,7 +10,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--build", required=True)
 parser.add_argument("--sdk", required=True)
 parser.add_argument("--role", choices=("tx", "rx"), required=True)
-parser.add_argument("--ap-channel", choices=("1", "6", "11"), default=None)
+parser.add_argument("--ap-channel", choices=("1", "6", "11", "13"), default=None)
 args = parser.parse_args()
 build = pathlib.Path(args.build).resolve()
 app = build / "widac_udp_audio.bin"
