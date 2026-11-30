@@ -36,7 +36,7 @@
 #define WIDAC_UDP_PERIOD_MS 5
 #define WIDAC_TX_ASRC_TARGET_FRAMES 720u
 #define WIDAC_RX_ASRC_TARGET_FRAMES 960u
-#define WIDAC_RX_PREFILL_FRAMES (WIDAC_RX_ASRC_TARGET_FRAMES + 480u)
+#define WIDAC_RX_PREFILL_FRAMES (WIDAC_RX_ASRC_TARGET_FRAMES + 960u)
 #define WIDAC_TX_TASK_PRIORITY 4
 #define WIDAC_REPORT_BYTES 56u
 #define WIDAC_STATUS_VERSION 2u
@@ -525,7 +525,7 @@ static void playout_task(void *context)
         portENTER_CRITICAL(&s_rx_ring_lock);
         uint32_t accepted = widac_frame_ring_write(&s_rx_ring, samples, WIDAC_PACKET_FRAMES);
         if (!stream_active || !capture_current) {
-            /* Keep one capture block beyond the ASRC target for a robust USB start. */
+            /* Keep two capture blocks beyond the ASRC target for USB start margin. */
             widac_frame_ring_keep_latest(&s_rx_ring, WIDAC_RX_PREFILL_FRAMES);
         }
         portEXIT_CRITICAL(&s_rx_ring_lock);
