@@ -21,7 +21,7 @@ else()
     target_compile_definitions(${COMPONENT_LIB} PRIVATE WIDAC_ROLE_TX=0)
 endif()
 
-set(UAC_COMPONENT_ROOT "${CMAKE_CURRENT_LIST_DIR}/../managed_components/espressif__usb_device_uac")
+set(UAC_COMPONENT_ROOT "${CMAKE_CURRENT_LIST_DIR}/../components/usb_device_uac")
 target_include_directories(${COMPONENT_LIB} PRIVATE
     "${UAC_COMPONENT_ROOT}/tusb"
     "${UAC_COMPONENT_ROOT}/tusb_uac"
@@ -32,7 +32,7 @@ target_include_directories(${TINYUSB_COMPONENT_LIB} BEFORE PRIVATE
     "${UAC_COMPONENT_ROOT}/tusb"
     "${UAC_COMPONENT_ROOT}/tusb_uac"
 )
-idf_component_get_property(UAC_COMPONENT_LIB espressif__usb_device_uac COMPONENT_LIB)
+idf_component_get_property(UAC_COMPONENT_LIB usb_device_uac COMPONENT_LIB)
 target_include_directories(${UAC_COMPONENT_LIB} BEFORE PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}"
     "${UAC_COMPONENT_ROOT}/tusb"

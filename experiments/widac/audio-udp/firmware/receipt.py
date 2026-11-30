@@ -59,6 +59,7 @@ record = {
     "target": "esp32s3",
     "component_manifest_sha256": optional_sha(specimen / "firmware/main/idf_component.yml"),
     "component_lock_sha256": optional_sha(specimen / "firmware/dependencies.lock"),
+    "uac_component_provenance_sha256": optional_sha(specimen / "firmware/components/usb_device_uac/PROVENANCE.md"),
     "image": app.name,
     "image_size_bytes": app.stat().st_size,
     "image_sha256": sha(app),

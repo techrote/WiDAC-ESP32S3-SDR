@@ -1,0 +1,237 @@
+{
+  "schema": "widac-tone-stream-assessment-v1",
+  "evidenceId": "r8-channel11-tone-postreset-300s-20261129",
+  "trialOutcome": "FAIL",
+  "toneAnalysis": {
+    "schema": "widac-tone-analysis-v2",
+    "evidenceClass": "HOST-ANALYSIS",
+    "outcome": "FAIL",
+    "sampleRate": 48000,
+    "channels": 2,
+    "capturedFrames": 14401920,
+    "analyzedFrames": 14397120,
+    "skippedFrames": 4800,
+    "durationSeconds": 300.04,
+    "analyzedDurationSeconds": 299.94,
+    "frequencyHz": 997,
+    "totalRms": 2309.3869613155853,
+    "toneRms": 2308.6805329366994,
+    "toneToTotalRmsRatio": 0.9996941056692883,
+    "toneWindowMs": 250,
+    "medianToneWindowRms": 2308.7631300914354,
+    "minimumToneWindowRms": 2281.306218940645,
+    "attenuatedToneWindows": 0,
+    "frequencySearchHalfWidthHz": 2,
+    "frequencySearchStepHz": 0.1,
+    "minimumEstimatedFrequencyHz": 996,
+    "medianEstimatedFrequencyHz": 997,
+    "maximumEstimatedFrequencyHz": 997.9,
+    "medianFrequencyOffsetHz": 0,
+    "maximumMedianFrequencyOffsetHz": 1.5,
+    "medianWindowRms": 2309.407188769808,
+    "minimumWindowRms": 2002.2121097155682,
+    "windowMs": 20,
+    "attenuatedWindows": 1,
+    "attenuatedWindowRuns": [
+      {
+        "startFrame": 8200320,
+        "endFrameExclusive": 8201280,
+        "startSeconds": 170.84,
+        "endSeconds": 170.86,
+        "windowCount": 1,
+        "minimumRms": 2002.2121097155682
+      }
+    ],
+    "clippingSamples": 0,
+    "recordingSha256": "dca3f73203ca64d3d171eb4478eda15645e989121880ce319bc8c888aa84b6b7",
+    "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+  },
+  "detailedToneAnalysis": {
+    "schema": "widac-tone-analysis-v2",
+    "evidenceClass": "HOST-ANALYSIS",
+    "outcome": "FAIL",
+    "sampleRate": 48000,
+    "channels": 2,
+    "capturedFrames": 14401920,
+    "analyzedFrames": 14397120,
+    "skippedFrames": 4800,
+    "durationSeconds": 300.04,
+    "analyzedDurationSeconds": 299.94,
+    "frequencyHz": 997,
+    "totalRms": 2309.3869613155853,
+    "toneRms": 2308.6805329366994,
+    "toneToTotalRmsRatio": 0.9996941056692883,
+    "toneWindowMs": 250,
+    "medianToneWindowRms": 2308.7631300914354,
+    "minimumToneWindowRms": 2281.306218940645,
+    "attenuatedToneWindows": 0,
+    "frequencySearchHalfWidthHz": 2,
+    "frequencySearchStepHz": 0.1,
+    "minimumEstimatedFrequencyHz": 996,
+    "medianEstimatedFrequencyHz": 997,
+    "maximumEstimatedFrequencyHz": 997.9,
+    "medianFrequencyOffsetHz": 0,
+    "maximumMedianFrequencyOffsetHz": 1.5,
+    "medianWindowRms": 2309.407188769808,
+    "minimumWindowRms": 2002.2121097155682,
+    "windowMs": 20,
+    "attenuatedWindows": 1,
+    "attenuatedWindowRuns": [
+      {
+        "startFrame": 8200320,
+        "endFrameExclusive": 8201280,
+        "startSeconds": 170.84,
+        "endSeconds": 170.86,
+        "windowCount": 1,
+        "minimumRms": 2002.2121097155682
+      }
+    ],
+    "clippingSamples": 0,
+    "recordingSha256": "dca3f73203ca64d3d171eb4478eda15645e989121880ce319bc8c888aa84b6b7",
+    "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+  },
+  "hostWasapiContinuity": {
+    "outcome": "PASS",
+    "failures": [],
+    "devicePositionGapFrames": 0,
+    "devicePositionOverlapFrames": 0
+  },
+  "firmwareCountersDuringWASAPIStream": {
+    "source": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "source",
+      "requestedStartUtc": "2026-11-29T23:52:49.2278681+00:00",
+      "requestedEndUtc": "2026-11-29T23:57:49.2508285+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 64.4462,
+      "endBoundaryAgeMilliseconds": 93.7288,
+      "sampledStartUtc": "2026-11-29T23:52:49.1634219+00:00",
+      "sampledEndUtc": "2026-11-29T23:57:49.3445573+00:00",
+      "sampledIntervalSeconds": 300.1811354,
+      "statusReportsInBoundedInterval": 3003,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "txUsbFrames": 14408784,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 60040,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "reasons": []
+    },
+    "sink": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "sink",
+      "requestedStartUtc": "2026-11-29T23:52:49.2278681+00:00",
+      "requestedEndUtc": "2026-11-29T23:57:49.2508285+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 81.4471,
+      "endBoundaryAgeMilliseconds": 84.7295,
+      "sampledStartUtc": "2026-11-29T23:52:49.146421+00:00",
+      "sampledEndUtc": "2026-11-29T23:57:49.335558+00:00",
+      "sampledIntervalSeconds": 300.189137,
+      "statusReportsInBoundedInterval": 3001,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 60040,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 60040,
+        "rxMissingPackets": 1,
+        "rxUsbUnderflow": 960,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "reasons": []
+    }
+  },
+  "observedFirmwareCounterChanges": {
+    "source": [
+      {
+        "previousReportUtc": "2026-11-29T23:57:56.944483+00:00",
+        "observationUtc": "2026-11-29T23:57:57.048338+00:00",
+        "observationIntervalMs": 103.855,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSourceUnderflow": {
+            "before": 16696,
+            "after": 19920
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T23:57:57.048338+00:00",
+        "observationUtc": "2026-11-29T23:57:57.144345+00:00",
+        "observationIntervalMs": 96.007,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSourceUnderflow": {
+            "before": 19920,
+            "after": 20880
+          }
+        }
+      }
+    ],
+    "sink": [
+      {
+        "previousReportUtc": "2026-11-29T23:52:49.146421+00:00",
+        "observationUtc": "2026-11-29T23:52:49.250561+00:00",
+        "observationIntervalMs": 104.14,
+        "phaseByReportInterval": "boundary_interval_overlaps_stream_edge",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 960,
+            "after": 1920
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T23:55:39.944937+00:00",
+        "observationUtc": "2026-11-29T23:55:40.040918+00:00",
+        "observationIntervalMs": 95.981,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1,
+            "after": 2
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T23:57:49.335558+00:00",
+        "observationUtc": "2026-11-29T23:57:49.431551+00:00",
+        "observationIntervalMs": 95.993,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxRingDropped": {
+            "before": 1186,
+            "after": 2374
+          }
+        }
+      }
+    ]
+  },
+  "sourceFirmwareSha256": "4fd24750190b90ef59abc64556828c1e45ef6955b4f02395bc1e60db86f48290",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "usbAudioStreamStartUtc": "2026-11-29T23:52:49.2278681+00:00",
+  "usbAudioStreamStopUtc": "2026-11-29T23:57:49.2508285+00:00",
+  "interpretation": "Preserve the trial's FAIL outcome. Tone analysis and WASAPI host-position continuity are reported independently; the full capture is retained. The tone analyzer's fixed 100 ms startup exclusion does not erase firmware counters.",
+  "measurementLimitations": [
+    "Counter changes are localized only to the interval between adjacent HID reports; observation time is not the exact event time.",
+    "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
+    "Tone presence and WASAPI position continuity do not prove exact PCM sample identity."
+  ]
+}

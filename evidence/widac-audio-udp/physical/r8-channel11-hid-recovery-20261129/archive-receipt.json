@@ -1,0 +1,44 @@
+{
+  "schema": "widac-channel11-hid-recovery-archive-receipt-v1",
+  "evidenceId": "r8-channel11-hid-recovery-20261129",
+  "archive": "r8-channel11-hid-recovery-20261129.zip",
+  "archiveSizeBytes": 9000,
+  "archiveSha256": "c5cada9672792bef7ac13e58f26be9516fb4be73f7b0d3b08f0351c3595981e1",
+  "files": [
+    {
+      "name": "observation.txt",
+      "sizeBytes": 517,
+      "sha256": "06956a7a56ace471577f1eeed38b98815f9a7868267899f8782b1273d32e7d1a"
+    },
+    {
+      "name": "sink-postreset-summary.json",
+      "sizeBytes": 791,
+      "sha256": "063205e96b3ccfe3ef78c0953ab2754886e7026fabe88d8ffe25f1c391264986"
+    },
+    {
+      "name": "sink-postreset.jsonl",
+      "sizeBytes": 28520,
+      "sha256": "6bd4a37ae6c0677a415a5f8a0e6a63227b799d926156b895e3947208de433ce8"
+    },
+    {
+      "name": "sink-posttrial-summary.json",
+      "sizeBytes": 767,
+      "sha256": "47051053200e1a506ef9036b3166c1a36f434c2668af2737fe2f2f543bde8241"
+    },
+    {
+      "name": "sink-posttrial.jsonl",
+      "sizeBytes": 614,
+      "sha256": "637041a3ab6961dd9fea875c7f59cacc560e773c9e245a88522e0eebf26d97a8"
+    },
+    {
+      "name": "source-posttrial-summary.json",
+      "sizeBytes": 796,
+      "sha256": "7a5cdebc79c8e3571725f9f39ad9477874e01851aeaf331f0e2954446fc173bf"
+    },
+    {
+      "name": "source-posttrial.jsonl",
+      "sizeBytes": 57586,
+      "sha256": "5d38a33cff666611addb53f5db5178f6977a532925f0a45be1168d690e81b62f"
+    }
+  ]
+}

@@ -105,10 +105,12 @@ static _Atomic int32_t s_asrc_correction_ppm;
 static _Atomic uint16_t s_hid_sequence;
 #if !WIDAC_ROLE_TX
 static _Atomic uint32_t s_last_rx_capture_ms;
+static _Atomic bool s_rx_stream_active;
 #endif
 #if WIDAC_ROLE_TX
 static _Atomic uint32_t s_last_tx_callback_ms;
 static _Atomic uint32_t s_tx_session_generation;
+static _Atomic bool s_tx_stream_active;
 #endif
 static _Atomic uint32_t s_tx_gain_q16 = UINT32_C(65536);
 static _Atomic bool s_tx_muted;
@@ -224,6 +226,27 @@ static void set_volume(uint32_t volume, void *context)
     const uint32_t gain = volume >= 100 ? UINT32_C(65536) :
         (uint32_t)(65536.0f * powf(10.0f, db / 20.0f) + 0.5f);
     atomic_store_explicit(&s_tx_gain_q16, gain, memory_order_release);
+}
+
+static void set_stream_state(uac_stream_direction_t direction, bool active, void *context)
+{
+    (void)context;
+#if WIDAC_ROLE_TX
+    if (direction == UAC_STREAM_PLAYBACK) {
+        bool previous = atomic_exchange_explicit(&s_tx_stream_active, active, memory_order_acq_rel);
+        if (previous != active) {
+            atomic_store_explicit(&s_last_tx_callback_ms, 0, memory_order_release);
+            atomic_fetch_add_explicit(&s_tx_session_generation, 1, memory_order_acq_rel);
+        }
+    }
+#else
+    if (direction == UAC_STREAM_CAPTURE) {
+        bool previous = atomic_exchange_explicit(&s_rx_stream_active, active, memory_order_acq_rel);
+        if (previous != active) {
+            atomic_fetch_add_explicit(&s_rx_reset_generation, 1, memory_order_acq_rel);
+        }
+    }
+#endif
 }
 
 static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *data)
@@ -354,7 +377,8 @@ static void sender_task(void *context)
         }
         const uint32_t last_callback = atomic_load_explicit(&s_last_tx_callback_ms, memory_order_acquire);
         const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
-        const bool stream_active = last_callback != 0 && now_ms - last_callback <= 100u;
+        const bool stream_active = atomic_load_explicit(&s_tx_stream_active, memory_order_acquire) &&
+            last_callback != 0 && now_ms - last_callback <= 100u;
         if (!stream_active) {
             /* The sender owns the read index; drop stale PCM before a later stream start. */
             widac_frame_ring_discard_queued(&s_tx_ring);
@@ -475,6 +499,13 @@ static void playout_task(void *context)
         if (!ready) {
             continue;
         }
+        if (!atomic_load_explicit(&s_rx_stream_active, memory_order_acquire)) {
+            /* The UAC alternate-setting callback owns lifecycle; do not queue audio while capture is stopped. */
+            portENTER_CRITICAL(&s_rx_ring_lock);
+            widac_frame_ring_discard_produced(&s_rx_ring);
+            portEXIT_CRITICAL(&s_rx_ring_lock);
+            continue;
+        }
         const uint32_t last_capture = atomic_load_explicit(&s_last_rx_capture_ms, memory_order_acquire);
         const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
         if (last_capture == 0 || now_ms - last_capture > 100u) {
@@ -582,6 +613,7 @@ void app_main(void)
         .input_cb = capture_cb,
         .set_mute_cb = set_mute,
         .set_volume_cb = set_volume,
+        .stream_state_cb = set_stream_state,
         .cb_ctx = NULL,
         .spk_itf_num = 1,
         .mic_itf_num = 2,
