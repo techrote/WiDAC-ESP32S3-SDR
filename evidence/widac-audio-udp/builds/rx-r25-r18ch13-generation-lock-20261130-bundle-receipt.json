@@ -1,0 +1,15 @@
+{
+  "schema": "widac-audio-udp-build-bundle-v1",
+  "role": "rx",
+  "profile": "R18-CH13",
+  "sourceRevision": "3e0a02ac83e1559f15e4c676150733857b2ce706",
+  "imageSha256": "d19996ab1aef4bc953c0d8878e8b59a0f88e6ec4bd3917408d866e4eb6c8df9e",
+  "imageSizeBytes": 803104,
+  "bundleSha256": "e30160a6b7a0978fca699a8a7819d808f94d1e71719acb4fb419de0b3b8fe147",
+  "bundleSizeBytes": 524207,
+  "releaseTag": "widac-audio-udp-r18-channel13-20261130",
+  "releaseAsset": "rx-r25-r18ch13-generation-lock-20261130.zip",
+  "downloadUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-c8ed292353fa67c827a3/rx-r25-r18ch13-generation-lock-20261130.zip",
+  "imageVerifiedByEsptool": true,
+  "installed": false
+}

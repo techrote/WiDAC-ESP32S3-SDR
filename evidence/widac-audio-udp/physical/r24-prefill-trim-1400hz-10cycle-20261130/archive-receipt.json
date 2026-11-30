@@ -16,5 +16,5 @@
     "This tone capture is not a frame-index sample-continuity proof."
   ],
   "releaseTag": "widac-audio-udp-r18-channel13-20261130",
-  "downloadUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/widac-audio-udp-r18-channel13-20261130/r24-prefill-trim-1400hz-10cycle-analysis-20261130.zip"
+  "downloadUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-c8ed292353fa67c827a3/r24-prefill-trim-1400hz-10cycle-analysis-20261130.zip"
 }
