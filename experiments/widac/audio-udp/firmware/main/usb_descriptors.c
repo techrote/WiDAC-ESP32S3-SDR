@@ -48,6 +48,7 @@ enum {
 #define EPNUM_AUDIO_IN      0x82
 #define EPNUM_HID_IN        0x83
 #define HID_REPORT_IN_LEN   56
+#define HID_REPORT_FEATURE_LEN 56
 #define HID_REPORT_OUT_LEN  8
 
 static tusb_desc_device_t const desc_device = {
@@ -87,6 +88,10 @@ static uint8_t const hid_report_desc[] = {
     0x09, 0x11,                   // Usage (status payload)
     0x95, HID_REPORT_IN_LEN,      // Report Count (56 bytes)
     0x81, 0x02,                   // Input (Data, Variable, Absolute)
+    0x85, 0x03,                   // Report ID 3: on-demand USB/HID diagnostics
+    0x09, 0x12,                   // Usage (diagnostics payload)
+    0x95, HID_REPORT_FEATURE_LEN, // Report Count (56 bytes)
+    0xB1, 0x02,                   // Feature (Data, Variable, Absolute)
     0xC0,                         // End Collection
 };
 

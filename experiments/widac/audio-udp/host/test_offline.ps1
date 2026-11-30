@@ -132,6 +132,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     !$hidChecks.unsupportedVersionRejected -or !$hidChecks.wrongReportIdRejected -or
     !$hidChecks.missingReportsFail -or !$hidChecks.timeoutsFail -or
     !$hidChecks.timestampedTimeoutEventsChecked -or !$hidChecks.readRecoveryEventsChecked -or !$hidChecks.sequenceGapsFail -or
+    !$hidChecks.featureReportParserChecked -or
     !$hidChecks.timestampedCounterWindowWraparoundChecked -or !$hidChecks.missingCounterWindowBoundaryInconclusive -or
     !$hidChecks.statusSequenceGapInWindowInconclusive) {
     throw 'HID v1/v2 report parsing self-check failed.'
@@ -141,7 +142,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
-    checks = @('app-only installer, paired idle capture and physical trial PowerShell syntax', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    checks = @('app-only installer, paired idle capture and physical trial PowerShell syntax', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'diagnostic HID Feature report parser', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch

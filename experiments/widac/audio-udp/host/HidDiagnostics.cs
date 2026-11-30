@@ -14,6 +14,13 @@ internal static class HidDiagnostics
     private sealed record WindowSample(DateTimeOffset ObservedUtc, string Role, int Version,
         ushort Sequence, Dictionary<string, uint> Counters);
 
+    private sealed record FeatureProbeSample(
+        string Role, ushort Flags, uint StatusTaskCycles, uint NotMountedSkips,
+        uint NotReadySkips, uint ReportAttempts, uint ReportAccepted,
+        uint ReportRejected, uint ReportCompleted, uint ReportFailed,
+        uint LastLoopIntervalUs, uint MaxLoopIntervalUs,
+        uint LastReportAttemptMs, uint LastReportCompleteMs, uint UptimeMs);
+
     private static readonly string[] SourceCounterNames =
     [
         "txUsbFrames", "txRingDropped", "txSourceUnderflow", "txDatagrams", "txSendErrors",
@@ -26,6 +33,32 @@ internal static class HidDiagnostics
         "rxSequenceResyncs", "rxDatagrams", "rxBadDatagrams", "rxAccepted", "rxMissingPackets",
         "rxUsbUnderflow", "rxRingDropped", "rxSessionResets",
     ];
+
+    private const byte DiagnosticsFeatureReportId = 3;
+    private const int DiagnosticsFeatureReportBytes = 56;
+
+    private static uint ReadFeatureCounter(ReadOnlySpan<byte> payload, int index) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(4 + index * 4, 4));
+
+    private static FeatureProbeSample? ParseFeatureReport(ReadOnlySpan<byte> report)
+    {
+        if (report.Length < DiagnosticsFeatureReportBytes + 1 ||
+            report[0] != DiagnosticsFeatureReportId) return null;
+        var payload = report.Slice(1, DiagnosticsFeatureReportBytes);
+        var version = payload[0];
+        var roleCode = payload[1];
+        if (version != 1 || roleCode is not (1 or 2)) return null;
+        return new FeatureProbeSample(
+            roleCode == 1 ? "source" : "sink",
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]),
+            ReadFeatureCounter(payload, 0), ReadFeatureCounter(payload, 1),
+            ReadFeatureCounter(payload, 2), ReadFeatureCounter(payload, 3),
+            ReadFeatureCounter(payload, 4), ReadFeatureCounter(payload, 5),
+            ReadFeatureCounter(payload, 6), ReadFeatureCounter(payload, 7),
+            ReadFeatureCounter(payload, 8), ReadFeatureCounter(payload, 9),
+            ReadFeatureCounter(payload, 10), ReadFeatureCounter(payload, 11),
+            ReadFeatureCounter(payload, 12));
+    }
 
     private static WindowSample? ParseWindowSample(string line)
     {
@@ -156,23 +189,24 @@ internal static class HidDiagnostics
         elapsedSeconds,
         timeoutOrdinal,
         consecutiveTimeouts,
-        millisecondsSinceLastReport = lastReportUtc.HasValue
-            ? (double?)Math.Round((observedUtc - lastReportUtc.Value).TotalMilliseconds, 3)
+        millisecondsSinceLastReport = lastReportElapsedSeconds.HasValue
+            ? (double?)Math.Round((elapsedSeconds - lastReportElapsedSeconds.Value) * 1000.0, 3)
             : null,
         lastReportUtc,
         lastReportElapsedSeconds,
     };
 
     private static object MakeReadRecoveryRecord(DateTimeOffset observedUtc, double elapsedSeconds,
-        ushort reportSequence, int consecutiveTimeouts, DateTimeOffset? lastReportUtc) => new
+        ushort reportSequence, int consecutiveTimeouts, DateTimeOffset? lastReportUtc,
+        double? lastReportElapsedSeconds) => new
     {
         eventType = "read_recovered",
         observedUtc,
         elapsedSeconds,
         reportSequence,
         consecutiveTimeoutsBeforeRecovery = consecutiveTimeouts,
-        millisecondsSinceLastReport = lastReportUtc.HasValue
-            ? (double?)Math.Round((observedUtc - lastReportUtc.Value).TotalMilliseconds, 3)
+        millisecondsSinceLastReport = lastReportElapsedSeconds.HasValue
+            ? (double?)Math.Round((elapsedSeconds - lastReportElapsedSeconds.Value) * 1000.0, 3)
             : null,
         lastReportUtc,
     };
@@ -205,6 +239,19 @@ internal static class HidDiagnostics
         if (GetPayloadOffset(wrongId, wrongId.Length) >= 0)
             return SelfCheckFailure("Unexpected HID report ID was accepted.");
 
+        var featureReport = new byte[DiagnosticsFeatureReportBytes + 1];
+        featureReport[0] = DiagnosticsFeatureReportId;
+        featureReport[1] = 1;
+        featureReport[2] = 2;
+        BinaryPrimitives.WriteUInt16LittleEndian(featureReport.AsSpan(3), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(featureReport.AsSpan(5), 42);
+        BinaryPrimitives.WriteUInt32LittleEndian(featureReport.AsSpan(5 + 12 * 4), 123456);
+        var parsedFeature = ParseFeatureReport(featureReport);
+        if (parsedFeature is null || parsedFeature.Role != "sink" || parsedFeature.Flags != 3 ||
+            parsedFeature.StatusTaskCycles != 42 || parsedFeature.UptimeMs != 123456 ||
+            ParseFeatureReport(featureReport.AsSpan(1)) is not null)
+            return SelfCheckFailure("Diagnostic HID feature report parsing accepted an invalid layout or lost fields.");
+
         if (GetCaptureOutcome(50, 0, 0, 0) != "PASS" ||
             GetCaptureOutcome(0, 5, 0, 0) != "FAIL" ||
             GetCaptureOutcome(20, 1, 0, 0) != "FAIL" ||
@@ -223,7 +270,7 @@ internal static class HidDiagnostics
             return SelfCheckFailure("HID read timeout evidence omitted its timestamp or last-report interval.");
         var recoveryUtc = timeoutUtc.AddMilliseconds(225);
         using var recoveryEvent = JsonDocument.Parse(JsonSerializer.Serialize(MakeReadRecoveryRecord(
-            recoveryUtc, 1.325, 7, 1, previousReportUtc)));
+            recoveryUtc, 1.325, 7, 1, previousReportUtc, 0.1)));
         if (recoveryEvent.RootElement.GetProperty("eventType").GetString() != "read_recovered" ||
             recoveryEvent.RootElement.GetProperty("reportSequence").GetUInt16() != 7 ||
             recoveryEvent.RootElement.GetProperty("consecutiveTimeoutsBeforeRecovery").GetInt32() != 1 ||
@@ -285,6 +332,7 @@ internal static class HidDiagnostics
             timeoutsFail = true,
             timestampedTimeoutEventsChecked = true,
             readRecoveryEventsChecked = true,
+            featureReportParserChecked = true,
             sequenceGapsFail = true,
             timestampedCounterWindowWraparoundChecked = true,
             missingCounterWindowBoundaryInconclusive = true,
@@ -331,6 +379,161 @@ internal static class HidDiagnostics
             return 3;
         }
         return 0;
+    }
+
+    public static int ProbeFeature(string productContains, int seconds, int intervalMilliseconds,
+        string outputPath)
+    {
+        if (string.IsNullOrWhiteSpace(productContains) || seconds is < 1 or > 3600 ||
+            intervalMilliseconds is < 100 or > 60000) return 2;
+
+        var matches = DeviceList.Local.GetHidDevices(VendorId, ProductId)
+            .Where(d => (d.GetProductName() ?? "").Contains(productContains, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (matches.Length != 1)
+        {
+            Console.Error.WriteLine(JsonSerializer.Serialize(new
+            {
+                outcome = "NOT-RUN",
+                reason = "Expected one HID interface matching the role product name.",
+                productContains,
+                matches = matches.Select(d => new { product = d.GetProductName(), pathOmitted = true }),
+            }));
+            return 3;
+        }
+
+        var device = matches[0];
+        if (!device.TryOpen(out var stream))
+        {
+            Console.Error.WriteLine(JsonSerializer.Serialize(new
+            {
+                outcome = "NOT-RUN",
+                reason = "The selected HID feature interface could not be opened.",
+                product = device.GetProductName(),
+            }));
+            return 3;
+        }
+
+        var fullPath = Path.GetFullPath(outputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        using (stream)
+        using (var writer = new StreamWriter(new FileStream(fullPath, FileMode.Create,
+                   FileAccess.Write, FileShare.Read)))
+        {
+            var reportBuffer = new byte[Math.Max(DiagnosticsFeatureReportBytes + 1,
+                device.GetMaxFeatureReportLength())];
+            var startedUtc = DateTimeOffset.UtcNow;
+            var watch = Stopwatch.StartNew();
+            var reportCount = 0;
+            var readErrors = 0;
+            var malformedReports = 0;
+            FeatureProbeSample? firstSample = null;
+            FeatureProbeSample? lastSample = null;
+            while (watch.Elapsed < TimeSpan.FromSeconds(seconds))
+            {
+                var sampleStarted = watch.Elapsed;
+                var sampleUtc = DateTimeOffset.UtcNow;
+                var sampleElapsed = sampleStarted.TotalSeconds;
+                Array.Clear(reportBuffer);
+                reportBuffer[0] = DiagnosticsFeatureReportId;
+                try
+                {
+                    stream.GetFeature(reportBuffer);
+                    var sample = ParseFeatureReport(reportBuffer);
+                    if (sample is null)
+                    {
+                        malformedReports++;
+                        writer.WriteLine(JsonSerializer.Serialize(new
+                        {
+                            eventType = "feature_malformed",
+                            observedUtc = sampleUtc,
+                            elapsedSeconds = sampleElapsed,
+                            reportId = DiagnosticsFeatureReportId,
+                        }));
+                    }
+                    else
+                    {
+                        reportCount++;
+                        firstSample ??= sample;
+                        lastSample = sample;
+                        writer.WriteLine(JsonSerializer.Serialize(new
+                        {
+                            eventType = "feature_report",
+                            observedUtc = sampleUtc,
+                            elapsedSeconds = sampleElapsed,
+                            reportId = DiagnosticsFeatureReportId,
+                            reportVersion = 1,
+                            role = sample.Role,
+                            flags = sample.Flags,
+                            mounted = (sample.Flags & 1) != 0,
+                            hidReady = (sample.Flags & 2) != 0,
+                            statusTaskCycles = sample.StatusTaskCycles,
+                            notMountedSkips = sample.NotMountedSkips,
+                            notReadySkips = sample.NotReadySkips,
+                            reportAttempts = sample.ReportAttempts,
+                            reportAccepted = sample.ReportAccepted,
+                            reportRejected = sample.ReportRejected,
+                            reportCompleted = sample.ReportCompleted,
+                            reportFailed = sample.ReportFailed,
+                            lastLoopIntervalUs = sample.LastLoopIntervalUs,
+                            maxLoopIntervalUs = sample.MaxLoopIntervalUs,
+                            lastReportAttemptMs = sample.LastReportAttemptMs,
+                            lastReportCompleteMs = sample.LastReportCompleteMs,
+                            uptimeMs = sample.UptimeMs,
+                        }));
+                    }
+                }
+                catch (Exception exception)
+                {
+                    readErrors++;
+                    writer.WriteLine(JsonSerializer.Serialize(new
+                    {
+                        eventType = "feature_read_error",
+                        observedUtc = sampleUtc,
+                        elapsedSeconds = sampleElapsed,
+                        exceptionType = exception.GetType().Name,
+                    }));
+                }
+                writer.Flush();
+                var delay = intervalMilliseconds - (int)Math.Min(intervalMilliseconds,
+                    (watch.Elapsed - sampleStarted).TotalMilliseconds);
+                if (delay > 0) Thread.Sleep(delay);
+            }
+            watch.Stop();
+            var controlReadOutcome = readErrors != 0 || malformedReports != 0
+                ? "FAIL" : reportCount < 2 ? "INCONCLUSIVE" : "PASS";
+            uint CounterDelta(Func<FeatureProbeSample, uint> select) =>
+                firstSample is null || lastSample is null
+                    ? 0 : unchecked(select(lastSample) - select(firstSample));
+            var statusTaskCycleDelta = CounterDelta(sample => sample.StatusTaskCycles);
+            var acceptedDelta = CounterDelta(sample => sample.ReportAccepted);
+            var completedDelta = CounterDelta(sample => sample.ReportCompleted);
+            var summary = new
+            {
+                schema = "widac-hid-feature-probe-v1",
+                outcome = controlReadOutcome,
+                outcomeScope = "EP0 HID GET_FEATURE control requests only; not interrupt-IN delivery or audio continuity.",
+                product = device.GetProductName(),
+                serialOmitted = true,
+                devicePathOmitted = true,
+                startedUtc,
+                durationSeconds = watch.Elapsed.TotalSeconds,
+                intervalMilliseconds,
+                reportCount,
+                readErrors,
+                malformedReports,
+                statusTaskCycleDelta,
+                statusTaskProgressOutcome = firstSample is null || lastSample is null
+                    ? "INCONCLUSIVE" : statusTaskCycleDelta != 0 ? "PASS" : "FAIL",
+                reportAcceptedDelta = acceptedDelta,
+                reportCompletionDelta = completedDelta,
+                lastSampleFlags = lastSample?.Flags,
+                rawReportsPath = Path.GetFileName(fullPath),
+            };
+            writer.WriteLine(JsonSerializer.Serialize(new { summary }));
+            Console.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
+            return controlReadOutcome == "PASS" ? 0 : 4;
+        }
     }
 
     public static int Capture(string productContains, int seconds, string outputPath)
@@ -449,7 +652,8 @@ internal static class HidDiagnostics
                 if (consecutiveTimeouts != 0)
                 {
                     writer.WriteLine(JsonSerializer.Serialize(MakeReadRecoveryRecord(reportUtc,
-                        reportElapsedSeconds, sequence, consecutiveTimeouts, lastReportUtc)));
+                        reportElapsedSeconds, sequence, consecutiveTimeouts, lastReportUtc,
+                        lastReportElapsedSeconds)));
                 }
                 consecutiveTimeouts = 0;
                 lastReportUtc = reportUtc;
@@ -543,6 +747,7 @@ internal static class HidDiagnostics
                 serialOmitted = true,
                 devicePathOmitted = true,
                 startedUtc = startUtc,
+                stoppedUtc,
                 durationSeconds = watch.Elapsed.TotalSeconds,
                 statusReports = reportCount,
                 reportVersion,
@@ -552,7 +757,7 @@ internal static class HidDiagnostics
                 lastStatusUtc = lastReportUtc,
                 lastStatusElapsedSeconds = lastReportElapsedSeconds,
                 millisecondsSinceLastStatusAtStop = lastReportUtc.HasValue
-                    ? (double?)Math.Round((stoppedUtc - lastReportUtc.Value).TotalMilliseconds, 3)
+                    ? (double?)Math.Round((watch.Elapsed.TotalSeconds - lastReportElapsedSeconds!.Value) * 1000.0, 3)
                     : null,
                 malformedReports = malformedCount,
                 statusSequenceGaps = sequenceGaps,

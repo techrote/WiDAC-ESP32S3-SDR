@@ -40,6 +40,7 @@
 #define WIDAC_TX_TASK_PRIORITY 4
 #define WIDAC_REPORT_BYTES 56u
 #define WIDAC_STATUS_VERSION 2u
+#define WIDAC_HID_DIAGNOSTICS_VERSION 1u
 
 typedef struct {
     uint8_t version;
@@ -62,6 +63,28 @@ typedef struct {
 } __attribute__((packed)) widac_status_report_t;
 
 _Static_assert(sizeof(widac_status_report_t) == WIDAC_REPORT_BYTES, "WiDAC HID report size");
+
+typedef struct {
+    uint8_t version;
+    uint8_t role;
+    uint16_t flags;
+    uint32_t status_task_cycles;
+    uint32_t not_mounted_skips;
+    uint32_t not_ready_skips;
+    uint32_t report_attempts;
+    uint32_t report_accepted;
+    uint32_t report_rejected;
+    uint32_t report_completed;
+    uint32_t report_failed;
+    uint32_t last_loop_interval_us;
+    uint32_t max_loop_interval_us;
+    uint32_t last_report_attempt_ms;
+    uint32_t last_report_complete_ms;
+    uint32_t uptime_ms;
+} __attribute__((packed)) widac_hid_diagnostics_report_t;
+
+_Static_assert(sizeof(widac_hid_diagnostics_report_t) == WIDAC_REPORT_BYTES,
+               "WiDAC HID diagnostics report size");
 
 typedef struct {
     _Atomic uint32_t tx_usb_frames;
@@ -107,6 +130,21 @@ static _Atomic uint32_t s_rx_asrc_stream_generation;
 #endif
 static _Atomic int32_t s_asrc_correction_ppm;
 static _Atomic uint16_t s_hid_sequence;
+typedef struct {
+    _Atomic uint32_t status_task_cycles;
+    _Atomic uint32_t not_mounted_skips;
+    _Atomic uint32_t not_ready_skips;
+    _Atomic uint32_t report_attempts;
+    _Atomic uint32_t report_accepted;
+    _Atomic uint32_t report_rejected;
+    _Atomic uint32_t report_completed;
+    _Atomic uint32_t report_failed;
+    _Atomic uint32_t last_loop_interval_us;
+    _Atomic uint32_t max_loop_interval_us;
+    _Atomic uint32_t last_report_attempt_ms;
+    _Atomic uint32_t last_report_complete_ms;
+} widac_hid_diagnostics_stats_t;
+static widac_hid_diagnostics_stats_t s_hid_diagnostics;
 #if !WIDAC_ROLE_TX
 static _Atomic uint32_t s_last_rx_capture_ms;
 static _Atomic bool s_rx_stream_active;
@@ -122,6 +160,14 @@ static _Atomic bool s_tx_muted;
 static void add_counter(_Atomic uint32_t *counter, uint32_t value)
 {
     atomic_fetch_add_explicit(counter, value, memory_order_relaxed);
+}
+
+static void update_max_counter(_Atomic uint32_t *counter, uint32_t value)
+{
+    uint32_t previous = atomic_load_explicit(counter, memory_order_relaxed);
+    while (value > previous &&
+           !atomic_compare_exchange_weak_explicit(counter, &previous, value,
+               memory_order_relaxed, memory_order_relaxed)) { }
 }
 
 #if WIDAC_ROLE_TX
@@ -587,12 +633,91 @@ static widac_status_report_t make_status(void)
 static void status_task(void *context)
 {
     (void)context;
+    uint64_t previous_cycle_us = (uint64_t)esp_timer_get_time();
     for (;;) {
-        if (tud_mounted() && tud_hid_ready()) {
+        const uint64_t now_us = (uint64_t)esp_timer_get_time();
+        const uint32_t interval_us = (uint32_t)(now_us - previous_cycle_us);
+        previous_cycle_us = now_us;
+        atomic_store_explicit(&s_hid_diagnostics.last_loop_interval_us, interval_us,
+                              memory_order_relaxed);
+        update_max_counter(&s_hid_diagnostics.max_loop_interval_us, interval_us);
+        add_counter(&s_hid_diagnostics.status_task_cycles, 1);
+
+        const bool mounted = tud_mounted();
+        const bool ready = mounted && tud_hid_ready();
+        if (!mounted) {
+            add_counter(&s_hid_diagnostics.not_mounted_skips, 1);
+        } else if (!ready) {
+            add_counter(&s_hid_diagnostics.not_ready_skips, 1);
+        } else {
+            add_counter(&s_hid_diagnostics.report_attempts, 1);
+            atomic_store_explicit(&s_hid_diagnostics.last_report_attempt_ms,
+                (uint32_t)(now_us / 1000u), memory_order_relaxed);
             widac_status_report_t report = make_status();
-            (void)tud_hid_report(2, &report, sizeof(report));
+            if (tud_hid_report(2, &report, sizeof(report))) {
+                add_counter(&s_hid_diagnostics.report_accepted, 1);
+            } else {
+                add_counter(&s_hid_diagnostics.report_rejected, 1);
+            }
         }
         vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+static widac_hid_diagnostics_report_t make_hid_diagnostics_report(void)
+{
+    widac_hid_diagnostics_report_t report = {0};
+    const bool mounted = tud_mounted();
+    const bool ready = mounted && tud_hid_ready();
+    report.version = WIDAC_HID_DIAGNOSTICS_VERSION;
+    report.role = WIDAC_ROLE_TX ? 1u : 2u;
+    report.flags = (uint16_t)((mounted ? 1u : 0u) | (ready ? 2u : 0u));
+    report.status_task_cycles = atomic_load_explicit(&s_hid_diagnostics.status_task_cycles,
+                                                       memory_order_relaxed);
+    report.not_mounted_skips = atomic_load_explicit(&s_hid_diagnostics.not_mounted_skips,
+                                                      memory_order_relaxed);
+    report.not_ready_skips = atomic_load_explicit(&s_hid_diagnostics.not_ready_skips,
+                                                   memory_order_relaxed);
+    report.report_attempts = atomic_load_explicit(&s_hid_diagnostics.report_attempts,
+                                                   memory_order_relaxed);
+    report.report_accepted = atomic_load_explicit(&s_hid_diagnostics.report_accepted,
+                                                   memory_order_relaxed);
+    report.report_rejected = atomic_load_explicit(&s_hid_diagnostics.report_rejected,
+                                                   memory_order_relaxed);
+    report.report_completed = atomic_load_explicit(&s_hid_diagnostics.report_completed,
+                                                    memory_order_relaxed);
+    report.report_failed = atomic_load_explicit(&s_hid_diagnostics.report_failed,
+                                                memory_order_relaxed);
+    report.last_loop_interval_us = atomic_load_explicit(&s_hid_diagnostics.last_loop_interval_us,
+                                                          memory_order_relaxed);
+    report.max_loop_interval_us = atomic_load_explicit(&s_hid_diagnostics.max_loop_interval_us,
+                                                         memory_order_relaxed);
+    report.last_report_attempt_ms = atomic_load_explicit(&s_hid_diagnostics.last_report_attempt_ms,
+                                                           memory_order_relaxed);
+    report.last_report_complete_ms = atomic_load_explicit(&s_hid_diagnostics.last_report_complete_ms,
+                                                            memory_order_relaxed);
+    report.uptime_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+    return report;
+}
+
+void tud_hid_report_complete_cb(uint8_t instance, const uint8_t *report, uint16_t length)
+{
+    (void)instance;
+    if (report != NULL && length > 0 && report[0] == 2u) {
+        add_counter(&s_hid_diagnostics.report_completed, 1);
+        atomic_store_explicit(&s_hid_diagnostics.last_report_complete_ms,
+            (uint32_t)((uint64_t)esp_timer_get_time() / 1000u), memory_order_relaxed);
+    }
+}
+
+void tud_hid_report_failed_cb(uint8_t instance, hid_report_type_t report_type,
+                              const uint8_t *report, uint16_t transferred_bytes)
+{
+    (void)instance;
+    (void)transferred_bytes;
+    if (report_type == HID_REPORT_TYPE_INPUT && report != NULL &&
+        report[0] == 2u) {
+        add_counter(&s_hid_diagnostics.report_failed, 1);
     }
 }
 
@@ -600,6 +725,12 @@ uint16_t tud_hid_get_report_cb(uint8_t instance,uint8_t report_id,hid_report_typ
                                uint8_t *buffer,uint16_t requested)
 {
     (void)instance;
+    if(report_id==3&&report_type==HID_REPORT_TYPE_FEATURE&&requested>0) {
+        widac_hid_diagnostics_report_t report=make_hid_diagnostics_report();
+        uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
+        memcpy(buffer,&report,n);
+        return n;
+    }
     if(report_id!=2||report_type!=HID_REPORT_TYPE_INPUT||requested==0) return 0;
     widac_status_report_t report=make_status();
     uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
