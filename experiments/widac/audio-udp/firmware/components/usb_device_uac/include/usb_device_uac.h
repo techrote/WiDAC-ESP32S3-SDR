@@ -26,6 +26,13 @@ typedef enum {
 
 typedef void (*uac_stream_state_cb_t)(uac_stream_direction_t direction, bool active, void *cb_ctx);
 
+typedef enum {
+    UAC_DEVICE_BUS_MOUNTED,
+    UAC_DEVICE_BUS_UNMOUNTED,
+    UAC_DEVICE_BUS_SUSPENDED,
+    UAC_DEVICE_BUS_RESUMED,
+} uac_device_bus_event_t;
+
 /**
  * @brief USB UAC Device Config
  *
@@ -53,6 +60,13 @@ typedef struct  {
  *       - ESP_FAIL on failure
  */
 esp_err_t uac_device_init(uac_device_config_t *config);
+
+/**
+ * @brief Notify the component about TinyUSB mount, unmount, suspend or resume events.
+ *
+ * Composite applications that own TinyUSB's global callbacks should forward them here.
+ */
+void uac_device_notify_bus_event(uac_device_bus_event_t event);
 
 #ifdef __cplusplus
 }

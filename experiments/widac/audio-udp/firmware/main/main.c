@@ -18,6 +18,7 @@
 #include "lwip/ip4_addr.h"
 #include "lwip/sockets.h"
 #include "nvs_flash.h"
+#include "sdkconfig.h"
 #include "tusb.h"
 #include "usb_device_uac.h"
 
@@ -600,6 +601,30 @@ void tud_hid_set_report_cb(uint8_t instance,uint8_t report_id,hid_report_type_t 
 {
     (void)instance; (void)report_id; (void)report_type; (void)buffer; (void)length;
 }
+
+#if CONFIG_USB_DEVICE_UAC_AS_PART
+/* The composite application owns TinyUSB's global callbacks in AS_PART mode. */
+void tud_mount_cb(void)
+{
+    uac_device_notify_bus_event(UAC_DEVICE_BUS_MOUNTED);
+}
+
+void tud_umount_cb(void)
+{
+    uac_device_notify_bus_event(UAC_DEVICE_BUS_UNMOUNTED);
+}
+
+void tud_suspend_cb(bool remote_wakeup_en)
+{
+    (void)remote_wakeup_en;
+    uac_device_notify_bus_event(UAC_DEVICE_BUS_SUSPENDED);
+}
+
+void tud_resume_cb(void)
+{
+    uac_device_notify_bus_event(UAC_DEVICE_BUS_RESUMED);
+}
+#endif
 
 void app_main(void)
 {

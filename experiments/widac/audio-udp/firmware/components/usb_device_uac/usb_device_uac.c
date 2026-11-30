@@ -65,6 +65,9 @@ typedef struct {
     size_t mic_bytes_per_ms;
     bool spk_active;
     bool mic_active;
+    bool suspended;
+    bool resume_spk_active;
+    bool resume_mic_active;
 } uac_device_t;
 
 static uac_device_t *s_uac_device = NULL;
@@ -76,6 +79,60 @@ static void notify_stream_state(uac_stream_direction_t direction, bool active)
 {
     if (s_uac_device != NULL && s_uac_device->user_cfg.stream_state_cb != NULL) {
         s_uac_device->user_cfg.stream_state_cb(direction, active, s_uac_device->user_cfg.cb_ctx);
+    }
+}
+
+void uac_device_notify_bus_event(uac_device_bus_event_t event)
+{
+    if (s_uac_device == NULL) {
+        return;
+    }
+
+    switch (event) {
+    case UAC_DEVICE_BUS_MOUNTED:
+    case UAC_DEVICE_BUS_UNMOUNTED:
+        s_uac_device->suspended = false;
+        s_uac_device->resume_spk_active = false;
+        s_uac_device->resume_mic_active = false;
+        s_uac_device->spk_active = false;
+        s_uac_device->mic_active = false;
+        notify_stream_state(UAC_STREAM_PLAYBACK, false);
+        notify_stream_state(UAC_STREAM_CAPTURE, false);
+        ESP_LOGI(TAG, event == UAC_DEVICE_BUS_MOUNTED ? "USB mounted" : "USB unmounted");
+        break;
+    case UAC_DEVICE_BUS_SUSPENDED:
+        if (!s_uac_device->suspended) {
+            s_uac_device->resume_spk_active = s_uac_device->spk_active;
+            s_uac_device->resume_mic_active = s_uac_device->mic_active;
+            s_uac_device->spk_active = false;
+            s_uac_device->mic_active = false;
+            s_uac_device->suspended = true;
+            notify_stream_state(UAC_STREAM_PLAYBACK, false);
+            notify_stream_state(UAC_STREAM_CAPTURE, false);
+            ESP_LOGI(TAG, "USB suspended");
+        }
+        break;
+    case UAC_DEVICE_BUS_RESUMED:
+        if (s_uac_device->suspended) {
+            s_uac_device->suspended = false;
+            s_uac_device->spk_active = s_uac_device->resume_spk_active;
+            s_uac_device->mic_active = s_uac_device->resume_mic_active;
+            s_uac_device->resume_spk_active = false;
+            s_uac_device->resume_mic_active = false;
+            if (s_uac_device->spk_active) {
+                notify_stream_state(UAC_STREAM_PLAYBACK, true);
+                xTaskNotifyGive(s_uac_device->spk_task_handle);
+            }
+            if (s_uac_device->mic_active) {
+                notify_stream_state(UAC_STREAM_CAPTURE, true);
+                xTaskNotifyGive(s_uac_device->mic_task_handle);
+            }
+            ESP_LOGI(TAG, "USB resumed");
+        }
+        break;
+    default:
+        ESP_LOGW(TAG, "Unknown USB bus event: %d", (int)event);
+        break;
     }
 }
 
@@ -104,21 +161,13 @@ static void tusb_device_task(void *arg)
 // Invoked when device is mounted
 void tud_mount_cb(void)
 {
-    s_uac_device->spk_active = false;
-    s_uac_device->mic_active = false;
-    notify_stream_state(UAC_STREAM_PLAYBACK, false);
-    notify_stream_state(UAC_STREAM_CAPTURE, false);
-    ESP_LOGI(TAG, "USB mounted");
+    uac_device_notify_bus_event(UAC_DEVICE_BUS_MOUNTED);
 }
 
 // Invoked when device is unmounted
 void tud_umount_cb(void)
 {
-    s_uac_device->spk_active = false;
-    s_uac_device->mic_active = false;
-    notify_stream_state(UAC_STREAM_PLAYBACK, false);
-    notify_stream_state(UAC_STREAM_CAPTURE, false);
-    ESP_LOGI(TAG, "USB unmounted");
+    uac_device_notify_bus_event(UAC_DEVICE_BUS_UNMOUNTED);
 }
 
 // Invoked when usb bus is suspended
@@ -127,17 +176,13 @@ void tud_umount_cb(void)
 void tud_suspend_cb(bool remote_wakeup_en)
 {
     (void)remote_wakeup_en;
-    s_uac_device->spk_active = false;
-    s_uac_device->mic_active = false;
-    notify_stream_state(UAC_STREAM_PLAYBACK, false);
-    notify_stream_state(UAC_STREAM_CAPTURE, false);
-    ESP_LOGI(TAG, "USB suspended");
+    uac_device_notify_bus_event(UAC_DEVICE_BUS_SUSPENDED);
 }
 
 // Invoked when usb bus is resumed
 void tud_resume_cb(void)
 {
-    ESP_LOGI(TAG, "USB resumed");
+    uac_device_notify_bus_event(UAC_DEVICE_BUS_RESUMED);
 }
 #endif
 
@@ -332,6 +377,7 @@ bool tud_audio_set_itf_close_EP_cb(uint8_t rhport, tusb_control_request_t const 
         TU_LOG2("Speaker interface closed");
         s_uac_device->spk_data_size = 0;
         s_uac_device->spk_active = false;
+        s_uac_device->resume_spk_active = false;
         notify_stream_state(UAC_STREAM_PLAYBACK, false);
     }
 #endif
@@ -341,6 +387,7 @@ bool tud_audio_set_itf_close_EP_cb(uint8_t rhport, tusb_control_request_t const 
         TU_LOG2("Microphone interface closed");
         s_uac_device->mic_data_size = 0;
         s_uac_device->mic_active = false;
+        s_uac_device->resume_mic_active = false;
         notify_stream_state(UAC_STREAM_CAPTURE, false);
     }
 #endif
@@ -361,6 +408,7 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
         s_uac_device->spk_data_size = 0;
         s_uac_device->spk_resolution = spk_resolutions_per_format[alt - 1];
         s_uac_device->spk_active = true;
+        s_uac_device->resume_spk_active = true;
         notify_stream_state(UAC_STREAM_PLAYBACK, true);
         s_uac_device->spk_bytes_per_ms = s_uac_device->current_sample_rate / 1000 * SPEAK_CHANNEL_NUM * CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_RX;
         xTaskNotifyGive(s_uac_device->spk_task_handle);
@@ -374,6 +422,7 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
         s_uac_device->mic_data_size = 0;
         s_uac_device->mic_resolution = mic_resolutions_per_format[alt - 1];
         s_uac_device->mic_active = true;
+        s_uac_device->resume_mic_active = true;
         notify_stream_state(UAC_STREAM_CAPTURE, true);
         s_uac_device->mic_bytes_per_ms = s_uac_device->current_sample_rate / 1000 * MIC_CHANNEL_NUM * CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_TX;
         // Prefill to the flow-control setpoint (depth/2): the controller only
@@ -535,6 +584,7 @@ esp_err_t uac_device_init(uac_device_config_t *config)
     s_uac_device->user_cfg.cb_ctx = config->cb_ctx;
     s_uac_device->user_cfg.set_mute_cb = config->set_mute_cb;
     s_uac_device->user_cfg.set_volume_cb = config->set_volume_cb;
+    s_uac_device->user_cfg.stream_state_cb = config->stream_state_cb;
     s_uac_device->current_sample_rate = DEFAULT_SAMPLE_RATE;
     s_uac_device->mic_buf_write = s_uac_device->mic_buf1;
     s_uac_device->mic_buf_read = s_uac_device->mic_buf2;

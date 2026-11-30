@@ -1,0 +1,48 @@
+{
+  "schema": "widac-paired-idle-archive-receipt-v1",
+  "evidenceId": "r9-rx-idle-with-r8-tx-60s-20261130",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 38300,
+  "archiveSha256": "d7da77dc4084808289bfa94c0465281a7c61c072cfcedeca1b613a4ddc203a74",
+  "outcome": "PASS",
+  "sourceFirmwareSha256": "4fd24750190b90ef59abc64556828c1e45ef6955b4f02395bc1e60db86f48290",
+  "sinkFirmwareSha256": "77b59aeff50e006e9bfa44f0cae5089041e734f97cc21a950bf9dc0465968466",
+  "files": [
+    {
+      "name": "paired-idle-receipt.json",
+      "sizeBytes": 2531,
+      "sha256": "480f18dd354e0ec8ba4b71accba12df8d48fe36442faaf0c9fd2b11ca8612965"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 331862,
+      "sha256": "05f23bf2a8e75d3d86934a672936e5d84e5cd3af595d1d1632ad74b6b0e3a4d4"
+    },
+    {
+      "name": "sink-summary.json",
+      "sizeBytes": 795,
+      "sha256": "0c77ca91ad4d9bea181421fb97ab1efda4249ee44c1e97421e89bbd1ff14c8e0"
+    },
+    {
+      "name": "sink.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 343591,
+      "sha256": "5524287d791d6c313a4b99f4442d3e5cb507c2092e8529589790fbd6772c3e0c"
+    },
+    {
+      "name": "source-summary.json",
+      "sizeBytes": 797,
+      "sha256": "572ef92dc8692f1cd38766d9607f0a424ada98b80c4035a3e43bd10834c53d2b"
+    },
+    {
+      "name": "source.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r9-rx-idle-with-r8-tx-60s-20261130.zip"
+}

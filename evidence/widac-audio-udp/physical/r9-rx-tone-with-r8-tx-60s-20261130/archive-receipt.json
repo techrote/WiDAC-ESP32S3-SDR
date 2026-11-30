@@ -1,0 +1,84 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r9-rx-tone-with-r8-tx-60s-20261130",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 4352345,
+  "archiveSha256": "485f510b00d8cd8ae01f365265c042a35e02b6098e097ffe55a314cc753aea9e",
+  "sourceFirmwareSha256": "4fd24750190b90ef59abc64556828c1e45ef6955b4f02395bc1e60db86f48290",
+  "sinkFirmwareSha256": "77b59aeff50e006e9bfa44f0cae5089041e734f97cc21a950bf9dc0465968466",
+  "trialOutcome": "FAIL",
+  "signalAssessment": "FAIL",
+  "files": [
+    {
+      "name": "source-tone.wav",
+      "sizeBytes": 13440046,
+      "sha256": "7609fb06f3289cefc51ad9f6a8ff7845c0d91fca1a82667bf0af9e055d37d114"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 11527726,
+      "sha256": "d04f8dc5c41808d4515437fe6cfd55583d157051da973e6138dd527fd75a85fd"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 462,
+      "sha256": "6edca0d5ad4d0048e1be0f1dd964aca42240310088c5d91c9c4b218b654c797a"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3371,
+      "sha256": "4a3216ae0d848e95e7dd6c7c0e96dfa769f9ec6c8146834da70868786e69daba"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 6545,
+      "sha256": "bc5932f1d58cf3203d073919cbd5c6821958813bcf8fb9dcdfda869dacda3cc6"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 426469,
+      "sha256": "0e48bb1e62d0ba8f8e757ba3391001367bdec85ffaa80d8ea1d06ce3857df2ca"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 413500,
+      "sha256": "231c9ef6ee0d994fb329e1d6472f2f818da45c1360e9da6ee156f2fd8f952921"
+    },
+    {
+      "name": "source-hid.stdout.json",
+      "sizeBytes": 806,
+      "sha256": "e3e7e074cfbbf7127e91eeec66974332e74b57dc8fd026c66a7301bd57b5f1e8"
+    },
+    {
+      "name": "sink-hid.stdout.json",
+      "sizeBytes": 800,
+      "sha256": "215d6a6954f0b21a54b2bb0910bd50b8b6cf1f4b83241ccc40f72d12ec2d0616"
+    },
+    {
+      "name": "player.stdout.json",
+      "sizeBytes": 442,
+      "sha256": "f12cc6066d6257c2af0ae120808d9d290c4242b8c7b52a6cf79be42b57b8dee4"
+    },
+    {
+      "name": "capture.stdout.json",
+      "sizeBytes": 3373,
+      "sha256": "50f3ee2ff64c47b66f03c9a39a5272f5ff4fbc2358595df7d8d47bebd4ea511b"
+    },
+    {
+      "name": "tone-analysis.json",
+      "sizeBytes": 1571,
+      "sha256": "29ba68ba1a88e78377ddf4c8362a51f62d4eb260c728ebd44be95d61c0ae136f"
+    },
+    {
+      "name": "tone-stream-assessment.json",
+      "sizeBytes": 240411,
+      "sha256": "df65fc50c4bf9e633cb1580abd81530fcc2776bdb3f6bc7e4cf86972d10b7f9f"
+    }
+  ],
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r9-rx-tone-with-r8-tx-60s-20261130.zip"
+}

@@ -6,11 +6,19 @@ at `components/usb/usb_device_uac`. The pinned registry package hash in the
 original firmware lock was
 `68911d8cf5412a6620bcfe846ab97fdaecaa0718e31dbdbef87fa9e0b6fb5e26`.
 
-The only functional changes are an optional application callback reporting
-UAC playback and capture alternate-setting activation/deactivation, including
-USB mount, unmount, and suspend transitions. WiDAC uses these events to own
-audio-ring lifecycle; TinyUSB remains pinned to Espressif 0.19.0~3. The
-upstream license and source files are retained alongside this note.
+The WiDAC fork adds an optional application callback for UAC playback and
+capture alternate-setting activation/deactivation, plus a bus-event forwarding
+API for applications that own TinyUSB's global callbacks in composite
+(`CONFIG_USB_DEVICE_UAC_AS_PART`) mode. The application must receive the
+callback from `uac_device_config_t`; initialization copies it into the stored
+configuration. Mount, unmount, suspend, and resume update stream state and
+forward transitions to the application. WiDAC uses these events to own its
+audio-ring lifecycle; TinyUSB remains pinned to Espressif 0.19.0~3. The R9
+physical duplex trial exposed that the callback was not copied and that the
+composite application did not forward bus events. R9 therefore remains a
+failed physical artifact; the corrected behavior requires a new build and
+physical requalification. The upstream license and source files are retained
+alongside this note.
 
 The firmware build receipt hashes this source as part of the specimen tree.
 Do not replace it with the registry component without porting the callback
