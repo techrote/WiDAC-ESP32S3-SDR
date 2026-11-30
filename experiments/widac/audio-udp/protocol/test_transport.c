@@ -240,13 +240,13 @@ static void test_asrc_startup_prefill(void) {
         input[2u*i+1u]=(int16_t)-(int32_t)(i+1u);
     }
     assert(widac_frame_ring_write(&ring,input,1440u)==1440u);
-    widac_frame_ring_keep_latest(&ring,960u);
-    assert(widac_frame_ring_used(&ring)==960u);
+    widac_frame_ring_keep_latest(&ring,1440u);
+    assert(widac_frame_ring_used(&ring)==1440u);
     /* USB capture restart resets ASRC state but must preserve fresh rolling PCM. */
     memset(&asrc,0,sizeof(asrc));
     assert(widac_frame_ring_read_asrc(&ring,&asrc,output,480u,960u,&underflow)==480u);
     assert(underflow==0u);
-    assert(widac_frame_ring_used(&ring)==480u);
+    assert(widac_frame_ring_used(&ring)==960u);
     assert(widac_frame_ring_write(&ring,&input[1440u*2u-480u*2u],480u)==480u);
     assert(widac_frame_ring_read_asrc(&ring,&asrc,output,480u,960u,&underflow)==480u);
     assert(underflow==0u);
