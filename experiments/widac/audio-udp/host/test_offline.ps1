@@ -71,6 +71,39 @@ if ($initialUnderflow.disposition -ne 'ACCEPTED-STARTUP-EVENT' -or
 $scratch = Join-Path $env:TEMP ('widac-offline-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 
+$prefillAccepted = Get-FirmwareStartupPrefillDisposition 960 0 960 0 960
+$hardUnderflowFailed = Get-FirmwareStartupPrefillDisposition 960 0 480 480 960
+$prefillLimitFailed = Get-FirmwareStartupPrefillDisposition 1440 0 1440 0 960
+$steadyPrefillFailed = Get-FirmwareStartupPrefillDisposition 960 480 960 0 960
+$inconsistentPrefillFailed = Get-FirmwareStartupPrefillDisposition 961 0 960 0 960
+if ($prefillAccepted.disposition -ne 'ACCEPTED-STARTUP-PREFILL' -or
+    $hardUnderflowFailed.disposition -ne 'FAIL' -or $prefillLimitFailed.disposition -ne 'FAIL' -or
+    $steadyPrefillFailed.disposition -ne 'FAIL' -or $inconsistentPrefillFailed.disposition -ne 'FAIL') {
+    throw 'ASRC startup prefill policy accepted hard underflow, excess prefill, steady-state silence, or inconsistent counters.'
+}
+
+$startupDiagnosticsLog = Join-Path $scratch 'startup-diagnostics.jsonl'
+$sampleStart = [DateTimeOffset]::Parse('2026-01-01T00:00:00.900Z')
+$sampleMiddle = [DateTimeOffset]::Parse('2026-01-01T00:00:01.200Z')
+$sampleEnd = [DateTimeOffset]::Parse('2026-01-01T00:00:01.600Z')
+$startupSamples = @(
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleStart; elapsedSeconds=0.9; role='sink'; uptimeMs=900; prefillWaitFrames=4294967290; prefillWaitEvents=4294967295; hardUnderflowFrames=0; hardUnderflowEvents=0; targetFrames=960; callbackFrames=480 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleMiddle; elapsedSeconds=1.2; role='sink'; uptimeMs=1200; prefillWaitFrames=4294967290; prefillWaitEvents=4294967295; hardUnderflowFrames=0; hardUnderflowEvents=0; targetFrames=960; callbackFrames=480 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleEnd; elapsedSeconds=1.6; role='sink'; uptimeMs=1600; prefillWaitFrames=954; prefillWaitEvents=1; hardUnderflowFrames=0; hardUnderflowEvents=0; targetFrames=960; callbackFrames=480 }
+)
+[IO.File]::WriteAllLines($startupDiagnosticsLog, @($startupSamples | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$startupWindow = Get-AudioStartupDiagnosticsWindow -LogPath $startupDiagnosticsLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+$missingStartupBoundary = Get-AudioStartupDiagnosticsWindow -LogPath $startupDiagnosticsLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.700Z'))
+if ($startupWindow.outcome -ne 'PASS' -or $startupWindow.prefillWaitFrames -ne 960 -or
+    $startupWindow.prefillWaitEvents -ne 2 -or $startupWindow.hardUnderflowFrames -ne 0 -or
+    $missingStartupBoundary.outcome -ne 'INCONCLUSIVE') {
+    throw 'ASRC startup diagnostic window failed boundary, wraparound, or missing-boundary checks.'
+}
+
 function Invoke-JsonTool([string]$dll, [string[]]$arguments, [int]$expectedExit = 0) {
     $lines = & dotnet $dll @arguments
     $actualExit = $LASTEXITCODE
@@ -175,7 +208,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     !$hidChecks.featureReportParserChecked -or !$hidChecks.featureCapabilitySelectionChecked -or !$hidChecks.pnpInstanceMatchingChecked -or
     !$hidChecks.wifiDiagnosticsFeatureFieldsChecked -or !$hidChecks.wifiIdentifierPseudonymizationChecked -or
     !$hidChecks.wifiFeatureReport4CapabilityChecked -or !$hidChecks.wifiFeatureOutcomeGatingChecked -or
-    !$hidChecks.audioDiagnosticsFeatureFieldsChecked -or
+    !$hidChecks.audioDiagnosticsFeatureFieldsChecked -or !$hidChecks.audioStartupClassificationFeatureFieldsChecked -or
     !$hidChecks.timestampedCounterWindowWraparoundChecked -or !$hidChecks.missingCounterWindowBoundaryInconclusive -or
     !$hidChecks.statusSequenceGapInWindowInconclusive) {
     throw 'HID v1/v2 report parsing self-check failed.'
@@ -193,7 +226,7 @@ if ($LASTEXITCODE -ne 0) { throw 'The HID report descriptor regression test fail
     outcome = 'PASS'
     hardwareAccessed = $false
     hidReportDescriptorChecked = $true
-    checks = @('app-only installer, paired idle capture, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'single 480-frame firmware startup underflow allowance rejects excess and steady-state loss', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    checks = @('app-only installer, paired idle capture, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'ASRC prefill silence is separated from hard underflow and bounded by the 960-frame target', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch

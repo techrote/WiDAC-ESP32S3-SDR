@@ -357,12 +357,20 @@ $audioDiagnosticsOutcome = if (!$CaptureAudioDiagnostics) {
 } else {
     [string]$sinkFeatureStatus.audioDiagnosticsOutcome
 }
+$audioStartupDiagnosticsOutcome = if (!$CaptureAudioDiagnostics) {
+    'NOT-RUN'
+} elseif ($null -eq $sinkFeatureStatus) {
+    'INCONCLUSIVE'
+} else {
+    [string]$sinkFeatureStatus.audioStartupDiagnosticsOutcome
+}
 $sourceCounters = $sourceStatus.counterDeltas
 $sinkCounters = $sinkStatus.counterDeltas
 $sourceWindow = $null
 $sinkWindow = $null
 $sourceSteadyStateWindow = $null
 $sinkSteadyStateWindow = $null
+$audioStartupDiagnosticsWindow = $null
 $steadyStateWarmupMs = 250
 if ($null -ne $captureReport -and $captureReport.streamStartedUtc -and $captureReport.streamStoppedUtc) {
     $startUtc = ([DateTimeOffset]$captureReport.streamStartedUtc).ToUniversalTime().ToString('o')
@@ -376,6 +384,11 @@ if ($null -ne $captureReport -and $captureReport.streamStartedUtc -and $captureR
     if ($LASTEXITCODE -in @(0,4)) { try { $sourceSteadyStateWindow = ($sourceSteadyLines -join "`n") | ConvertFrom-Json } catch {} }
     $sinkSteadyLines = & dotnet $player --hid-window --log $sinkHidPath --start-utc $steadyStartUtc --end-utc $endUtc
     if ($LASTEXITCODE -in @(0,4)) { try { $sinkSteadyStateWindow = ($sinkSteadyLines -join "`n") | ConvertFrom-Json } catch {} }
+    if ($CaptureAudioDiagnostics -and $audioStartupDiagnosticsOutcome -eq 'PASS') {
+        $audioStartupDiagnosticsWindow = Get-AudioStartupDiagnosticsWindow -LogPath $sinkFeaturePath `
+            -StartUtc ([DateTimeOffset]$captureReport.streamStartedUtc) `
+            -EndUtc ([DateTimeOffset]$captureReport.streamStoppedUtc)
+    }
 }
 $sourceWindowCounters = $sourceWindow.counterDeltas
 $sinkWindowCounters = $sinkWindow.counterDeltas
@@ -384,9 +397,26 @@ $sinkSteadyCounters = $sinkSteadyStateWindow.counterDeltas
 $sourceStartupUnderflow = if ($null -ne $sourceWindowCounters -and $null -ne $sourceSteadyCounters) {
     Get-FirmwareStartupUnderflowDisposition $sourceWindowCounters.txSourceUnderflow $sourceSteadyCounters.txSourceUnderflow
 } else { [ordered]@{ disposition = 'INCONCLUSIVE'; fullWindowFrames = $null; steadyStateFrames = $null; allowanceFrames = 480 } }
-$sinkStartupUnderflow = if ($null -ne $sinkWindowCounters -and $null -ne $sinkSteadyCounters) {
+$sinkStartupUnderflow = if ($null -ne $sinkWindowCounters -and $null -ne $sinkSteadyCounters -and
+    $CaptureAudioDiagnostics -and $audioStartupDiagnosticsOutcome -eq 'PASS' -and
+    $null -ne $audioStartupDiagnosticsWindow -and $audioStartupDiagnosticsWindow.outcome -eq 'PASS') {
+    Get-FirmwareStartupPrefillDisposition `
+        $sinkWindowCounters.rxUsbUnderflow `
+        $sinkSteadyCounters.rxUsbUnderflow `
+        $audioStartupDiagnosticsWindow.prefillWaitFrames `
+        $audioStartupDiagnosticsWindow.hardUnderflowFrames `
+        $audioStartupDiagnosticsWindow.targetFrames
+} elseif ($null -ne $sinkWindowCounters -and $null -ne $sinkSteadyCounters -and
+    (!$CaptureAudioDiagnostics -or $audioStartupDiagnosticsOutcome -eq 'NOT-SUPPORTED')) {
     Get-FirmwareStartupUnderflowDisposition $sinkWindowCounters.rxUsbUnderflow $sinkSteadyCounters.rxUsbUnderflow
-} else { [ordered]@{ disposition = 'INCONCLUSIVE'; fullWindowFrames = $null; steadyStateFrames = $null; allowanceFrames = 480 } }
+} else {
+    [ordered]@{
+        disposition = 'INCONCLUSIVE'
+        fullWindowFrames = if ($null -ne $sinkWindowCounters) { $sinkWindowCounters.rxUsbUnderflow } else { $null }
+        steadyStateFrames = if ($null -ne $sinkSteadyCounters) { $sinkSteadyCounters.rxUsbUnderflow } else { $null }
+        reason = if ($null -eq $audioStartupDiagnosticsWindow) { 'audio_startup_diagnostics_missing' } else { $audioStartupDiagnosticsWindow.outcome }
+    }
+}
 $sourceClean = $null -ne $sourceWindowCounters -and $sourceWindow.outcome -eq 'PASS' -and
     $sourceStatus.outcome -eq 'PASS' -and $sourceStatus.role -eq 'source' -and
     $sourceStatus.reportVersion -eq 2 -and $sourceCounters.txPeerAssociated -and $sourceWindowCounters.txDatagrams -gt 0 -and
@@ -398,7 +428,7 @@ $sinkClean = $null -ne $sinkWindowCounters -and $sinkWindow.outcome -eq 'PASS' -
     $sinkStatus.outcome -eq 'PASS' -and $sinkStatus.role -eq 'sink' -and $sinkStatus.reportVersion -eq 2 -and
     $sinkWindowCounters.rxDatagrams -gt 0 -and $sinkWindowCounters.rxAccepted -gt 0 -and
     $sinkWindowCounters.rxBadDatagrams -eq 0 -and $sinkWindowCounters.rxMissingPackets -eq 0 -and
-    $sinkStartupUnderflow.disposition -in @('NOT-OBSERVED','ACCEPTED-STARTUP-EVENT') -and $sinkWindowCounters.rxRingDropped -eq 0 -and
+    $sinkStartupUnderflow.disposition -in @('NOT-OBSERVED','ACCEPTED-STARTUP-EVENT','ACCEPTED-STARTUP-PREFILL') -and $sinkWindowCounters.rxRingDropped -eq 0 -and
     $sinkWindowCounters.rxFuturePackets -eq 0 -and $sinkWindowCounters.rxStalePackets -eq 0 -and
     $sinkWindowCounters.rxDuplicatePackets -eq 0 -and $sinkWindowCounters.rxFrameDiscontinuities -eq 0 -and
     $sinkWindowCounters.rxSequenceResyncs -eq 0 -and $sinkWindowCounters.rxSessionResets -eq 0
@@ -476,6 +506,10 @@ $receipt = [ordered]@{
     audioDiagnosticsOutcome = $audioDiagnosticsOutcome
     audioDiagnosticsReportCount = $sinkFeatureStatus.audioDiagnosticsReportCount
     audioDiagnosticsLastSample = $sinkFeatureStatus.audioDiagnosticsLastSample
+    audioStartupDiagnosticsOutcome = $audioStartupDiagnosticsOutcome
+    audioStartupDiagnosticsFirstSample = $sinkFeatureStatus.audioStartupDiagnosticsFirstSample
+    audioStartupDiagnosticsLastSample = $sinkFeatureStatus.audioStartupDiagnosticsLastSample
+    audioStartupDiagnosticsWindow = $audioStartupDiagnosticsWindow
     wifiDiagnosticsOutcome = $wifiDiagnosticsOutcome
     sourceWifiDiagnosticsFeatureVerified = [bool]$sourceWifiFeatureVerified
     sinkWifiDiagnosticsFeatureVerified = [bool]$sinkWifiFeatureVerified
@@ -524,7 +558,12 @@ $receipt = [ordered]@{
     firmwareStartupEvents = [ordered]@{
         sourceUnderflow = $sourceStartupUnderflow
         sinkUsbUnderflow = $sinkStartupUnderflow
-        rule = 'At most one 480-frame callback underflow is accepted only when the full-window count is within allowance and the post-250-ms count is zero. Raw full and steady-state counts remain visible.'
+        rawUnderflowFramesRemainVisible = $true
+        rule = if ($sinkStartupUnderflow.disposition -eq 'ACCEPTED-STARTUP-PREFILL') {
+            'The fixed 48 kHz profile may report up to its 960-frame ASRC target as startup prefill silence when report 6 classifies all those frames as unprimed-wait, hard underflow is zero, the total matches the independent status counter, and the post-250-ms underflow window is zero. Tone, host continuity, Wi-Fi and packet integrity gates still apply.'
+        } else {
+            'Legacy profiles may accept at most one 480-frame callback underflow only when the full-window count is within allowance and the post-250-ms count is zero; profiles with report 6 separate ASRC prefill from hard underflow. Raw full and steady-state counts remain visible.'
+        }
     }
     sourceCountersClean = [bool]$sourceClean
     sinkCountersClean = [bool]$sinkClean

@@ -160,6 +160,31 @@ _Static_assert(sizeof(widac_audio_diagnostics_report_t) == WIDAC_REPORT_BYTES,
                "WiDAC audio diagnostics report size");
 
 typedef struct {
+    uint8_t version;
+    uint8_t role;
+    uint16_t flags;
+    uint32_t uptime_ms;
+    uint32_t prefill_wait_frames;
+    uint32_t prefill_wait_events;
+    uint32_t hard_underflow_frames;
+    uint32_t hard_underflow_events;
+    uint32_t last_prefill_uptime_ms;
+    uint32_t last_hard_underflow_uptime_ms;
+    uint16_t last_prefill_available_frames;
+    uint16_t last_hard_underflow_available_frames;
+    uint16_t last_prefill_missing_frames;
+    uint16_t last_hard_underflow_missing_frames;
+    uint16_t target_frames;
+    uint16_t callback_frames;
+    uint16_t ring_current_frames;
+    uint16_t jitter_current_packets;
+    uint8_t reserved[8];
+} __attribute__((packed)) widac_audio_startup_diagnostics_report_t;
+
+_Static_assert(sizeof(widac_audio_startup_diagnostics_report_t) == WIDAC_REPORT_BYTES,
+               "WiDAC audio startup diagnostics report size");
+
+typedef struct {
     _Atomic uint32_t tx_usb_frames;
     _Atomic uint32_t tx_ring_dropped;
     _Atomic uint32_t tx_source_underflow;
@@ -238,6 +263,16 @@ static _Atomic uint32_t s_rx_last_packet_time_us;
 static _Atomic uint32_t s_rx_packet_last_interarrival_us;
 static _Atomic uint32_t s_rx_packet_max_interarrival_us;
 static _Atomic uint32_t s_rx_underflow_event_count;
+static _Atomic uint32_t s_rx_prefill_wait_frames;
+static _Atomic uint32_t s_rx_prefill_wait_events;
+static _Atomic uint32_t s_rx_prefill_last_uptime_ms;
+static _Atomic uint32_t s_rx_prefill_last_available_frames;
+static _Atomic uint32_t s_rx_prefill_last_missing_frames;
+static _Atomic uint32_t s_rx_hard_underflow_frames;
+static _Atomic uint32_t s_rx_hard_underflow_events;
+static _Atomic uint32_t s_rx_hard_underflow_last_uptime_ms;
+static _Atomic uint32_t s_rx_hard_underflow_last_available_frames;
+static _Atomic uint32_t s_rx_hard_underflow_last_missing_frames;
 static _Atomic uint32_t s_rx_last_underflow_uptime_ms;
 static _Atomic uint32_t s_rx_last_underflow_available_frames;
 static _Atomic uint32_t s_rx_last_underflow_callback_frames;
@@ -322,6 +357,31 @@ static void record_rx_callback(uint32_t started_us, uint32_t frames,
         atomic_store_explicit(&s_rx_last_underflow_reason, reason, memory_order_relaxed);
     }
 }
+
+static void record_rx_underflow_class(bool prefill_wait, uint32_t available_frames,
+                                      uint32_t missing_frames)
+{
+    if (missing_frames == 0) return;
+    const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+    if (prefill_wait) {
+        add_counter(&s_rx_prefill_wait_frames, missing_frames);
+        add_counter(&s_rx_prefill_wait_events, 1);
+        atomic_store_explicit(&s_rx_prefill_last_uptime_ms, now_ms, memory_order_relaxed);
+        atomic_store_explicit(&s_rx_prefill_last_available_frames, available_frames,
+                              memory_order_relaxed);
+        atomic_store_explicit(&s_rx_prefill_last_missing_frames, missing_frames,
+                              memory_order_relaxed);
+    } else {
+        add_counter(&s_rx_hard_underflow_frames, missing_frames);
+        add_counter(&s_rx_hard_underflow_events, 1);
+        atomic_store_explicit(&s_rx_hard_underflow_last_uptime_ms, now_ms,
+                              memory_order_relaxed);
+        atomic_store_explicit(&s_rx_hard_underflow_last_available_frames, available_frames,
+                              memory_order_relaxed);
+        atomic_store_explicit(&s_rx_hard_underflow_last_missing_frames, missing_frames,
+                              memory_order_relaxed);
+    }
+}
 #endif
 
 #if WIDAC_ROLE_TX
@@ -403,6 +463,7 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
         add_counter(&s_stats.rx_usb_underflow, frames);
         record_rx_ring_level(remaining_frames);
         record_rx_callback(callback_started_us, frames, available_frames, frames, 2u);
+        record_rx_underflow_class(false, available_frames, frames);
         return ESP_OK;
     }
     const uint32_t stream_generation = atomic_load_explicit(&s_rx_stream_generation, memory_order_acquire);
@@ -419,6 +480,8 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     uint32_t remaining_frames;
     portENTER_CRITICAL(&s_rx_ring_lock);
     available_frames = widac_frame_ring_used(&s_rx_ring);
+    const bool waiting_for_asrc_prefill = !s_rx_asrc.primed &&
+        available_frames < WIDAC_RX_ASRC_TARGET_FRAMES;
     const uint32_t delivered = widac_frame_ring_read_asrc(&s_rx_ring, &s_rx_asrc,
         (int16_t *)buffer, frames, WIDAC_RX_ASRC_TARGET_FRAMES, &underflow);
     remaining_frames = widac_frame_ring_used(&s_rx_ring);
@@ -427,9 +490,10 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     atomic_store_explicit(&s_asrc_correction_ppm, s_rx_asrc.correction_ppm, memory_order_relaxed);
     if (underflow != 0) {
         add_counter(&s_stats.rx_usb_underflow, underflow);
+        record_rx_underflow_class(waiting_for_asrc_prefill, available_frames, underflow);
     }
     record_rx_callback(callback_started_us, frames, available_frames, underflow,
-                       underflow != 0 ? 1u : 0u);
+                       underflow != 0 ? (waiting_for_asrc_prefill ? 3u : 1u) : 0u);
     *bytes_read = length;
     if (invalid != 0 || delivered < frames) {
         /* Preserve the complete callback format; any unaligned tail is silence. */
@@ -1119,6 +1183,47 @@ static widac_audio_diagnostics_report_t make_audio_diagnostics_report(void)
     return report;
 }
 
+static widac_audio_startup_diagnostics_report_t make_audio_startup_diagnostics_report(void)
+{
+    widac_audio_startup_diagnostics_report_t report = {0};
+    report.version = 1;
+    report.role = WIDAC_ROLE_TX ? 1 : 2;
+    report.uptime_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+#if !WIDAC_ROLE_TX
+    report.prefill_wait_frames = atomic_load_explicit(&s_rx_prefill_wait_frames,
+                                                       memory_order_relaxed);
+    report.prefill_wait_events = atomic_load_explicit(&s_rx_prefill_wait_events,
+                                                       memory_order_relaxed);
+    report.hard_underflow_frames = atomic_load_explicit(&s_rx_hard_underflow_frames,
+                                                         memory_order_relaxed);
+    report.hard_underflow_events = atomic_load_explicit(&s_rx_hard_underflow_events,
+                                                         memory_order_relaxed);
+    report.last_prefill_uptime_ms = atomic_load_explicit(&s_rx_prefill_last_uptime_ms,
+                                                          memory_order_relaxed);
+    report.last_hard_underflow_uptime_ms = atomic_load_explicit(
+        &s_rx_hard_underflow_last_uptime_ms, memory_order_relaxed);
+    report.last_prefill_available_frames = clamp_u16(atomic_load_explicit(
+        &s_rx_prefill_last_available_frames, memory_order_relaxed));
+    report.last_hard_underflow_available_frames = clamp_u16(atomic_load_explicit(
+        &s_rx_hard_underflow_last_available_frames, memory_order_relaxed));
+    report.last_prefill_missing_frames = clamp_u16(atomic_load_explicit(
+        &s_rx_prefill_last_missing_frames, memory_order_relaxed));
+    report.last_hard_underflow_missing_frames = clamp_u16(atomic_load_explicit(
+        &s_rx_hard_underflow_last_missing_frames, memory_order_relaxed));
+    report.target_frames = (uint16_t)WIDAC_RX_ASRC_TARGET_FRAMES;
+    report.callback_frames = (uint16_t)(48u * CONFIG_UAC_MIC_INTERVAL_MS);
+    portENTER_CRITICAL(&s_rx_ring_lock);
+    report.ring_current_frames = clamp_u16(widac_frame_ring_used(&s_rx_ring));
+    if (atomic_load_explicit(&s_rx_stream_active, memory_order_relaxed)) report.flags |= 1u;
+    if (s_rx_asrc.primed) report.flags |= 2u;
+    portEXIT_CRITICAL(&s_rx_ring_lock);
+    portENTER_CRITICAL(&s_jitter_lock);
+    report.jitter_current_packets = clamp_u16(s_jitter.queued);
+    portEXIT_CRITICAL(&s_jitter_lock);
+#endif
+    return report;
+}
+
 void tud_hid_report_complete_cb(uint8_t instance, const uint8_t *report, uint16_t length)
 {
     (void)instance;
@@ -1158,6 +1263,12 @@ uint16_t tud_hid_get_report_cb(uint8_t instance,uint8_t report_id,hid_report_typ
     }
     if(report_id==5&&report_type==HID_REPORT_TYPE_FEATURE&&requested>0) {
         widac_audio_diagnostics_report_t report=make_audio_diagnostics_report();
+        uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
+        memcpy(buffer,&report,n);
+        return n;
+    }
+    if(report_id==6&&report_type==HID_REPORT_TYPE_FEATURE&&requested>0) {
+        widac_audio_startup_diagnostics_report_t report=make_audio_startup_diagnostics_report();
         uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
         memcpy(buffer,&report,n);
         return n;

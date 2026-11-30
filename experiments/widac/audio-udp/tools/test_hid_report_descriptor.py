@@ -82,6 +82,7 @@ class HidReportDescriptorTests(unittest.TestCase):
                 (3, "feature", 8, 56),
                 (4, "feature", 8, 56),
                 (5, "feature", 8, 56),
+                (6, "feature", 8, 56),
             ],
         )
 
