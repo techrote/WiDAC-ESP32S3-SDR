@@ -42,5 +42,7 @@
     "r23-asrc-frequency-check-1400hz-300s-20261130/capture-01/tone-analysis.json",
     "r23-asrc-frequency-check-1400hz-300s-20261130/capture-01/tone-steady-analysis.json",
     "r23-asrc-frequency-check-1400hz-300s-20261130/capture-01/trial-receipt.json"
-  ]
+  ],
+  "releaseTag": "untagged-c8ed292353fa67c827a3",
+  "assetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-c8ed292353fa67c827a3/r23-asrc-frequency-check-1400hz-300s-20261130.zip"
 }
