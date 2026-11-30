@@ -1,0 +1,25 @@
+{
+  "schema": "widac-r9-boot-observation-v1",
+  "boardLabel": "Sharpie",
+  "role": "rx",
+  "installedImageSha256": "77b59aeff50e006e9bfa44f0cae5089041e734f97cc21a950bf9dc0465968466",
+  "installedImageSizeBytes": 796416,
+  "imageAddress": "0x10000",
+  "writeScope": "application-only",
+  "applicationReadbackVerificationPassed": true,
+  "bootOutcome": "INCONCLUSIVE",
+  "automaticResetObservation": "After esptool hard reset, USB Serial/JTAG remained on COM23. IDF Monitor RTS reset at 2026-11-30T01:08:43Z emitted ESP-ROM boot mode DOWNLOAD (boot:0x23) and waiting for download.",
+  "romRunAttempt": "esptool run with --before no_reset --after no_reset reported Staying in bootloader; no app transition observed.",
+  "windowsAfterWrite": {
+    "sourceHidRolePresent": true,
+    "sourceUacAudioControlPresent": true,
+    "serialJtagComPortStillPresent": "COM23",
+    "sinkHidRolePresent": false,
+    "rxUacSinkEndpointPresent": false
+  },
+  "interpretation": "The application write and readback passed. There is no evidence yet that R9 application startup failed; current evidence shows the chip remains in ROM download mode. A plain physical reset without BOOT is needed to observe app boot and UAC enumeration.",
+  "bootloaderWritten": false,
+  "partitionTableWritten": false,
+  "eFusesWritten": false,
+  "privateChipIdentifiersRecorded": false
+}
