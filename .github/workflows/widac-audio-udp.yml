@@ -43,8 +43,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install pinned audio analysis dependency
+        run: python -m pip install -r experiments/widac/audio-udp/tools/requirements-audio-analysis.txt
       - name: Test evidence packaging and hash validation
-        run: python -m unittest discover -s experiments/widac/audio-udp/tools -p 'test_packagers.py' -v
+        run: python -m unittest discover -s experiments/widac/audio-udp/tools -p 'test_*.py' -v
 
   windows-host-tools:
     runs-on: windows-latest
@@ -53,6 +55,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned audio analysis dependency
+        run: python -m pip install -r experiments/widac/audio-udp/tools/requirements-audio-analysis.txt
       - name: Restore locked WiDAC host dependencies
         shell: pwsh
         run: |

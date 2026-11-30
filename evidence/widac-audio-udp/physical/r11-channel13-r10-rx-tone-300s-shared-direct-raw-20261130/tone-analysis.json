@@ -1,0 +1,50 @@
+{
+  "schema": "widac-shared-tone-analysis-v2",
+  "evidenceClass": "HOST-ANALYSIS",
+  "outcome": "PASS",
+  "input": "sink-capture.wav",
+  "inputSha256": "b6bcbc2d3e094ec437e30105a0afb7fdd068ac64eaf7c09b3095ea1deafaf17f",
+  "encoding": "IEEE_FLOAT32",
+  "bitsPerSample": 32,
+  "sampleRate": 48000,
+  "channels": 2,
+  "capturedFrames": 14401440,
+  "analyzedFrames": 14396640,
+  "skippedFrames": 4800,
+  "durationSeconds": 300.03,
+  "frequencyHz": 997.0,
+  "channelsAnalysis": [
+    {
+      "channel": 1,
+      "outcome": "PASS",
+      "toneRmsNormalized": 0.07044938276001896,
+      "totalRmsNormalized": 0.07058826891777334,
+      "toneToTotalRmsRatio": 0.9980324470356942,
+      "medianEstimatedFrequencyHz": 997.0,
+      "minimumToneRmsNormalized": 0.06999427872756553,
+      "median20msRmsNormalized": 0.07058953045045804,
+      "minimum20msRmsNormalized": 0.07028959668956139,
+      "attenuated20msWindows": 0,
+      "peakNormalized": 0.100006103515625,
+      "clippingSamples": 0
+    },
+    {
+      "channel": 2,
+      "outcome": "PASS",
+      "toneRmsNormalized": 0.07044938276001896,
+      "totalRmsNormalized": 0.07058826891777334,
+      "toneToTotalRmsRatio": 0.9980324470356942,
+      "medianEstimatedFrequencyHz": 997.0,
+      "minimumToneRmsNormalized": 0.06999427872756553,
+      "median20msRmsNormalized": 0.07058953045045804,
+      "minimum20msRmsNormalized": 0.07028959668956139,
+      "attenuated20msWindows": 0,
+      "peakNormalized": 0.100006103515625,
+      "clippingSamples": 0
+    }
+  ],
+  "leftRightCorrelation": 1.0,
+  "peakNormalized": 0.100006103515625,
+  "clippingSamples": 0,
+  "criteria": "For each channel after fixed startup exclusion: requested-tone projection RMS >= 50/32768 full scale, tone-to-total RMS >= 0.8, no 20 ms RMS window below 92% of that channel's median, no clipped samples, and median estimated tone within 1.5 Hz. For this identical-stereo diagnostic, left/right correlation must be >= 0.95. This is not a continuity or sample-identity oracle."
+}

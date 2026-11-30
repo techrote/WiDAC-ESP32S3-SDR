@@ -3,12 +3,14 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NAudio.CoreAudioApi;
+using NAudio.CoreAudioApi.Interfaces;
 using NAudio.Wave;
 
 internal static class DirectWasapiCapture
 {
     private const int BufferSizeNotAligned = unchecked((int)0x88890019);
     private const int BufferError = unchecked((int)0x88890018);
+    private const int IAudioClient2SetClientPropertiesVtableSlot = 16;
     private const long ReferenceTimeUnitsPerSecond = 10_000_000;
     private const long MaximumInMemoryCaptureBytes = 512L * 1024 * 1024;
     private static readonly long[] HistogramUpperBoundsMicroseconds = [10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000];
@@ -16,7 +18,30 @@ internal static class DirectWasapiCapture
     private sealed record DevicePositionGap(long PacketNumber, long ExpectedPosition, long ActualPosition,
         long DifferenceFrames, long QpcPosition, int PacketFrames, string Flags);
 
-    public static int Run(string endpointId, string endpointName, WaveFormat format, int bufferMilliseconds,
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int SetClientPropertiesNative(IntPtr audioClient2, IntPtr properties);
+
+    [ComImport]
+    [Guid("D666063F-1587-4E43-81F1-B948E807363F")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface INativeMmDevice
+    {
+        [PreserveSig]
+        int Activate(ref Guid interfaceId, uint classContext, IntPtr activationParameters,
+            [MarshalAs(UnmanagedType.IUnknown)] out object activatedInterface);
+
+        [PreserveSig]
+        int OpenPropertyStore(uint accessMode, out IntPtr propertyStore);
+
+        [PreserveSig]
+        int GetId(out IntPtr id);
+
+        [PreserveSig]
+        int GetState(out uint state);
+    }
+
+    public static int Run(string endpointId, string endpointName, WaveFormat format, AudioClientShareMode shareMode,
+        bool rawSharedMode, bool applySharedClientProperties, int bufferMilliseconds,
         int seconds, string outputPath, bool strictContinuity, bool sequenceOracle)
     {
         var exitCode = 4;
@@ -25,7 +50,8 @@ internal static class DirectWasapiCapture
         {
             try
             {
-                exitCode = RunMta(endpointId, endpointName, format, bufferMilliseconds, seconds,
+                exitCode = RunMta(endpointId, endpointName, format, shareMode, rawSharedMode, applySharedClientProperties,
+                    bufferMilliseconds, seconds,
                     outputPath, strictContinuity, sequenceOracle);
             }
             catch (Exception exception)
@@ -35,7 +61,7 @@ internal static class DirectWasapiCapture
         })
         {
             IsBackground = true,
-            Name = "Direct WASAPI exclusive capture (MTA)",
+            Name = $"Direct WASAPI {shareMode} capture (MTA)",
         };
         thread.SetApartmentState(ApartmentState.MTA);
         thread.Start();
@@ -47,7 +73,8 @@ internal static class DirectWasapiCapture
         return 4;
     }
 
-    private static int RunMta(string endpointId, string endpointName, WaveFormat format, int bufferMilliseconds,
+    private static int RunMta(string endpointId, string endpointName, WaveFormat format, AudioClientShareMode shareMode,
+        bool rawSharedMode, bool applySharedClientProperties, int bufferMilliseconds,
         int seconds, string outputPath, bool strictContinuity, bool sequenceOracle)
     {
         var fullOutputPath = Path.GetFullPath(outputPath);
@@ -99,6 +126,8 @@ internal static class DirectWasapiCapture
         string? errorType = null;
         string? error = null;
         int? errorHResult = null;
+        var initializationStage = "client_create";
+        var clientPropertiesSet = false;
         DateTimeOffset? streamStartedAt = null;
         DateTimeOffset? streamStoppedAt = null;
         var startedAt = DateTimeOffset.UtcNow;
@@ -110,39 +139,65 @@ internal static class DirectWasapiCapture
         using var enumerator = new MMDeviceEnumerator();
         using var endpoint = enumerator.GetDevice(endpointId);
         AudioClient? client = null;
+        IAudioClient2? extendedClient = null;
         EventWaitHandle? readyEvent = null;
         AudioCaptureClient? captureClient = null;
         var streamStarted = false;
         try
         {
-            client = endpoint.AudioClient;
+            if (shareMode == AudioClientShareMode.Shared && applySharedClientProperties)
+                client = ActivateAudioClient2(endpoint, out extendedClient);
+            else
+                client = endpoint.AudioClient;
+            initializationStage = "query_device_periods";
             defaultPeriodTicks = client.DefaultDevicePeriod;
             minimumPeriodTicks = client.MinimumDevicePeriod;
-            requestedPeriodTicks = checked(bufferMilliseconds * 10_000L);
-            initializedPeriodTicks = requestedPeriodTicks;
-            try
+            if (shareMode == AudioClientShareMode.Exclusive)
             {
-                client.Initialize(AudioClientShareMode.Exclusive, AudioClientStreamFlags.EventCallback,
-                    requestedPeriodTicks.Value, requestedPeriodTicks.Value, format, Guid.Empty);
+                var requestedPeriod = checked(bufferMilliseconds * 10_000L);
+                requestedPeriodTicks = requestedPeriod;
+                initializedPeriodTicks = requestedPeriod;
+                try
+                {
+                    client.Initialize(shareMode, AudioClientStreamFlags.EventCallback,
+                        requestedPeriod, requestedPeriod, format, Guid.Empty);
+                }
+                catch (COMException exception) when (exception.HResult == BufferSizeNotAligned)
+                {
+                    var alignedFrames = client.BufferSize;
+                    client.Dispose();
+                    client = endpoint.AudioClient;
+                    initializedPeriodTicks = checked((long)Math.Round(
+                        alignedFrames * (double)ReferenceTimeUnitsPerSecond / format.SampleRate,
+                        MidpointRounding.AwayFromZero));
+                    client.Initialize(shareMode, AudioClientStreamFlags.EventCallback,
+                        initializedPeriodTicks.Value, initializedPeriodTicks.Value, format, Guid.Empty);
+                }
             }
-            catch (COMException exception) when (exception.HResult == BufferSizeNotAligned)
+            else
             {
-                var alignedFrames = client.BufferSize;
-                client.Dispose();
-                client = endpoint.AudioClient;
-                initializedPeriodTicks = checked((long)Math.Round(
-                    alignedFrames * (double)ReferenceTimeUnitsPerSecond / format.SampleRate,
-                    MidpointRounding.AwayFromZero));
-                client.Initialize(AudioClientShareMode.Exclusive, AudioClientStreamFlags.EventCallback,
-                    initializedPeriodTicks.Value, initializedPeriodTicks.Value, format, Guid.Empty);
+                requestedPeriodTicks = null;
+                initializedPeriodTicks = null;
+                if (applySharedClientProperties)
+                {
+                    initializationStage = "set_client_properties";
+                    SetAudioClientProperties(extendedClient!, rawSharedMode ? AudioClientStreamOptions.Raw : AudioClientStreamOptions.None);
+                    clientPropertiesSet = true;
+                }
+                initializationStage = "initialize_shared";
+                client.Initialize(shareMode, AudioClientStreamFlags.EventCallback,
+                    0, 0, format, Guid.Empty);
             }
 
+            initializationStage = "get_buffer_size";
             bufferFrames = client.BufferSize;
             readyEvent = new EventWaitHandle(false, EventResetMode.AutoReset);
             client.SetEventHandle(readyEvent.SafeWaitHandle.DangerousGetHandle());
             captureClient = client.AudioCaptureClient;
+            initializationStage = "start_stream";
             client.Start();
             streamStarted = true;
+            initializationStage = "capture";
             streamStartedAt = DateTimeOffset.UtcNow;
 
             var deadline = Stopwatch.GetTimestamp() + (long)(seconds * (double)Stopwatch.Frequency);
@@ -154,6 +209,12 @@ internal static class DirectWasapiCapture
 
                 while (true)
                 {
+                    if (shareMode == AudioClientShareMode.Shared && captureClient.GetNextPacketSize() == 0)
+                    {
+                        zeroFrameDrainEndCount++;
+                        break;
+                    }
+
                     var serviceStart = Stopwatch.GetTimestamp();
                     IntPtr data;
                     int frames;
@@ -298,19 +359,31 @@ internal static class DirectWasapiCapture
             strictOutcomeReasons = qualification.StrictOutcomeReasons,
             recordingDisposition,
             recordingMeaning = "PASS means WAVE and raw evidence were written with captured bytes and no recorder exception; it does not mean the requested frame count or strict continuity gate passed.",
+            sharedProcessingMode = shareMode == AudioClientShareMode.Shared
+                ? !applySharedClientProperties ? "DEFAULT"
+                    : rawSharedMode ? clientPropertiesSet ? "RAW_PROPERTIES_SET" : "RAW_REQUESTED_NOT_SET"
+                    : clientPropertiesSet ? "OTHER_CATEGORY_SET" : "OTHER_CATEGORY_REQUESTED_NOT_SET"
+                : "NOT-APPLICABLE",
+            rawModeRequested = shareMode == AudioClientShareMode.Shared && rawSharedMode,
+            clientPropertiesSet,
+            rawStreamStarted = shareMode == AudioClientShareMode.Shared && rawSharedMode && clientPropertiesSet && streamStarted,
+            initializationStage,
             strictContinuity,
             qualificationPolicy = "Strict PASS requires the requested frame count within the declared boundary tolerance, zero WASAPI position/flag/buffer/silent-packet errors, zero host service deadline misses, zero event wait timeouts, no recorder error, and a passing sequence oracle.",
             continuityScope = sequenceOracle
                 ? "WASAPI device-position metadata plus the firmware's opt-in PCM16 frame-index/CRC sequence oracle."
                 : "WASAPI capture device-position metadata only. Strict PASS requires the frame-index/CRC sequence oracle to be enabled.",
             sequenceOracle = sequenceResult?.ToObject(),
-            apiPath = "NAudio AudioClient / IAudioClient on one dedicated MTA thread",
+            apiPath = applySharedClientProperties
+                ? "MMDevice.Activate(IAudioClient2), wrapped by NAudio AudioClient on one dedicated MTA thread"
+                : "NAudio AudioClient / IAudioClient on one dedicated MTA thread",
             endpointName,
-            mode = "Exclusive",
+            mode = shareMode.ToString(),
             requestedFormat = format.ToString(),
             requestedSeconds = seconds,
             eventSync = true,
-            bufferMilliseconds,
+            bufferMilliseconds = shareMode == AudioClientShareMode.Exclusive ? bufferMilliseconds : (int?)null,
+            hostEventWaitTimeoutMs = Math.Clamp(bufferMilliseconds * 3, 3, 500),
             defaultDevicePeriodTicks = defaultPeriodTicks,
             minimumDevicePeriodTicks = minimumPeriodTicks,
             requestedPeriodTicks,
@@ -379,6 +452,70 @@ internal static class DirectWasapiCapture
         if (!strictContinuity)
             return recordingDisposition == "PASS" ? 0 : 4;
         return strictOutcome switch { "PASS" => 0, "FAIL" => 3, _ => 4 };
+    }
+
+    private static AudioClient ActivateAudioClient2(MMDevice endpoint, out IAudioClient2 client2)
+    {
+        var deviceInterfaceField = typeof(MMDevice).GetField(
+            "deviceInterface", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?? throw new MissingFieldException(typeof(MMDevice).FullName, "deviceInterface");
+        if (deviceInterfaceField.GetValue(endpoint) is not INativeMmDevice deviceInterface)
+            throw new InvalidOperationException("WASAPI MMDevice interface is unavailable.");
+
+        var interfaceId = typeof(IAudioClient2).GUID;
+        Marshal.ThrowExceptionForHR(deviceInterface.Activate(ref interfaceId, 0x17, IntPtr.Zero, out var activatedClient));
+        if (activatedClient is not IAudioClient2 activatedClient2)
+        {
+            throw new InvalidOperationException("MMDevice.Activate did not return IAudioClient2.");
+        }
+        client2 = activatedClient2;
+        return new AudioClient((IAudioClient)activatedClient2);
+    }
+
+    private static void SetAudioClientProperties(IAudioClient2 audioClient2, AudioClientStreamOptions options)
+    {
+        // NAudio 2.2.1's imported IAudioClient2 method returns AUDCLNT_E_NOT_INITIALIZED
+        // on this endpoint even though direct activation succeeds. Invoke the same COM slot
+        // directly so we preserve the actual HRESULT and can use shared RAW capture.
+        const int expectedAudioClientPropertiesSize = 16;
+        var propertiesSize = Marshal.SizeOf<AudioClientProperties>();
+        if (propertiesSize != expectedAudioClientPropertiesSize)
+            throw new InvalidOperationException($"Unexpected AudioClientProperties ABI size: {propertiesSize} bytes.");
+
+        var properties = new AudioClientProperties
+        {
+            cbSize = (uint)propertiesSize,
+            bIsOffload = 0,
+            eCategory = AudioStreamCategory.Other,
+            Options = options,
+        };
+        var propertiesPointer = Marshal.AllocHGlobal(propertiesSize);
+        try
+        {
+            Marshal.StructureToPtr(properties, propertiesPointer, false);
+            var unknown = Marshal.GetIUnknownForObject(audioClient2);
+            IntPtr audioClient2Pointer = IntPtr.Zero;
+            try
+            {
+                var interfaceId = typeof(IAudioClient2).GUID;
+                Marshal.ThrowExceptionForHR(Marshal.QueryInterface(unknown, ref interfaceId, out audioClient2Pointer));
+                var vtable = Marshal.ReadIntPtr(audioClient2Pointer);
+                var setPropertiesPointer = Marshal.ReadIntPtr(vtable, IAudioClient2SetClientPropertiesVtableSlot * IntPtr.Size);
+                var setProperties = Marshal.GetDelegateForFunctionPointer<SetClientPropertiesNative>(setPropertiesPointer);
+                var result = setProperties(audioClient2Pointer, propertiesPointer);
+                if (result < 0)
+                    Marshal.ThrowExceptionForHR(result);
+            }
+            finally
+            {
+                if (audioClient2Pointer != IntPtr.Zero) Marshal.Release(audioClient2Pointer);
+                Marshal.Release(unknown);
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(propertiesPointer);
+        }
     }
 
     private static void RecordHistogram(long[] histogram, long valueMicroseconds)

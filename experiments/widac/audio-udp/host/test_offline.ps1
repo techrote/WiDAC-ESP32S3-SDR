@@ -123,6 +123,10 @@ if ($captureChecks.outcome -ne 'PASS' -or $captureChecks.captureQualification.ou
     throw 'The WASAPI recorder offline acceptance checks failed.'
 }
 
+$sharedToneTests = Join-Path $PSScriptRoot '..\tools'
+& python -m unittest discover -s $sharedToneTests -p 'test_shared_tone.py' -v
+if ($LASTEXITCODE -ne 0) { throw 'The shared-mode tone analyzer offline tests failed.' }
+
 $hidChecks = Invoke-JsonTool $player @('--hid-self-check')
 if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -ne '1,2' -or
     !$hidChecks.unsupportedVersionRejected -or !$hidChecks.wrongReportIdRejected -or
@@ -136,7 +140,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
-    checks = @('app-only installer, paired idle capture and physical trial PowerShell syntax', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    checks = @('app-only installer, paired idle capture and physical trial PowerShell syntax', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch

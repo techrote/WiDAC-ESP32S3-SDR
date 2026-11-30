@@ -3,11 +3,37 @@ param(
     [Parameter(Mandatory = $true)][string]$SinkDeviceId,
     [ValidateRange(10, 1800)][int]$Seconds = 30,
     [ValidateRange(3, 250)][int]$BufferMs = 40,
+    [int]$PlaybackBufferMs = -1,
+    [ValidateSet('exclusive', 'shared')][string]$CaptureMode = 'exclusive',
+    [ValidateSet('auto', 'naudio', 'direct-client')][string]$CaptureImplementation = 'auto',
+    [ValidateSet('default', 'category-only', 'raw')][string]$SharedProcessingMode = 'default',
+    [ValidateSet('pcm16', 'mix')][string]$CaptureFormat = 'pcm16',
+    [ValidateRange(0.001, 0.5)][double]$Amplitude = 0.1,
     [ValidateSet('tone', 'sequence')][string]$Signal = 'tone',
     [string]$EvidenceDirectory = (Join-Path 'C:\cyd-diviner\widac-evidence' (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PlaybackBufferMs -eq -1) { $PlaybackBufferMs = $BufferMs }
+if ($PlaybackBufferMs -lt 3 -or $PlaybackBufferMs -gt 250) {
+    throw 'PlaybackBufferMs must be between 3 and 250 ms.'
+}
+if ($CaptureMode -eq 'shared' -and $Signal -eq 'sequence') {
+    throw 'The exact sequence oracle is only supported by the exclusive direct-client recorder.'
+}
+if ($CaptureMode -eq 'exclusive' -and $CaptureFormat -ne 'pcm16') {
+    throw 'The direct exclusive recorder currently accepts pcm16 only.'
+}
+$resolvedCaptureImplementation = if ($CaptureImplementation -eq 'auto') { 'direct-client' } else { $CaptureImplementation }
+if ($CaptureMode -eq 'exclusive' -and $SharedProcessingMode -ne 'default') {
+    throw 'SharedProcessingMode is available only for shared capture.'
+}
+if ($SharedProcessingMode -eq 'raw' -and $resolvedCaptureImplementation -ne 'direct-client') {
+    throw 'Raw shared processing requires CaptureImplementation direct-client.'
+}
+if ($SharedProcessingMode -eq 'category-only' -and $resolvedCaptureImplementation -ne 'direct-client') {
+    throw 'Shared category-only properties require CaptureImplementation direct-client.'
+}
 $player = Join-Path $PSScriptRoot 'bin\Release\net8.0-windows\WiDACHost.dll'
 $capture = Join-Path $PSScriptRoot '..\host-capture\bin\Release\net8.0-windows\UsbAudioCapture.dll'
 if (!(Test-Path $player) -or !(Test-Path $capture)) { throw 'Build both Windows host utilities before running a physical trial.' }
@@ -104,7 +130,7 @@ function Start-DotnetProcess([string[]]$arguments, [string]$stdoutPath, [string]
 }
 
 if ($Signal -eq 'tone') {
-    & dotnet $player --generate-tone --wav $sourceWav --seconds $toneSeconds --frequency 997 --amplitude 0.1 | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
+    & dotnet $player --generate-tone --wav $sourceWav --seconds $toneSeconds --frequency 997 --amplitude "$Amplitude" | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
 } else {
     & dotnet $player --generate --wav $sourceWav --seconds $toneSeconds --first-sequence 0 | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
 }
@@ -113,7 +139,7 @@ if ($LASTEXITCODE -ne 0) { throw "The deterministic $Signal source could not be 
 $hidDuration = $toneSeconds + 4
 $sourceHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Source','--seconds',"$hidDuration",'--output',$sourceHidPath) -stdoutPath $sourceHidOut -stderrPath $sourceHidErr
 $sinkHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Sink','--seconds',"$hidDuration",'--output',$sinkHidPath) -stdoutPath $sinkHidOut -stderrPath $sinkHidErr
-$play = Start-DotnetProcess -arguments @($player,'--play','--device-id',$SourceDeviceId,'--expect-name',$source[0].name,'--wav',$sourceWav,'--ready-file',$readyFile,'--buffer-ms',"$BufferMs") -stdoutPath $playerOut -stderrPath $playerErr
+$play = Start-DotnetProcess -arguments @($player,'--play','--device-id',$SourceDeviceId,'--expect-name',$source[0].name,'--wav',$sourceWav,'--ready-file',$readyFile,'--buffer-ms',"$PlaybackBufferMs") -stdoutPath $playerOut -stderrPath $playerErr
 
 $readyDeadline = (Get-Date).AddSeconds(20)
 while (!(Test-Path $readyFile) -and (Get-Date) -lt $readyDeadline -and !$play.HasExited) { Start-Sleep -Milliseconds 100 }
@@ -123,18 +149,27 @@ if (!(Test-Path $readyFile)) {
 }
 Start-Sleep -Seconds 2
 
-$strictCapture = if ($Signal -eq 'sequence') { 'true' } else { 'false' }
-$sequenceOracle = if ($Signal -eq 'sequence') { 'true' } else { 'false' }
-$captureArgs = @($capture,'--device-id',$SinkDeviceId,'--mode','exclusive','--format','pcm16','--implementation','direct-client','--buffer-ms',"$BufferMs",'--seconds',"$Seconds",'--output',$captureWav,'--strict-continuity',$strictCapture,'--sequence-oracle',$sequenceOracle)
+$strictCapture = if ($Signal -eq 'sequence' -and $CaptureMode -eq 'exclusive') { 'true' } else { 'false' }
+$sequenceOracle = if ($Signal -eq 'sequence' -and $CaptureMode -eq 'exclusive') { 'true' } else { 'false' }
+if ($CaptureMode -eq 'exclusive') {
+    $captureArgs = @($capture,'--device-id',$SinkDeviceId,'--mode','exclusive','--format','pcm16','--implementation','direct-client','--buffer-ms',"$BufferMs",'--seconds',"$Seconds",'--output',$captureWav,'--strict-continuity',$strictCapture,'--sequence-oracle',$sequenceOracle)
+} else {
+    if ($resolvedCaptureImplementation -eq 'direct-client') {
+        $captureArgs = @($capture,'--device-id',$SinkDeviceId,'--mode','shared','--format',$CaptureFormat,'--implementation','direct-client','--buffer-ms',"$BufferMs",'--seconds',"$Seconds",'--output',$captureWav,'--strict-continuity','false','--sequence-oracle','false','--raw-shared',"$($SharedProcessingMode -eq 'raw')",'--shared-category-only',"$($SharedProcessingMode -eq 'category-only')")
+    } else {
+        if ($SharedProcessingMode -ne 'default') { throw 'Shared client properties require the direct-client recorder.' }
+        $captureArgs = @($capture,'--device-id',$SinkDeviceId,'--mode','shared','--format',$CaptureFormat,'--implementation','naudio','--event-sync','false','--buffer-ms',"$BufferMs",'--seconds',"$Seconds",'--output',$captureWav)
+    }
+}
 $record = Start-DotnetProcess -arguments $captureArgs -stdoutPath $captureOut -stderrPath $captureErr
 $record.WaitForExit()
 $captureExit = $record.ExitCode
 $captureReport = $null
 if (Test-Path $captureOut) { try { $captureReport = Get-Content $captureOut -Raw | ConvertFrom-Json } catch {} }
 $hostContinuityFailures = @()
-if ($null -eq $captureReport) {
+if ($resolvedCaptureImplementation -eq 'direct-client' -and $null -eq $captureReport) {
     $hostContinuityFailures += 'capture_receipt_missing_or_invalid'
-} else {
+} elseif ($resolvedCaptureImplementation -eq 'direct-client') {
     if ($captureReport.recordingDisposition -ne 'PASS') { $hostContinuityFailures += 'recording_not_complete' }
     if (!$captureReport.enoughFrames) { $hostContinuityFailures += 'insufficient_captured_frames' }
     if ($captureReport.silentPacketCount -ne 0) { $hostContinuityFailures += 'wasapi_silent_packet' }
@@ -148,12 +183,17 @@ if ($null -eq $captureReport) {
     if ($captureReport.eventTimeoutCount -ne 0) { $hostContinuityFailures += 'event_wait_timeout' }
     if ($captureReport.hostServiceDeadlineMissCount -ne 0) { $hostContinuityFailures += 'host_service_deadline_miss' }
 }
-$hostContinuityClean = $null -ne $captureReport -and $hostContinuityFailures.Count -eq 0
+$hostContinuityClean = if ($resolvedCaptureImplementation -eq 'direct-client') { $null -ne $captureReport -and $hostContinuityFailures.Count -eq 0 } else { $null }
 
 $toneReport = $null
 $toneExit = $null
 if ($Signal -eq 'tone' -and (Test-Path $captureWav)) {
-    & dotnet $player --analyze-tone --wav $captureWav --frequency 997 --window-ms 20 --skip-seconds 0.1 | Set-Content (Join-Path $EvidenceDirectory 'tone-analysis.json')
+    if ($CaptureMode -eq 'shared') {
+        $toneAnalyzer = Join-Path $PSScriptRoot '..\tools\analyze_shared_tone.py'
+        & python $toneAnalyzer --wav $captureWav --frequency 997 --skip-seconds 0.1 | Set-Content (Join-Path $EvidenceDirectory 'tone-analysis.json')
+    } else {
+        & dotnet $player --analyze-tone --wav $captureWav --frequency 997 --window-ms 20 --skip-seconds 0.1 | Set-Content (Join-Path $EvidenceDirectory 'tone-analysis.json')
+    }
     $toneExit = $LASTEXITCODE
     if (Test-Path (Join-Path $EvidenceDirectory 'tone-analysis.json')) {
         $toneReport = Get-Content (Join-Path $EvidenceDirectory 'tone-analysis.json') -Raw | ConvertFrom-Json
@@ -230,12 +270,26 @@ $sinkSteadyClean = $null -ne $sinkSteadyCounters -and $sinkSteadyStateWindow.out
     $sinkSteadyCounters.rxSequenceResyncs -eq 0 -and $sinkSteadyCounters.rxSessionResets -eq 0
 $steadyStateOutcome = if ($sourceSteadyClean -and $sinkSteadyClean -and $hostContinuityClean -and $signalPass) {
     'PASS'
+} elseif ($CaptureMode -eq 'shared' -and $resolvedCaptureImplementation -eq 'naudio' -and $sourceSteadyClean -and $sinkSteadyClean -and $signalPass) {
+    'INCONCLUSIVE'
+} elseif ($CaptureMode -eq 'shared' -and $resolvedCaptureImplementation -eq 'direct-client') {
+    'FAIL'
 } elseif ($null -eq $sourceSteadyStateWindow -or $null -eq $sinkSteadyStateWindow) {
     'INCONCLUSIVE'
 } else {
     'FAIL'
 }
-$outcome = if ($captureExit -eq 0 -and $hostContinuityClean -and $signalPass -and $sourceClean -and $sinkClean) { 'PASS' } else { 'FAIL' }
+$outcome = if ($captureExit -ne 0 -or !$signalPass -or !$sourceClean -or !$sinkClean) {
+    'FAIL'
+} elseif ($resolvedCaptureImplementation -eq 'direct-client' -and $hostContinuityClean) {
+    'PASS'
+} elseif ($CaptureMode -eq 'shared' -and $resolvedCaptureImplementation -eq 'direct-client') {
+    'FAIL'
+} elseif ($CaptureMode -eq 'shared' -and $resolvedCaptureImplementation -eq 'naudio') {
+    'INCONCLUSIVE'
+} else {
+    'FAIL'
+}
 
 $receipt = [ordered]@{
     schema = 'widac-physical-trial-v1'
@@ -243,8 +297,12 @@ $receipt = [ordered]@{
     evidenceClass = 'PHYSICAL-HOST-AND-FIRMWARE'
     durationSeconds = $Seconds
     pnpRoleMappingWaitMs = $mappingWaitMs
-    mode = 'WASAPI exclusive PCM16 stereo 48 kHz'
-    bufferRequestMs = $BufferMs
+    mode = "WASAPI $CaptureMode $CaptureFormat stereo 48 kHz"
+    captureFormat = $CaptureFormat
+    sharedProcessingMode = if ($CaptureMode -eq 'shared') { $SharedProcessingMode.ToUpperInvariant() } else { 'NOT-APPLICABLE' }
+    bufferRequestMs = if ($CaptureMode -eq 'exclusive' -or $resolvedCaptureImplementation -eq 'naudio') { $BufferMs } else { $null }
+    hostEventWaitTimeoutHintMs = if ($CaptureMode -eq 'shared' -and $resolvedCaptureImplementation -eq 'direct-client') { [math]::Clamp($BufferMs * 3, 3, 500) } else { $null }
+    playbackBufferRequestMs = $PlaybackBufferMs
     sourceEndpointName = $source[0].name
     sinkEndpointName = $sink[0].name
     endpointIdsOmitted = $true
@@ -252,14 +310,17 @@ $receipt = [ordered]@{
     sinkRoleVerifiedThroughPnpHid = [bool]$sinkRoleVerified
     usbRootIdsOmitted = $true
     signal = $Signal
-    sourceSignal = if ($Signal -eq 'tone') { '997 Hz, 10% peak, diagnostic signal; not for speaker monitoring' } else { 'Full-range PR28-compatible 24-bit frame index plus CRC-8 diagnostic; DO-NOT-MONITOR audibly' }
+    sourceSignal = if ($Signal -eq 'tone') { "997 Hz, $([math]::Round($Amplitude * 100, 1))% peak, diagnostic signal; not for speaker monitoring" } else { 'Full-range PR28-compatible 24-bit frame index plus CRC-8 diagnostic; DO-NOT-MONITOR audibly' }
+    sourceAmplitudePeak = if ($Signal -eq 'tone') { $Amplitude } else { $null }
     sourcePlaybackDurationSeconds = $toneSeconds
     captureExitCode = $captureExit
     captureRecordingDisposition = $captureReport.recordingDisposition
     captureStrictOutcome = $captureReport.strictOutcome
     captureStrictOutcomeReasons = $captureReport.strictOutcomeReasons
-    hostContinuityClean = [bool]$hostContinuityClean
+    hostContinuityClean = $hostContinuityClean
     hostContinuityFailures = $hostContinuityFailures
+    captureImplementation = $resolvedCaptureImplementation
+    hostContinuityMeasurement = if ($resolvedCaptureImplementation -eq 'direct-client') { 'Direct WASAPI device-position and buffer accounting' } else { 'NOT-MEASURED: NAudio shared event path exposes no device-position continuity counter' }
     toneExitCode = $toneExit
     toneAnalysis = $toneReport
     sourceHid = $sourceStatus

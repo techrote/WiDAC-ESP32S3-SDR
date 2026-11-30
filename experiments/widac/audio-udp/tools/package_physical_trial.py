@@ -118,7 +118,8 @@ def main() -> int:
     sink_raw_name = "sink-capture.raw"
     if wav_data(run / source_wav_name) != (run / source_raw_name).read_bytes():
         raise ValueError("source WAV data differs from its raw PCM file")
-    if wav_data(run / sink_wav_name) != (run / sink_raw_name).read_bytes():
+    sink_raw_available = (run / sink_raw_name).is_file()
+    if sink_raw_available and wav_data(run / sink_wav_name) != (run / sink_raw_name).read_bytes():
         raise ValueError("capture WAV data differs from its raw PCM file")
 
     capture = read_json(run / "sink-capture.receipt.json")
@@ -198,6 +199,7 @@ def main() -> int:
         }
     elif signal == "tone":
         assessment_name = "tone-stream-assessment.json"
+        host_continuity = trial.get("hostContinuityClean")
         assessment = {
             "schema": "widac-tone-stream-assessment-v1",
             "evidenceId": args.evidence_id,
@@ -205,10 +207,11 @@ def main() -> int:
             "toneAnalysis": trial.get("toneAnalysis"),
             "detailedToneAnalysis": detailed_tone,
             "hostWasapiContinuity": {
-                "outcome": "PASS" if trial.get("hostContinuityClean") else "FAIL",
+                "outcome": "PASS" if host_continuity is True else "FAIL" if host_continuity is False else "INCONCLUSIVE",
                 "failures": trial.get("hostContinuityFailures", []),
                 "devicePositionGapFrames": capture.get("devicePositionGapFrames"),
                 "devicePositionOverlapFrames": capture.get("devicePositionOverlapFrames"),
+                "measurement": trial.get("hostContinuityMeasurement"),
             },
             "firmwareCountersDuringWASAPIStream": {"source": source_window, "sink": sink_window},
             "observedFirmwareCounterChanges": {
@@ -221,14 +224,12 @@ def main() -> int:
             "sinkFirmwareSha256": sink_build["image_sha256"],
             "usbAudioStreamStartUtc": stream_start,
             "usbAudioStreamStopUtc": stream_stop,
-            "interpretation": (
-                "Preserve the trial's FAIL outcome. Tone analysis and WASAPI host-position continuity are reported independently; "
-                "the full capture is retained. The tone analyzer's fixed 100 ms startup exclusion does not erase firmware counters."
-            ),
+            "interpretation": "Preserve the trial's reported outcome. Tone analysis, shared/exclusive host continuity evidence, and firmware counters are reported independently. The tone analyzer's fixed 100 ms startup exclusion does not erase firmware counter results.",
             "measurementLimitations": [
                 "Counter changes are localized only to the interval between adjacent HID reports; observation time is not the exact event time.",
                 "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
                 "Tone presence and WASAPI position continuity do not prove exact PCM sample identity.",
+                "Shared-mode NAudio captures do not expose WASAPI device-position or packet-discontinuity counters; their continuity disposition is INCONCLUSIVE unless measured by the direct-client path.",
             ],
         }
     else:
@@ -269,7 +270,11 @@ def main() -> int:
             "signal": signal,
             "omittedMachineIdentifiers": True,
             "omittedRedundantFiles": [source_raw_name, sink_raw_name],
-            "rawPcmPreservation": "Both WAV data chunks were byte-compared with their raw PCM files before packaging.",
+            "rawPcmPreservation": (
+                "Both WAV data chunks were byte-compared with their raw PCM files before packaging."
+                if sink_raw_available else
+                "The source WAV data chunk was byte-compared with its raw PCM sidecar. The NAudio shared-mode capture produced no separate raw sidecar; the captured WAVE is retained as the only sample container."
+            ),
             "files": [
                 {"name": name, "sizeBytes": (stage / name).stat().st_size,
                  "sha256": sha256(stage / name)}

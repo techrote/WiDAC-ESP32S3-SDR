@@ -7,7 +7,7 @@ using NAudio.Wave;
 
 static int Usage()
 {
-    Console.Error.WriteLine("Usage:\n  UsbAudioCapture --list\n  UsbAudioCapture --self-check\n  UsbAudioCapture --analyze-sequence capture.raw\n  UsbAudioCapture --probe --device-id \"exact MMDevice endpoint ID\"\n  UsbAudioCapture --device-id \"exact MMDevice endpoint ID\" --mode shared|exclusive --seconds N --output capture.wav [--format mix|pcm16|pcm16-extensible] [--implementation naudio|direct-client] [--strict-continuity true|false] [--sequence-oracle true|false]");
+    Console.Error.WriteLine("Usage:\n  UsbAudioCapture --list\n  UsbAudioCapture --self-check\n  UsbAudioCapture --analyze-sequence capture.raw\n  UsbAudioCapture --probe --device-id \"exact MMDevice endpoint ID\"\n  UsbAudioCapture --device-id \"exact MMDevice endpoint ID\" --mode shared|exclusive --seconds N --output capture.wav [--format mix|pcm16|pcm16-extensible] [--implementation naudio|direct-client] [--strict-continuity true|false] [--sequence-oracle true|false] [--raw-shared true|false] [--shared-category-only true|false]");
     return 2;
 }
 
@@ -111,6 +111,11 @@ if (args.Length == 3 && args[0] == "--probe" && args[1] is "--device" or "--devi
         mixFormat = client.MixFormat.ToString(),
         defaultDevicePeriodMs = client.DefaultDevicePeriod / 10000.0,
         minimumDevicePeriodMs = client.MinimumDevicePeriod / 10000.0,
+        endpointVolume = new
+        {
+            masterVolumeScalar = probeEndpoint.AudioEndpointVolume.MasterVolumeLevelScalar,
+            muted = probeEndpoint.AudioEndpointVolume.Mute,
+        },
         formatSupport = support,
     }, new JsonSerializerOptions { WriteIndented = true }));
     return 0;
@@ -142,6 +147,12 @@ if (!bool.TryParse(strictContinuityText, out var strictContinuity))
     return Usage();
 var sequenceOracleText = Option("--sequence-oracle") ?? "false";
 if (!bool.TryParse(sequenceOracleText, out var sequenceOracle))
+    return Usage();
+var rawSharedModeText = Option("--raw-shared") ?? "false";
+if (!bool.TryParse(rawSharedModeText, out var rawSharedMode))
+    return Usage();
+var sharedCategoryOnlyText = Option("--shared-category-only") ?? "false";
+if (!bool.TryParse(sharedCategoryOnlyText, out var sharedCategoryOnly) || (rawSharedMode && sharedCategoryOnly))
     return Usage();
 
 using var deviceEnumerator = new MMDeviceEnumerator();
@@ -197,19 +208,33 @@ static AudioEndpointDescriptor ToDescriptor(MMDevice endpoint) => new(
 using var selectedDevice = selectedEndpoint;
 if (implementation == "direct-client")
 {
-    if (mode != AudioClientShareMode.Exclusive)
+    if (rawSharedMode && mode != AudioClientShareMode.Shared)
     {
-        Console.Error.WriteLine("The direct-client path is an exclusive-mode diagnostic.");
+        Console.Error.WriteLine("Raw processing mode is available only for shared capture.");
         return Usage();
     }
-
-    WaveFormat directFormat = formatText switch
+    if (sharedCategoryOnly && mode != AudioClientShareMode.Shared)
     {
-        "pcm16" => new WaveFormat(48000, 16, 2),
-        "pcm16-extensible" => new WaveFormatExtensible(48000, 16, 2),
-        _ => throw new ArgumentException("The direct-client path requires pcm16 or pcm16-extensible format."),
-    };
-    return DirectWasapiCapture.Run(selectedDevice.ID, selectedDevice.FriendlyName, directFormat,
+        Console.Error.WriteLine("Shared category-only properties are available only for shared capture.");
+        return Usage();
+    }
+    WaveFormat directFormat;
+    if (formatText == "mix")
+    {
+        using var formatClient = selectedDevice.AudioClient;
+        directFormat = formatClient.MixFormat;
+    }
+    else
+    {
+        directFormat = formatText switch
+        {
+            "pcm16" => new WaveFormat(48000, 16, 2),
+            "pcm16-extensible" => new WaveFormatExtensible(48000, 16, 2),
+            _ => throw new ArgumentException("The direct-client path requires mix, pcm16 or pcm16-extensible format."),
+        };
+    }
+    return DirectWasapiCapture.Run(selectedDevice.ID, selectedDevice.FriendlyName, directFormat, mode.Value,
+        rawSharedMode, rawSharedMode || sharedCategoryOnly,
         bufferMs, seconds, outputPath, strictContinuity, sequenceOracle);
 }
 if (implementation != "naudio")
@@ -273,12 +298,16 @@ var startedAt = DateTimeOffset.UtcNow;
 var stopwatch = Stopwatch.StartNew();
 Exception? stopException = null;
 var recordingStarted = false;
+DateTimeOffset? streamStartedUtc = null;
+DateTimeOffset? streamStoppedUtc = null;
 try
 {
     capture.StartRecording();
     recordingStarted = true;
+    streamStartedUtc = DateTimeOffset.UtcNow;
     await Task.Delay(TimeSpan.FromSeconds(requestedSeconds));
     capture.StopRecording();
+    streamStoppedUtc = DateTimeOffset.UtcNow;
     stopException = await stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
 }
 catch (Exception exception)
@@ -289,6 +318,7 @@ catch (Exception exception)
         try
         {
             capture.StopRecording();
+            streamStoppedUtc = DateTimeOffset.UtcNow;
             await stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
         catch (Exception stopFailure)
@@ -313,6 +343,8 @@ var receipt = new
     requestedSeconds,
     bufferMilliseconds = bufferMs,
     eventSync,
+    streamStartedUtc,
+    streamStoppedUtc,
     hostElapsedSeconds = stopwatch.Elapsed.TotalSeconds,
     startedUtc = startedAt,
     waveFormat = new
