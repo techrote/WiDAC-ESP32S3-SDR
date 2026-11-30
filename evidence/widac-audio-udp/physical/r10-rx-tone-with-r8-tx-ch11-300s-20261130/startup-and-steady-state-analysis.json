@@ -1,0 +1,114 @@
+{
+  "schema": "widac-startup-steady-state-assessment-v1",
+  "evidenceClass": "PHYSICAL-HOST-AND-SOURCE-ANALYSIS",
+  "strictFullWindowOutcome": "FAIL",
+  "steadyStateOutcome": "PASS",
+  "evidenceArchive": {
+    "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r10-rx-tone-with-r8-tx-ch11-300s-20261130.zip",
+    "sha256": "281f1991cd14ac707da545ea9db3384e1c7ac2a62fc7cea86d7ee1a241c9ec0a",
+    "archiveReceipt": "archive-receipt.json"
+  },
+  "firmware": {
+    "sourceRole": "R8 TX, channel 11",
+    "sourceImageSha256": "4fd24750190b90ef59abc64556828c1e45ef6955b4f02395bc1e60db86f48290",
+    "sinkRole": "R10 RX",
+    "sinkImageSha256": "0395957e782979127604c1c6f75e38df8fc7db94c7a6fc33708a6234bcbf39d9"
+  },
+  "stream": {
+    "startedUtc": "2026-11-30T02:03:51.1132172+00:00",
+    "stoppedUtc": "2026-11-30T02:08:51.1341678+00:00",
+    "requestedSeconds": 300,
+    "hostElapsedSeconds": 300.0749144,
+    "captureFrames": 14401920,
+    "captureDurationSeconds": 300.04,
+    "format": "48 kHz stereo PCM16",
+    "wasapiMode": "exclusive event-driven",
+    "requestedAndNegotiatedBufferMs": 40
+  },
+  "hostContinuity": {
+    "outcome": "PASS",
+    "silentPackets": 0,
+    "discontinuityPackets": 0,
+    "timestampErrorPackets": 0,
+    "devicePositionGaps": 0,
+    "devicePositionOverlaps": 0,
+    "bufferErrors": 0,
+    "eventTimeouts": 0,
+    "serviceDeadlineMisses": 0,
+    "maximumPacketServiceMicroseconds": 672,
+    "p99PacketServiceMicrosecondsUpperBound": 100
+  },
+  "signalAnalysis": {
+    "outcome": "PASS",
+    "signal": "997 Hz sine at 10 percent peak",
+    "medianToneRms": 2308.471447795339,
+    "minimumToneWindowRms": 2306.7017370750586,
+    "median20msWindowRms": 2309.7453800870203,
+    "minimum20msWindowRms": 2303.130834230512,
+    "attenuatedWindows": 0,
+    "clippedSamples": 0,
+    "first20msCaptureRms": 0,
+    "toneAnalyzerStartupExclusionMs": 100
+  },
+  "fullActiveWindowFirmwareCounters": {
+    "sourceWindowSeconds": 300.1811226,
+    "sourceStartAndEndBoundaryAgesMs": [64.7564, 95.4156],
+    "source": {
+      "txDatagrams": 60040,
+      "txUsbFrames": 14408784,
+      "txSourceUnderflow": 0,
+      "txRingDropped": 0,
+      "txSendErrors": 0,
+      "txPeerJoinEvents": 0,
+      "txPeerLeaveEvents": 0
+    },
+    "sinkWindowSeconds": 300.16514,
+    "sinkStartAndEndBoundaryAgesMs": [57.774, 86.4154],
+    "sink": {
+      "rxDatagrams": 60037,
+      "rxAccepted": 60037,
+      "rxBadDatagrams": 0,
+      "rxMissingPackets": 0,
+      "rxDuplicatePackets": 0,
+      "rxFuturePackets": 0,
+      "rxStalePackets": 0,
+      "rxSequenceResyncs": 0,
+      "rxFrameDiscontinuities": 0,
+      "rxUsbUnderflow": 480,
+      "rxRingDropped": 0,
+      "rxSessionResets": 0
+    }
+  },
+  "startupEvent": {
+    "outcome": "OBSERVED",
+    "rxUsbUnderflowFrames": 480,
+    "reportIntervalStartUtc": "2026-11-30T02:03:51.0554432+00:00",
+    "reportIntervalEndUtc": "2026-11-30T02:03:51.159589+00:00",
+    "reportIntervalOverlapsStreamStart": true,
+    "reportTelemetryResolutionMs": 100,
+    "interpretedCause": "The receiver resets its capture ASRC on stream activation and emits startup silence until the ring reaches its 960-frame target. widac_frame_ring_read_asrc() counts the first unprimed 480-frame output block as underflow. The captured WAVE begins with 20 ms of silence, consistent with the first reset block plus the 10 ms priming block. This is a real startup boundary event; it remains in the strict full-window FAIL."
+  },
+  "postStartupWindow": {
+    "warmupMs": 250,
+    "sourceWindowOutcome": "PASS",
+    "sinkWindowOutcome": "PASS",
+    "measuredSeconds": 299.8609978,
+    "sourceTxSourceUnderflow": 0,
+    "sourceTxRingDropped": 0,
+    "sourceTxSendErrors": 0,
+    "sinkRxUsbUnderflow": 0,
+    "sinkRxRingDropped": 0,
+    "sinkRxMissingPackets": 0,
+    "sinkRxBadDatagrams": 0,
+    "sinkRxSequenceResyncs": 0,
+    "sinkRxFrameDiscontinuities": 0,
+    "sinkRxSessionResets": 0
+  },
+  "qualificationLimits": [
+    "The overall physical trial remains FAIL because the full active interval contains 480 receiver underflow frames.",
+    "The post-start window is a separate diagnostic disposition and does not replace or weaken the full-window result.",
+    "The receiver-side HID counter is sampled at about 100 ms intervals, so the exact instant of the underflow within the overlapping report interval is unknown.",
+    "Source and Sink counter windows are independently bounded by HID reports and differ by 16 ms; the three-datagram difference is not evidence of loss because the Sink's missing-packet counter stayed zero.",
+    "The tone and WASAPI continuity checks do not establish exact sample identity; the WiDAC path performs asynchronous sample-rate conversion."
+  ]
+}
