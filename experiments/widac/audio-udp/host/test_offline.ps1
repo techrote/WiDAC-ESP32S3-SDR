@@ -253,6 +253,97 @@ if ($resetStartupWindow.outcome -ne 'PASS' -or $resetStartupWindow.sessionResetS
     throw 'The one-callback session-reset silence was not bounded to the declared startup interval.'
 }
 
+$trimStartupRows = @(
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleStart; elapsedSeconds=0.9; role='sink'; reportVersion=3; uptimeMs=900; prefillWaitFrames=0; prefillWaitEvents=0; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480; streamActive=$false; asrcPrimed=$false; streamStartAvailableFrames=0; streamStartCorrectionPpm=0; streamPrefillTrimmedFrames=0 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleMiddle; elapsedSeconds=1.2; role='sink'; reportVersion=3; uptimeMs=1200; prefillWaitFrames=0; prefillWaitEvents=0; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480; streamActive=$true; asrcPrimed=$true; streamStartAvailableFrames=960; streamStartCorrectionPpm=-125; streamPrefillTrimmedFrames=1920 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleEnd; elapsedSeconds=1.6; role='sink'; reportVersion=3; uptimeMs=1600; prefillWaitFrames=0; prefillWaitEvents=0; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480; streamActive=$true; asrcPrimed=$true; streamStartAvailableFrames=960; streamStartCorrectionPpm=-125; streamPrefillTrimmedFrames=1920 }
+)
+$trimStartupLog = Join-Path $scratch 'trim-startup-diagnostics.jsonl'
+[IO.File]::WriteAllLines($trimStartupLog, @($trimStartupRows | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$trimStartupWindow = Get-AudioStartupDiagnosticsWindow -LogPath $trimStartupLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+$shortPrefillRows = @($trimStartupRows | ForEach-Object { [ordered]@{} + $_ })
+$shortPrefillRows[1].streamStartAvailableFrames = 480
+$shortPrefillRows[2].streamStartAvailableFrames = 480
+$shortPrefillLog = Join-Path $scratch 'short-prefill-startup-diagnostics.jsonl'
+[IO.File]::WriteAllLines($shortPrefillLog, @($shortPrefillRows | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$shortPrefillWindow = Get-AudioStartupDiagnosticsWindow -LogPath $shortPrefillLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+$unprimedRows = @($trimStartupRows | ForEach-Object { [ordered]@{} + $_ })
+$unprimedRows[1].asrcPrimed = $false
+$unprimedRows[2].asrcPrimed = $false
+$unprimedLog = Join-Path $scratch 'unprimed-startup-diagnostics.jsonl'
+[IO.File]::WriteAllLines($unprimedLog, @($unprimedRows | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$unprimedWindow = Get-AudioStartupDiagnosticsWindow -LogPath $unprimedLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+if ($trimStartupWindow.outcome -ne 'PASS' -or
+    $trimStartupWindow.reportVersion -ne 3 -or
+    $trimStartupWindow.streamStartTelemetry.outcome -ne 'PASS' -or
+    $trimStartupWindow.streamStartTelemetry.firstReadAvailableFrames -ne 960 -or
+    $trimStartupWindow.streamStartTelemetry.firstReadCorrectionPpm -ne -125 -or
+    $trimStartupWindow.streamStartTelemetry.trimmedFramesDelta -ne 1920 -or
+    $shortPrefillWindow.outcome -ne 'FAIL' -or
+    $shortPrefillWindow.streamStartTelemetry.outcome -ne 'FAIL' -or
+    $unprimedWindow.outcome -ne 'INCONCLUSIVE' -or
+    $unprimedWindow.streamStartTelemetry.outcome -ne 'INCONCLUSIVE') {
+    throw 'R24 audio-startup v3 telemetry did not enforce the first primed read, retain trim/correction values, or reject missing/short prefill evidence.'
+}
+
+$generationStartupRows = @(
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleStart; elapsedSeconds=0.9; role='sink'; reportVersion=4; uptimeMs=900; prefillWaitFrames=0; prefillWaitEvents=0; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480; streamActive=$false; asrcPrimed=$false; streamStartAvailableFrames=960; streamStartCorrectionPpm=0; streamPrefillTrimmedFrames=0; streamStartGeneration=5 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleMiddle; elapsedSeconds=1.2; role='sink'; reportVersion=4; uptimeMs=1200; prefillWaitFrames=480; prefillWaitEvents=1; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480; streamActive=$true; asrcPrimed=$true; streamStartAvailableFrames=960; streamStartCorrectionPpm=-125; streamPrefillTrimmedFrames=1920; streamStartGeneration=6 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleEnd; elapsedSeconds=1.6; role='sink'; reportVersion=4; uptimeMs=1600; prefillWaitFrames=480; prefillWaitEvents=1; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480; streamActive=$true; asrcPrimed=$true; streamStartAvailableFrames=960; streamStartCorrectionPpm=-125; streamPrefillTrimmedFrames=1920; streamStartGeneration=6 }
+)
+$generationStartupLog = Join-Path $scratch 'generation-startup-diagnostics.jsonl'
+[IO.File]::WriteAllLines($generationStartupLog, @($generationStartupRows | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$generationStartupWindow = Get-AudioStartupDiagnosticsWindow -LogPath $generationStartupLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+$staleGenerationRows = @($generationStartupRows | ForEach-Object { [ordered]@{} + $_ })
+$staleGenerationRows[1].streamStartGeneration = 5
+$staleGenerationRows[2].streamStartGeneration = 5
+$staleGenerationLog = Join-Path $scratch 'stale-generation-startup-diagnostics.jsonl'
+[IO.File]::WriteAllLines($staleGenerationLog, @($staleGenerationRows | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$staleGenerationWindow = Get-AudioStartupDiagnosticsWindow -LogPath $staleGenerationLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+$changedGenerationRows = @($generationStartupRows | ForEach-Object { [ordered]@{} + $_ })
+$changedGenerationRows[2].streamStartGeneration = 7
+$changedGenerationLog = Join-Path $scratch 'changed-generation-startup-diagnostics.jsonl'
+[IO.File]::WriteAllLines($changedGenerationLog, @($changedGenerationRows | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$changedGenerationWindow = Get-AudioStartupDiagnosticsWindow -LogPath $changedGenerationLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+$missingGenerationRows = @($generationStartupRows | ForEach-Object { [ordered]@{} + $_ })
+$missingGenerationRows[0].streamStartGeneration = $null
+$missingGenerationLog = Join-Path $scratch 'missing-generation-startup-diagnostics.jsonl'
+[IO.File]::WriteAllLines($missingGenerationLog, @($missingGenerationRows | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$missingGenerationWindow = Get-AudioStartupDiagnosticsWindow -LogPath $missingGenerationLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+$shortGenerationRows = @($generationStartupRows | ForEach-Object { [ordered]@{} + $_ })
+$shortGenerationRows[1].streamStartAvailableFrames = 720
+$shortGenerationRows[2].streamStartAvailableFrames = 720
+$shortGenerationLog = Join-Path $scratch 'short-generation-startup-diagnostics.jsonl'
+[IO.File]::WriteAllLines($shortGenerationLog, @($shortGenerationRows | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$shortGenerationWindow = Get-AudioStartupDiagnosticsWindow -LogPath $shortGenerationLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+if ($generationStartupWindow.outcome -ne 'PASS' -or
+    $generationStartupWindow.reportVersion -ne 4 -or
+    $generationStartupWindow.streamStartTelemetry.expectedStreamStartGeneration -ne 6 -or
+    $generationStartupWindow.streamStartTelemetry.streamStartGeneration -ne 6 -or
+    !$generationStartupWindow.streamStartTelemetry.generationValidated -or
+    $staleGenerationWindow.outcome -ne 'FAIL' -or
+    $changedGenerationWindow.outcome -ne 'FAIL' -or
+    $missingGenerationWindow.outcome -ne 'INCONCLUSIVE' -or
+    $shortGenerationWindow.outcome -ne 'FAIL') {
+    throw 'R25 audio-startup v4 telemetry accepted a stale, changed, missing, or underfilled stream generation.'
+}
+
 function Invoke-JsonTool([string]$dll, [string[]]$arguments, [int]$expectedExit = 0) {
     $lines = & dotnet $dll @arguments
     $actualExit = $LASTEXITCODE
@@ -428,7 +519,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     !$hidChecks.audioDiagnosticsFeatureFieldsChecked -or !$hidChecks.audioStartupClassificationFeatureFieldsChecked -or
     !$hidChecks.timestampedCounterWindowWraparoundChecked -or !$hidChecks.missingCounterWindowBoundaryInconclusive -or
     !$hidChecks.statusSequenceGapInWindowInconclusive) {
-    throw 'HID v1/v2 report parsing self-check failed.'
+    throw 'HID status and versioned audio-startup Feature report parsing self-check failed.'
 }
 
 $wifiTools = Join-Path $PSScriptRoot '..\tools'
@@ -443,7 +534,8 @@ if ($LASTEXITCODE -ne 0) { throw 'The HID report descriptor regression test fail
     outcome = 'PASS'
     hardwareAccessed = $false
     hidReportDescriptorChecked = $true
-    checks = @('app-only installer, paired idle capture, both lifecycle series, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'ASRC prefill and reset-silence counters are reconciled against their timestamped HID counter window; ambiguous boundaries remain inconclusive with a provisional 20 ms guard', 'first 30 ms is measured as three 10 ms captured time slices; the exception permits only one exactly zero first slice followed by current tone, and rejects two silent slices', 'stale prior-session tone, nonzero near-silence, failed steady audio, and later dropouts are rejected even when startup allowance is enabled', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'combined source/sink ASRC correction and PCM tone-frequency analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    r25GenerationTelemetryChecked = $true
+    checks = @('app-only installer, paired idle capture, both lifecycle series, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'ASRC prefill and reset-silence counters are reconciled against their timestamped HID counter window; ambiguous boundaries remain inconclusive with a provisional 20 ms guard', 'R24 v3 startup telemetry requires an active, primed first-read sample, preserves trim/correction fields, rejects below-target occupancy and marks missing evidence inconclusive', 'first 30 ms is measured as three 10 ms captured time slices; the exception permits only one exactly zero first slice followed by current tone, and rejects two silent slices', 'stale prior-session tone, nonzero near-silence, failed steady audio, and later dropouts are rejected even when startup allowance is enabled', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'combined source/sink ASRC correction and PCM tone-frequency analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID status framing, versioned feature reports, and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch

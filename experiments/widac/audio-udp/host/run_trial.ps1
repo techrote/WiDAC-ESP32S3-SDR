@@ -489,6 +489,15 @@ $sinkStartupUnderflow = if ($null -ne $sinkWindowCounters -and $null -ne $sinkSt
         -CaptureDurationMilliseconds (([DateTimeOffset]$captureReport.streamStoppedUtc - `
             [DateTimeOffset]$captureReport.streamStartedUtc).TotalMilliseconds)
 } elseif ($null -ne $sinkWindowCounters -and $null -ne $sinkSteadyCounters -and
+    $null -ne $audioStartupDiagnosticsWindow -and $audioStartupDiagnosticsWindow.outcome -eq 'FAIL') {
+    [ordered]@{
+        disposition = 'FAIL'
+        fullWindowFrames = $sinkWindowCounters.rxUsbUnderflow
+        steadyStateFrames = $sinkSteadyCounters.rxUsbUnderflow
+        reason = 'audio_startup_diagnostics_policy_failed'
+        audioStartupDiagnosticsReasons = @($audioStartupDiagnosticsWindow.reasons)
+    }
+} elseif ($null -ne $sinkWindowCounters -and $null -ne $sinkSteadyCounters -and
     (!$CaptureAudioDiagnostics -or $audioStartupDiagnosticsOutcome -eq 'NOT-SUPPORTED')) {
     Get-FirmwareStartupUnderflowDisposition $sinkWindowCounters.rxUsbUnderflow $sinkSteadyCounters.rxUsbUnderflow
 } else {

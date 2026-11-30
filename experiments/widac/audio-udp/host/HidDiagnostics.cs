@@ -48,7 +48,7 @@ internal static class HidDiagnostics
         uint LastSessionResetSilenceUptimeMs, ushort TargetFrames,
         ushort CallbackFrames, ushort RingCurrentFrames, ushort JitterCurrentPackets,
         ushort StreamStartAvailableFrames, short StreamStartCorrectionPpm,
-        uint StreamPrefillTrimmedFrames);
+        uint StreamPrefillTrimmedFrames, ushort? StreamStartGeneration);
 
     private sealed record ObservedAudioStartupDiagnosticsSample(
         DateTimeOffset ObservedUtc, double ElapsedSeconds, AudioStartupDiagnosticsSample Sample);
@@ -186,7 +186,7 @@ internal static class HidDiagnostics
         var payload = report.Slice(1, DiagnosticsFeatureReportBytes);
         var version = payload[0];
         var roleCode = payload[1];
-        if (version is not (1 or 2 or 3) || roleCode is not (1 or 2)) return null;
+        if (version is not (1 or 2 or 3 or 4) || roleCode is not (1 or 2)) return null;
         var role = roleCode == 1 ? "source" : "sink";
         var flags = BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]);
         var uptimeMs = BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]);
@@ -210,7 +210,7 @@ internal static class HidDiagnostics
                 BinaryPrimitives.ReadUInt16LittleEndian(payload[44..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(payload[46..]),
                 0, 0,
-                0);
+                0, null);
         }
         if (version == 2)
         {
@@ -226,7 +226,7 @@ internal static class HidDiagnostics
                 BinaryPrimitives.ReadUInt16LittleEndian(payload[46..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(payload[48..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(payload[50..]),
-                0, 0, 0);
+                0, 0, 0, null);
         }
         return new AudioStartupDiagnosticsSample(
             version, role, flags, uptimeMs, prefillWaitFrames, prefillWaitEvents,
@@ -241,7 +241,8 @@ internal static class HidDiagnostics
             0, 0,
             BinaryPrimitives.ReadUInt16LittleEndian(payload[48..]),
             BinaryPrimitives.ReadInt16LittleEndian(payload[50..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(payload[52..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[52..]),
+            version >= 4 ? (ushort)(flags >> 2) : null);
     }
 
     private static WifiFeatureProbeResult ProbeWifiFeatureReport(
@@ -614,6 +615,14 @@ internal static class HidDiagnostics
             parsedTrimAudio.StreamStartCorrectionPpm != -125 ||
             parsedTrimAudio.StreamPrefillTrimmedFrames != 1920)
             return SelfCheckFailure("Audio startup Feature report v3 lost the intentional prefill-trim counter.");
+        startupAudioReport[1] = 4;
+        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(3), 0x48D3);
+        var parsedGenerationAudio = ParseAudioStartupDiagnosticsFeatureReport(startupAudioReport);
+        if (parsedGenerationAudio is null || parsedGenerationAudio.Version != 4 ||
+            parsedGenerationAudio.Flags != 0x48D3 || parsedGenerationAudio.StreamStartGeneration != 0x1234 ||
+            parsedGenerationAudio.StreamStartAvailableFrames != 960 ||
+            parsedGenerationAudio.StreamPrefillTrimmedFrames != 1920)
+            return SelfCheckFailure("Audio startup Feature report v4 lost its stream-start generation token.");
         var pseudonymSalt = Enumerable.Range(0, 32).Select(value => (byte)value).ToArray();
         var apPseudonym = FormatIdentifierPseudonym(parsedWifi.ApBssidHash32, pseudonymSalt);
         var stationPseudonym = FormatIdentifierPseudonym(parsedWifi.StationMacHash32, pseudonymSalt);
@@ -1205,6 +1214,7 @@ internal static class HidDiagnostics
                                 streamStartCorrectionPpm = startupSample.Version >= 3
                                     ? startupSample.StreamStartCorrectionPpm : (short?)null,
                                 streamPrefillTrimmedFrames = startupSample.StreamPrefillTrimmedFrames,
+                                streamStartGeneration = startupSample.StreamStartGeneration,
                             }));
                         }
                     }

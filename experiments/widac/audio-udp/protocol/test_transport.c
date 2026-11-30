@@ -165,6 +165,35 @@ static void test_ring(void) {
     for(size_t i=0;i<128u*2u*sizeof(int16_t);++i) assert(((uint8_t *)output)[i]==0);
 }
 
+static void test_asrc_startup_target_boundaries(void) {
+    static const uint32_t occupancies[]={719u,720u,959u,960u};
+    widac_frame_ring_t ring;
+    widac_asrc_t asrc;
+    int16_t input[960u*2u], output[480u*2u];
+    for(uint32_t i=0;i<960u;++i) {
+        input[2u*i]=(int16_t)(i+1u);
+        input[2u*i+1u]=(int16_t)-(int32_t)(i+1u);
+    }
+    for(size_t n=0;n<sizeof(occupancies)/sizeof(occupancies[0]);++n) {
+        const uint32_t available=occupancies[n];
+        uint32_t underflow=0;
+        memset(&asrc,0,sizeof(asrc));
+        memset(output,0x55,sizeof(output));
+        widac_frame_ring_init(&ring);
+        assert(widac_frame_ring_write(&ring,input,available)==available);
+        const uint32_t delivered=widac_frame_ring_read_asrc(&ring,&asrc,output,
+            480u,960u,&underflow);
+        if(available<960u) {
+            assert(delivered==0u&&underflow==480u&&!asrc.primed);
+            for(size_t i=0;i<sizeof(output);++i) assert(((uint8_t *)output)[i]==0);
+            assert(widac_frame_ring_used(&ring)==available);
+        } else {
+            assert(delivered==480u&&underflow==0u&&asrc.primed);
+            assert(output[0]==input[0]&&output[1]==input[1]);
+        }
+    }
+}
+
 static void test_asrc_clock_drift(int32_t source_ppm, uint32_t target_frames) {
     static widac_frame_ring_t ring;
     static widac_asrc_t asrc;
@@ -255,7 +284,8 @@ static void test_asrc_stream_start_trims_idle_reserve(void) {
 }
 
 int main(void) {
-    test_wire(); test_jitter(); test_ring(); test_asrc_drift(); test_keep_latest();
+    test_wire(); test_jitter(); test_ring(); test_asrc_startup_target_boundaries();
+    test_asrc_drift(); test_keep_latest();
     test_asrc_stream_start_trims_idle_reserve();
     puts("WiDAC wire/jitter/frame-ring tests PASS");
     return 0;

@@ -450,16 +450,16 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
         portEXIT_CRITICAL(&s_rx_ring_lock);
         atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
     }
+    portENTER_CRITICAL(&s_rx_ring_lock);
     const uint32_t generation = atomic_load_explicit(&s_rx_reset_generation, memory_order_acquire);
     if (generation != atomic_load_explicit(&s_rx_asrc_generation, memory_order_relaxed)) {
-        portENTER_CRITICAL(&s_rx_ring_lock);
         const uint32_t available_frames = widac_frame_ring_used(&s_rx_ring);
         widac_frame_ring_discard_queued(&s_rx_ring);
         const uint32_t remaining_frames = widac_frame_ring_used(&s_rx_ring);
         memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
+        atomic_store_explicit(&s_rx_asrc_generation, generation, memory_order_release);
         portEXIT_CRITICAL(&s_rx_ring_lock);
         atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
-        atomic_store_explicit(&s_rx_asrc_generation, generation, memory_order_release);
         memset(buffer, 0, length);
         *bytes_read = length;
         add_counter(&s_stats.rx_usb_underflow, frames);
@@ -468,13 +468,19 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
         record_rx_session_reset_silence(frames);
         return ESP_OK;
     }
-    const uint32_t stream_generation = atomic_load_explicit(&s_rx_stream_generation, memory_order_acquire);
+    if (!atomic_load_explicit(&s_rx_stream_active, memory_order_relaxed)) {
+        portEXIT_CRITICAL(&s_rx_ring_lock);
+        memset(buffer, 0, length);
+        *bytes_read = length;
+        return ESP_OK;
+    }
+    const uint32_t stream_generation = atomic_load_explicit(&s_rx_stream_generation,
+                                                             memory_order_relaxed);
     uint32_t underflow = 0;
     uint32_t available_frames;
     uint32_t remaining_frames;
     uint32_t stream_prefill_trimmed_frames = 0;
     bool stream_generation_changed = false;
-    portENTER_CRITICAL(&s_rx_ring_lock);
     if (stream_generation != atomic_load_explicit(&s_rx_asrc_stream_generation,
                                                    memory_order_relaxed)) {
         /* Keep the active ASRC target, not the larger idle-only reserve. Otherwise the
@@ -553,10 +559,15 @@ static void set_stream_state(uac_stream_direction_t direction, bool active, void
     }
 #else
     if (direction == UAC_STREAM_CAPTURE) {
-        bool previous = atomic_exchange_explicit(&s_rx_stream_active, active, memory_order_acq_rel);
+        portENTER_CRITICAL(&s_rx_ring_lock);
+        const bool previous = atomic_load_explicit(&s_rx_stream_active, memory_order_relaxed);
         if (previous != active) {
-            atomic_fetch_add_explicit(&s_rx_stream_generation, 1, memory_order_acq_rel);
+            atomic_store_explicit(&s_rx_stream_active, active, memory_order_release);
+            if (active) {
+                atomic_fetch_add_explicit(&s_rx_stream_generation, 1, memory_order_acq_rel);
+            }
         }
+        portEXIT_CRITICAL(&s_rx_ring_lock);
     }
 #endif
 }
@@ -1204,7 +1215,7 @@ static widac_audio_diagnostics_report_t make_audio_diagnostics_report(void)
 static widac_audio_startup_diagnostics_report_t make_audio_startup_diagnostics_report(void)
 {
     widac_audio_startup_diagnostics_report_t report = {0};
-    report.version = 3;
+    report.version = 4;
     report.role = WIDAC_ROLE_TX ? 1 : 2;
     report.uptime_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
 #if !WIDAC_ROLE_TX
@@ -1235,6 +1246,11 @@ static widac_audio_startup_diagnostics_report_t make_audio_startup_diagnostics_r
         &s_rx_stream_start_available_frames, memory_order_relaxed));
     report.stream_start_correction_ppm = (int16_t)atomic_load_explicit(
         &s_rx_stream_start_correction_ppm, memory_order_relaxed);
+    /* v4 carries the last stream-start generation whose trim/read telemetry was
+     * committed. This keeps the token and sticky start fields in one snapshot. */
+    const uint32_t stream_generation = atomic_load_explicit(&s_rx_asrc_stream_generation,
+                                                             memory_order_relaxed);
+    report.flags |= (uint16_t)((stream_generation & UINT32_C(0x3FFF)) << 2);
     if (atomic_load_explicit(&s_rx_stream_active, memory_order_relaxed)) report.flags |= 1u;
     if (s_rx_asrc.primed) report.flags |= 2u;
     portEXIT_CRITICAL(&s_rx_ring_lock);

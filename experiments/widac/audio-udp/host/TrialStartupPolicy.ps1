@@ -99,6 +99,20 @@ function Get-AudioStartupDiagnosticsWindow {
                     LastSessionResetSilenceUptimeMs = [UInt32]$row.lastSessionResetSilenceUptimeMs
                     TargetFrames = [UInt16]$row.targetFrames
                     CallbackFrames = [UInt16]$row.callbackFrames
+                    StreamActive = [bool]$row.streamActive
+                    AsrcPrimed = [bool]$row.asrcPrimed
+                    StreamStartAvailableFrames = if ($null -ne $row.streamStartAvailableFrames) {
+                        [UInt16]$row.streamStartAvailableFrames
+                    } else { $null }
+                    StreamStartCorrectionPpm = if ($null -ne $row.streamStartCorrectionPpm) {
+                        [Int16]$row.streamStartCorrectionPpm
+                    } else { $null }
+                    StreamStartGeneration = if ($null -ne $row.streamStartGeneration) {
+                        [UInt16]$row.streamStartGeneration
+                    } else { $null }
+                    StreamPrefillTrimmedFrames = if ($null -ne $row.streamPrefillTrimmedFrames) {
+                        [UInt32]$row.streamPrefillTrimmedFrames
+                    } else { [UInt32]0 }
                 }
             } catch { }
         }
@@ -143,7 +157,112 @@ function Get-AudioStartupDiagnosticsWindow {
     $targetMatches = $start.TargetFrames -eq 960 -and $end.TargetFrames -eq 960 -and
         $start.TargetFrames -eq $end.TargetFrames -and $start.CallbackFrames -eq 480 -and
         $end.CallbackFrames -eq 480
-    $versionMatches = $start.ReportVersion -eq 2 -and $end.ReportVersion -eq 2
+    $versionMatches = $start.ReportVersion -in @(2, 3, 4) -and
+        $end.ReportVersion -in @(2, 3, 4) -and $start.ReportVersion -eq $end.ReportVersion
+
+    $streamStartTelemetry = [ordered]@{
+        outcome = 'NOT-SUPPORTED'
+        reasons = @()
+        firstObservedActivePrimedUtc = $null
+        firstReadAvailableFrames = $null
+        firstReadCorrectionPpm = $null
+        targetFrames = $null
+        trimmedFramesDelta = $null
+        trimmedFramesCumulative = $null
+        expectedStreamStartGeneration = $null
+        streamStartGeneration = $null
+        generationValidated = $false
+    }
+    $unexpectedGeneration = $false
+    $missingGenerationAfterCommit = $false
+    $wrongGenerationSamples = @()
+    if ($start.ReportVersion -in @(3, 4) -and $end.ReportVersion -eq $start.ReportVersion) {
+        $trimmedFramesDelta = Get-WrapSafeUInt32Delta `
+            $start.StreamPrefillTrimmedFrames $end.StreamPrefillTrimmedFrames
+        $firstReadSamples = @($rows | Where-Object {
+            $_.ObservedUtc -ge $StartUtc.ToUniversalTime() -and
+            $_.ObservedUtc -le $end.ObservedUtc -and
+            $_.ReportVersion -eq $start.ReportVersion -and $_.StreamActive -and $_.AsrcPrimed
+        } | Sort-Object ObservedUtc)
+        $firstReadSample = $null
+        if ($start.ReportVersion -eq 3) {
+            if ($firstReadSamples.Count -gt 0) { $firstReadSample = $firstReadSamples[0] }
+        } else {
+            $expectedGeneration = $null
+            if ($null -ne $start.StreamStartGeneration) {
+                $expectedGeneration = [UInt16](($start.StreamStartGeneration + 1) % 16384)
+                $streamStartTelemetry.expectedStreamStartGeneration = $expectedGeneration
+            }
+            $generationSamples = @($firstReadSamples | Where-Object {
+                $null -ne $_.StreamStartGeneration -and
+                $null -ne $expectedGeneration -and
+                $_.StreamStartGeneration -eq $expectedGeneration
+            })
+            $wrongGenerationSamples = @($firstReadSamples | Where-Object {
+                $null -ne $_.StreamStartGeneration -and
+                $null -ne $expectedGeneration -and
+                $_.StreamStartGeneration -ne $expectedGeneration
+            })
+            if ($generationSamples.Count -gt 0) { $firstReadSample = $generationSamples[0] }
+            $streamStartTelemetry.generationValidated = $null -ne $firstReadSample
+            if ($null -ne $firstReadSample) {
+                $streamStartTelemetry.streamStartGeneration = $firstReadSample.StreamStartGeneration
+                $postCommitSamples = @($firstReadSamples | Where-Object {
+                    $_.ObservedUtc -ge $firstReadSample.ObservedUtc
+                })
+                $unexpectedGeneration = @($postCommitSamples | Where-Object {
+                    $null -ne $_.StreamStartGeneration -and
+                    $_.StreamStartGeneration -ne $expectedGeneration
+                }).Count -gt 0
+                $missingGenerationAfterCommit = @($postCommitSamples | Where-Object {
+                    $null -eq $_.StreamStartGeneration
+                }).Count -gt 0
+            } else {
+                $unexpectedGeneration = $false
+                $missingGenerationAfterCommit = $false
+            }
+        }
+        $streamStartTelemetry.outcome = if ($null -eq $firstReadSample) {
+            if ($start.ReportVersion -eq 4 -and $wrongGenerationSamples.Count -gt 0) { 'FAIL' } else { 'INCONCLUSIVE' }
+        } elseif ($start.ReportVersion -eq 4 -and $unexpectedGeneration) {
+            'FAIL'
+        } elseif ($start.ReportVersion -eq 4 -and $missingGenerationAfterCommit) {
+            'INCONCLUSIVE'
+        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $firstReadSample.TargetFrames) {
+            'FAIL'
+        } else {
+            'PASS'
+        }
+        $streamStartTelemetry.reasons = if ($null -eq $firstReadSample) {
+            if ($start.ReportVersion -eq 4 -and $wrongGenerationSamples.Count -gt 0) {
+                @('stream_start_generation_not_advanced')
+            } elseif ($start.ReportVersion -eq 4) {
+                @('active_primed_v4_start_generation_or_baseline_not_observed')
+            } else {
+                @('active_primed_v3_first_read_not_observed')
+            }
+        } elseif ($start.ReportVersion -eq 4 -and $unexpectedGeneration) {
+            @('stream_start_generation_changed_during_capture')
+        } elseif ($start.ReportVersion -eq 4 -and $missingGenerationAfterCommit) {
+            @('stream_start_generation_telemetry_missing_after_start')
+        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $firstReadSample.TargetFrames) {
+            @('first_read_available_frames_below_target')
+        } else { @() }
+        $streamStartTelemetry.firstObservedActivePrimedUtc = if ($null -ne $firstReadSample) {
+            $firstReadSample.ObservedUtc.ToString('o')
+        } else { $null }
+        $streamStartTelemetry.firstReadAvailableFrames = if ($null -ne $firstReadSample) {
+            $firstReadSample.StreamStartAvailableFrames
+        } else { $null }
+        $streamStartTelemetry.firstReadCorrectionPpm = if ($null -ne $firstReadSample) {
+            $firstReadSample.StreamStartCorrectionPpm
+        } else { $null }
+        $streamStartTelemetry.targetFrames = if ($null -ne $firstReadSample) {
+            $firstReadSample.TargetFrames
+        } else { $end.TargetFrames }
+        $streamStartTelemetry.trimmedFramesDelta = $trimmedFramesDelta
+        $streamStartTelemetry.trimmedFramesCumulative = $end.StreamPrefillTrimmedFrames
+    }
 
     $prefillEventSample = $null
     $resetEventSample = $null
@@ -199,12 +318,21 @@ function Get-AudioStartupDiagnosticsWindow {
     if ($maxGapMs -gt $MaximumSampleGapMilliseconds) { $reasons += 'audio_startup_report_gap' }
     if (!$targetMatches) { $reasons += 'unexpected_profile_target_or_callback_size' }
     if (!$versionMatches) { $reasons += 'unsupported_audio_startup_report_version' }
+    if ($streamStartTelemetry.outcome -eq 'FAIL') {
+        if ($streamStartTelemetry.reasons -contains 'first_read_available_frames_below_target') {
+            $reasons += 'stream_start_available_frames_below_target'
+        } else {
+            $reasons += @($streamStartTelemetry.reasons)
+        }
+    } elseif ($streamStartTelemetry.outcome -eq 'INCONCLUSIVE') {
+        $reasons += 'stream_start_first_read_telemetry_inconclusive'
+    }
     if ($resetSilenceEvents -gt 0 -and !$resetSilenceAtStart) {
         $reasons += 'session_reset_silence_not_confined_to_startup'
     }
 
     [ordered]@{
-        outcome = if ($reasons.Count -eq 0) { 'PASS' } else { 'INCONCLUSIVE' }
+        outcome = if ($streamStartTelemetry.outcome -eq 'FAIL') { 'FAIL' } elseif ($reasons.Count -eq 0) { 'PASS' } else { 'INCONCLUSIVE' }
         reasons = $reasons
         requestedStartUtc = $StartUtc.ToUniversalTime().ToString('o')
         requestedEndUtc = $EndUtc.ToUniversalTime().ToString('o')
@@ -230,6 +358,7 @@ function Get-AudioStartupDiagnosticsWindow {
         sessionResetSilenceAtStart = [bool]$resetSilenceAtStart
         profileValidated = [bool]$targetMatches
         reportVersionValidated = [bool]$versionMatches
+        streamStartTelemetry = $streamStartTelemetry
     }
 }
 
