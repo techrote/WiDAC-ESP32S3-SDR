@@ -10,10 +10,54 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from package_physical_trial import copy_unless_same_file  # noqa: E402
+from package_physical_trial import copy_unless_same_file, hid_counter_changes  # noqa: E402
 
 
 class PhysicalEvidencePackagingTests(unittest.TestCase):
+    def test_hid_timeout_events_do_not_break_counter_change_localisation(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            log = Path(temporary) / "sink-hid.jsonl"
+            log.write_text(
+                "\n".join([
+                    json.dumps({
+                        "observedUtc": "2026-11-30T00:00:00.000Z",
+                        "elapsedSeconds": 0.0,
+                        "reportSequence": 1,
+                        "role": "sink",
+                        "rxUsbUnderflow": 0,
+                    }),
+                    json.dumps({
+                        "eventType": "read_timeout",
+                        "observedUtc": "2026-11-30T00:00:00.500Z",
+                        "elapsedSeconds": 0.5,
+                        "consecutiveTimeouts": 1,
+                    }),
+                    json.dumps({
+                        "observedUtc": "2026-11-30T00:00:01.000Z",
+                        "elapsedSeconds": 1.0,
+                        "reportSequence": 2,
+                        "role": "sink",
+                        "rxUsbUnderflow": 480,
+                    }),
+                ]) + "\n",
+                encoding="utf-8",
+            )
+
+            changes = hid_counter_changes(
+                log,
+                ["rxUsbUnderflow"],
+                "2026-11-30T00:00:00Z",
+                "2026-11-30T00:00:02Z",
+            )
+
+            self.assertEqual(len(changes), 1)
+            self.assertEqual(changes[0]["phaseByReportInterval"], "within_stream")
+            self.assertEqual(changes[0]["observationIntervalMs"], 1000.0)
+            self.assertEqual(
+                changes[0]["counterChanges"]["rxUsbUnderflow"],
+                {"before": 0, "after": 480},
+            )
+
     def test_copy_unless_same_file_is_safe_and_still_copies(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

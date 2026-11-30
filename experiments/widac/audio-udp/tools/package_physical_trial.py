@@ -63,6 +63,11 @@ def hid_counter_changes(path: Path, keys: list[str], stream_start: str, stream_s
             current = json.loads(line)
             if "observedUtc" not in current:
                 continue
+            # HID capture logs now interleave timeout/recovery event rows with
+            # reports. They have timestamps but no role/counter payload and
+            # must not become a synthetic counter baseline.
+            if "role" not in current:
+                continue
             observed = datetime.fromisoformat(current["observedUtc"].replace("Z", "+00:00"))
             values = {key: current[key] for key in keys if key in current}
             if previous is not None:

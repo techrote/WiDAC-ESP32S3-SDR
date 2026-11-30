@@ -147,6 +147,36 @@ internal static class HidDiagnostics
 
     private static int GetCaptureExitCode(string outcome) => outcome == "PASS" ? 0 : 4;
 
+    private static object MakeReadTimeoutRecord(DateTimeOffset observedUtc, double elapsedSeconds,
+        int timeoutOrdinal, int consecutiveTimeouts, DateTimeOffset? lastReportUtc,
+        double? lastReportElapsedSeconds) => new
+    {
+        eventType = "read_timeout",
+        observedUtc,
+        elapsedSeconds,
+        timeoutOrdinal,
+        consecutiveTimeouts,
+        millisecondsSinceLastReport = lastReportUtc.HasValue
+            ? (double?)Math.Round((observedUtc - lastReportUtc.Value).TotalMilliseconds, 3)
+            : null,
+        lastReportUtc,
+        lastReportElapsedSeconds,
+    };
+
+    private static object MakeReadRecoveryRecord(DateTimeOffset observedUtc, double elapsedSeconds,
+        ushort reportSequence, int consecutiveTimeouts, DateTimeOffset? lastReportUtc) => new
+    {
+        eventType = "read_recovered",
+        observedUtc,
+        elapsedSeconds,
+        reportSequence,
+        consecutiveTimeoutsBeforeRecovery = consecutiveTimeouts,
+        millisecondsSinceLastReport = lastReportUtc.HasValue
+            ? (double?)Math.Round((observedUtc - lastReportUtc.Value).TotalMilliseconds, 3)
+            : null,
+        lastReportUtc,
+    };
+
     public static int SelfCheck()
     {
         foreach (var version in new byte[] { 1, 2 })
@@ -182,6 +212,23 @@ internal static class HidDiagnostics
             GetCaptureOutcome(20, 0, 0, 1) != "FAIL" ||
             GetCaptureOutcome(1, 0, 0, 0) != "INCONCLUSIVE")
             return SelfCheckFailure("HID capture verdict accepted a missing or discontinuous status stream.");
+
+        var previousReportUtc = DateTimeOffset.Parse("2026-01-01T00:00:00.100Z", CultureInfo.InvariantCulture);
+        var timeoutUtc = previousReportUtc.AddMilliseconds(1000);
+        using var timeoutEvent = JsonDocument.Parse(JsonSerializer.Serialize(MakeReadTimeoutRecord(
+            timeoutUtc, 1.1, 1, 1, previousReportUtc, 0.1)));
+        if (timeoutEvent.RootElement.GetProperty("eventType").GetString() != "read_timeout" ||
+            timeoutEvent.RootElement.GetProperty("consecutiveTimeouts").GetInt32() != 1 ||
+            timeoutEvent.RootElement.GetProperty("millisecondsSinceLastReport").GetDouble() != 1000)
+            return SelfCheckFailure("HID read timeout evidence omitted its timestamp or last-report interval.");
+        var recoveryUtc = timeoutUtc.AddMilliseconds(225);
+        using var recoveryEvent = JsonDocument.Parse(JsonSerializer.Serialize(MakeReadRecoveryRecord(
+            recoveryUtc, 1.325, 7, 1, previousReportUtc)));
+        if (recoveryEvent.RootElement.GetProperty("eventType").GetString() != "read_recovered" ||
+            recoveryEvent.RootElement.GetProperty("reportSequence").GetUInt16() != 7 ||
+            recoveryEvent.RootElement.GetProperty("consecutiveTimeoutsBeforeRecovery").GetInt32() != 1 ||
+            recoveryEvent.RootElement.GetProperty("millisecondsSinceLastReport").GetDouble() != 1225)
+            return SelfCheckFailure("HID recovery evidence omitted its sequence or outage duration.");
 
         var windowStart = DateTimeOffset.Parse("2026-01-01T00:00:00.100Z", CultureInfo.InvariantCulture);
         var windowEnd = DateTimeOffset.Parse("2026-01-01T00:00:00.900Z", CultureInfo.InvariantCulture);
@@ -236,6 +283,8 @@ internal static class HidDiagnostics
             wrongReportIdRejected = true,
             missingReportsFail = true,
             timeoutsFail = true,
+            timestampedTimeoutEventsChecked = true,
+            readRecoveryEventsChecked = true,
             sequenceGapsFail = true,
             timestampedCounterWindowWraparoundChecked = true,
             missingCounterWindowBoundaryInconclusive = true,
@@ -326,6 +375,8 @@ internal static class HidDiagnostics
             stream.ReadTimeout = 1000;
             var reportBuffer = new byte[Math.Max(PayloadBytes + 1, device.GetMaxInputReportLength())];
             var timeoutCount = 0;
+            var consecutiveTimeouts = 0;
+            var maxConsecutiveTimeouts = 0;
             var malformedCount = 0;
             var sequenceGaps = 0;
             ushort? previousSequence = null;
@@ -334,6 +385,8 @@ internal static class HidDiagnostics
             uint[]? firstCounters = null;
             uint[]? lastCounters = null;
             long reportCount = 0;
+            DateTimeOffset? lastReportUtc = null;
+            double? lastReportElapsedSeconds = null;
             var startUtc = DateTimeOffset.UtcNow;
             var watch = Stopwatch.StartNew();
             while (watch.Elapsed < TimeSpan.FromSeconds(seconds))
@@ -346,6 +399,14 @@ internal static class HidDiagnostics
                 catch (TimeoutException)
                 {
                     timeoutCount++;
+                    consecutiveTimeouts++;
+                    maxConsecutiveTimeouts = Math.Max(maxConsecutiveTimeouts, consecutiveTimeouts);
+                    var timeoutUtc = DateTimeOffset.UtcNow;
+                    var timeoutElapsedSeconds = watch.Elapsed.TotalSeconds;
+                    writer.WriteLine(JsonSerializer.Serialize(MakeReadTimeoutRecord(timeoutUtc,
+                        timeoutElapsedSeconds, timeoutCount, consecutiveTimeouts, lastReportUtc,
+                        lastReportElapsedSeconds)));
+                    writer.Flush();
                     continue;
                 }
                 catch (IOException) when (watch.Elapsed >= TimeSpan.FromSeconds(seconds))
@@ -383,11 +444,21 @@ internal static class HidDiagnostics
                 lastCounters = counters;
                 var ringFrames = BinaryPrimitives.ReadUInt16LittleEndian(payload[52..]);
                 var correctionPpm = BinaryPrimitives.ReadInt16LittleEndian(payload[54..]);
+                var reportUtc = DateTimeOffset.UtcNow;
+                var reportElapsedSeconds = watch.Elapsed.TotalSeconds;
+                if (consecutiveTimeouts != 0)
+                {
+                    writer.WriteLine(JsonSerializer.Serialize(MakeReadRecoveryRecord(reportUtc,
+                        reportElapsedSeconds, sequence, consecutiveTimeouts, lastReportUtc)));
+                }
+                consecutiveTimeouts = 0;
+                lastReportUtc = reportUtc;
+                lastReportElapsedSeconds = reportElapsedSeconds;
                 object record = currentVersion == 1
                     ? new
                     {
-                        observedUtc = DateTimeOffset.UtcNow,
-                        elapsedSeconds = watch.Elapsed.TotalSeconds,
+                        observedUtc = reportUtc,
+                        elapsedSeconds = reportElapsedSeconds,
                         reportSequence = sequence,
                         version = currentVersion,
                         role = currentRole == 1 ? "source" : currentRole == 2 ? "sink" : "unknown",
@@ -401,8 +472,8 @@ internal static class HidDiagnostics
                     : currentRole == 1
                     ? new
                     {
-                        observedUtc = DateTimeOffset.UtcNow,
-                        elapsedSeconds = watch.Elapsed.TotalSeconds,
+                        observedUtc = reportUtc,
+                        elapsedSeconds = reportElapsedSeconds,
                         reportSequence = sequence,
                         version = currentVersion,
                         role = "source",
@@ -416,8 +487,8 @@ internal static class HidDiagnostics
                     }
                     : new
                     {
-                        observedUtc = DateTimeOffset.UtcNow,
-                        elapsedSeconds = watch.Elapsed.TotalSeconds,
+                        observedUtc = reportUtc,
+                        elapsedSeconds = reportElapsedSeconds,
                         reportSequence = sequence,
                         version = currentVersion,
                         role = "sink",
@@ -433,6 +504,7 @@ internal static class HidDiagnostics
                 reportCount++;
             }
             watch.Stop();
+            var stoppedUtc = DateTimeOffset.UtcNow;
 
             uint Delta(int index) => firstCounters is null || lastCounters is null
                 ? 0 : unchecked(lastCounters[index] - firstCounters[index]);
@@ -475,6 +547,13 @@ internal static class HidDiagnostics
                 statusReports = reportCount,
                 reportVersion,
                 inputTimeouts = timeoutCount,
+                maxConsecutiveInputTimeouts = maxConsecutiveTimeouts,
+                consecutiveInputTimeoutsAtStop = consecutiveTimeouts,
+                lastStatusUtc = lastReportUtc,
+                lastStatusElapsedSeconds = lastReportElapsedSeconds,
+                millisecondsSinceLastStatusAtStop = lastReportUtc.HasValue
+                    ? (double?)Math.Round((stoppedUtc - lastReportUtc.Value).TotalMilliseconds, 3)
+                    : null,
                 malformedReports = malformedCount,
                 statusSequenceGaps = sequenceGaps,
                 counterDeltas,
