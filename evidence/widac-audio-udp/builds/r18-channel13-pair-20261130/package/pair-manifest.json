@@ -1,0 +1,26 @@
+{
+  "schema": "widac-app-pair-manifest-v1",
+  "buildOutcome": "PASS",
+  "sourceRevision": "4ffb8c0059e3aba9de868427aeefee6249fbd811",
+  "sourceTreeSha256": "a2316fd5a9e9fbabf1ee5483d4b00067bbf316f64247caabed0c99d1be821273",
+  "espIdfVersion": "5.5.6",
+  "espIdfRevision": "880a203ae603d08a94d06aa01e0d6761958e5e9e",
+  "toolchain": "xtensa-esp-elf-gcc.EXE (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+  "target": "esp32s3",
+  "wifiCountryCode": "GB",
+  "networkTag": "R18-CH13",
+  "ssid": "WIDAC-R18-CH13",
+  "apChannel": 13,
+  "flashScope": "application-only at 0x10000; no bootloader, partition-table, or eFuse write",
+  "tx": {
+    "file": "widac-tx.bin",
+    "sizeBytes": 798656,
+    "sha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07"
+  },
+  "rx": {
+    "file": "widac-rx.bin",
+    "sizeBytes": 800912,
+    "sha256": "1a119a93fa3c5855d1943d59e9b2b53e0392d8dd292c53b0985234b0ad57c35f"
+  },
+  "imageValidation": "esptool image_info checksum and validation hash passed for both applications"
+}

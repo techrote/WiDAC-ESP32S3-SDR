@@ -1,0 +1,20 @@
+{
+  "schema": "widac-audio-udp-build-receipt-v1",
+  "role": "tx",
+  "ap_channel": 13,
+  "wifi_country_code": "GB",
+  "network_tag": "R18-CH13",
+  "source_revision": "4ffb8c0059e3aba9de868427aeefee6249fbd811",
+  "source_dirty": false,
+  "source_tree_sha256": "a2316fd5a9e9fbabf1ee5483d4b00067bbf316f64247caabed0c99d1be821273",
+  "idf_revision": "880a203ae603d08a94d06aa01e0d6761958e5e9e",
+  "idf_version": "5.5.6",
+  "toolchain": "xtensa-esp-elf-gcc.EXE (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+  "target": "esp32s3",
+  "component_manifest_sha256": "907a9f2f1b1af96137e31a7cf3abd2b136e8b6173944dfa8914998311ed5acf3",
+  "component_lock_sha256": "f4c000061dfd380799200aea1ae2e894a70fc4da029fa3eba475e3f7ab521eae",
+  "uac_component_provenance_sha256": "5373c90ef011fb267d44520f4950559c823e2250e84a518e853c7ba3df2a822c",
+  "image": "widac_udp_audio.bin",
+  "image_size_bytes": 798656,
+  "image_sha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07"
+}
