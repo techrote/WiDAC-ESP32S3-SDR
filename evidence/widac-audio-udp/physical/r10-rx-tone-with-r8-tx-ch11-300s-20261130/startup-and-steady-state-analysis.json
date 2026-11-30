@@ -104,6 +104,43 @@
     "sinkRxFrameDiscontinuities": 0,
     "sinkRxSessionResets": 0
   },
+  "bufferAndAsrcTelemetry": {
+    "evidenceScope": "Post-startup HID samples from the same 299.86 s interval. Servo corrections are controller telemetry, not an independent physical clock calibration.",
+    "source": {
+      "samples": 2998,
+      "ringTargetFrames": 720,
+      "ringOccupancyFrames": {
+        "min": 599,
+        "p50": 669,
+        "p95": 701,
+        "max": 713
+      },
+      "asrcCorrectionPpm": {
+        "min": -443,
+        "p05": -384,
+        "p50": -18,
+        "p95": 185,
+        "max": 435
+      }
+    },
+    "sink": {
+      "samples": 2997,
+      "ringTargetFrames": 960,
+      "ringOccupancyFrames": {
+        "min": 719,
+        "p50": 960,
+        "p95": 960,
+        "max": 1200
+      },
+      "asrcCorrectionPpm": {
+        "min": -15,
+        "p05": -13,
+        "p50": 7,
+        "p95": 7,
+        "max": 8
+      }
+    }
+  },
   "qualificationLimits": [
     "The overall physical trial remains FAIL because the full active interval contains 480 receiver underflow frames.",
     "The post-start window is a separate diagnostic disposition and does not replace or weaken the full-window result.",
