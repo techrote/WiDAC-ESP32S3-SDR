@@ -185,10 +185,14 @@ $wifiTools = Join-Path $PSScriptRoot '..\tools'
 & python -m unittest discover -s $wifiTools -p 'test_wifi_feature_correlation.py' -v
 if ($LASTEXITCODE -ne 0) { throw 'The source/sink Wi-Fi telemetry correlation tests failed.' }
 
+& python -m unittest discover -s $wifiTools -p 'test_hid_report_descriptor.py' -v
+if ($LASTEXITCODE -ne 0) { throw 'The HID report descriptor regression test failed.' }
+
 @{
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
+    hidReportDescriptorChecked = $true
     checks = @('app-only installer, paired idle capture, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'single 480-frame firmware startup underflow allowance rejects excess and steady-state loss', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
