@@ -201,8 +201,58 @@ static void test_asrc_drift(void) {
     test_asrc_clock_drift(-200,960);
 }
 
+static void test_keep_latest(void) {
+    widac_frame_ring_t ring;
+    int16_t initial[3500u*2u], consumed[3000u*2u];
+    int16_t incoming[3000u*2u], latest[960u*2u];
+    widac_frame_ring_init(&ring);
+    for(uint32_t i=0;i<3500u;++i) {
+        initial[2u*i]=(int16_t)i;
+        initial[2u*i+1u]=(int16_t)-(int32_t)i;
+    }
+    assert(widac_frame_ring_write(&ring,initial,3500u)==3500u);
+    assert(widac_frame_ring_read(&ring,consumed,3000u)==3000u);
+    assert(memcmp(consumed,initial,3000u*2u*sizeof(int16_t))==0);
+
+    for(uint32_t i=0;i<3000u;++i) {
+        incoming[2u*i]=(int16_t)(10000u+i);
+        incoming[2u*i+1u]=(int16_t)(-10000-(int32_t)i);
+    }
+    assert(widac_frame_ring_write(&ring,incoming,3000u)==3000u);
+    widac_frame_ring_keep_latest(&ring,960u);
+    assert(widac_frame_ring_used(&ring)==960u);
+    assert(widac_frame_ring_read(&ring,latest,960u)==960u);
+    assert(memcmp(latest,&incoming[(3000u-960u)*2u],960u*2u*sizeof(int16_t))==0);
+    assert(widac_frame_ring_used(&ring)==0u);
+
+    widac_frame_ring_keep_latest(&ring,0u);
+    assert(widac_frame_ring_used(&ring)==0u);
+}
+
+static void test_asrc_startup_prefill(void) {
+    widac_frame_ring_t ring;
+    widac_asrc_t asrc={0};
+    int16_t input[1440u*2u], output[480u*2u];
+    uint32_t underflow=0;
+    widac_frame_ring_init(&ring);
+    for(uint32_t i=0;i<1440u;++i) {
+        input[2u*i]=(int16_t)(i+1u);
+        input[2u*i+1u]=(int16_t)-(int32_t)(i+1u);
+    }
+    assert(widac_frame_ring_write(&ring,input,1440u)==1440u);
+    widac_frame_ring_keep_latest(&ring,960u);
+    assert(widac_frame_ring_used(&ring)==960u);
+    assert(widac_frame_ring_read_asrc(&ring,&asrc,output,480u,960u,&underflow)==480u);
+    assert(underflow==0u);
+    assert(widac_frame_ring_used(&ring)==480u);
+    assert(widac_frame_ring_write(&ring,&input[1440u*2u-480u*2u],480u)==480u);
+    assert(widac_frame_ring_read_asrc(&ring,&asrc,output,480u,960u,&underflow)==480u);
+    assert(underflow==0u);
+}
+
 int main(void) {
-    test_wire(); test_jitter(); test_ring(); test_asrc_drift();
+    test_wire(); test_jitter(); test_ring(); test_asrc_drift(); test_keep_latest();
+    test_asrc_startup_prefill();
     puts("WiDAC wire/jitter/frame-ring tests PASS");
     return 0;
 }

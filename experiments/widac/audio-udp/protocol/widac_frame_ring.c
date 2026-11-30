@@ -60,6 +60,19 @@ void widac_frame_ring_discard_queued(widac_frame_ring_t *r) {
     atomic_store_explicit(&r->read_frame,w,memory_order_release);
 }
 
+void widac_frame_ring_keep_latest(widac_frame_ring_t *r,uint32_t keep_frames) {
+    if(!r) return;
+    if(keep_frames>WIDAC_FRAME_RING_CAPACITY) keep_frames=WIDAC_FRAME_RING_CAPACITY;
+    uint32_t w=atomic_load_explicit(&r->write_frame,memory_order_acquire);
+    uint32_t rd=atomic_load_explicit(&r->read_frame,memory_order_relaxed);
+    uint32_t used=w-rd;
+    if(used>WIDAC_FRAME_RING_CAPACITY) {
+        atomic_store_explicit(&r->read_frame,w-keep_frames,memory_order_release);
+    } else if(used>keep_frames) {
+        atomic_store_explicit(&r->read_frame,w-keep_frames,memory_order_release);
+    }
+}
+
 uint32_t widac_frame_ring_read_asrc(widac_frame_ring_t *r,widac_asrc_t *a,
                                     int16_t *out,uint32_t frames,uint32_t target,
                                     uint32_t *underflow) {

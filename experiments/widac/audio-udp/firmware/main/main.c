@@ -100,7 +100,9 @@ static portMUX_TYPE s_rx_ring_lock = portMUX_INITIALIZER_UNLOCKED;
 static _Atomic bool s_wifi_connected;
 static _Atomic uint32_t s_rx_reset_generation;
 #if !WIDAC_ROLE_TX
+static _Atomic uint32_t s_rx_stream_generation;
 static _Atomic uint32_t s_rx_asrc_generation;
+static _Atomic uint32_t s_rx_asrc_stream_generation;
 #endif
 static _Atomic int32_t s_asrc_correction_ppm;
 static _Atomic uint16_t s_hid_sequence;
@@ -185,12 +187,22 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     }
     const uint32_t generation = atomic_load_explicit(&s_rx_reset_generation, memory_order_acquire);
     if (generation != atomic_load_explicit(&s_rx_asrc_generation, memory_order_relaxed)) {
+        portENTER_CRITICAL(&s_rx_ring_lock);
+        widac_frame_ring_discard_queued(&s_rx_ring);
+        portEXIT_CRITICAL(&s_rx_ring_lock);
         memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
         atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
         atomic_store_explicit(&s_rx_asrc_generation, generation, memory_order_release);
         memset(buffer, 0, length);
         *bytes_read = length;
         return ESP_OK;
+    }
+    const uint32_t stream_generation = atomic_load_explicit(&s_rx_stream_generation, memory_order_acquire);
+    if (stream_generation != atomic_load_explicit(&s_rx_asrc_stream_generation, memory_order_relaxed)) {
+        /* A new USB capture session may use the fresh rolling prefill built while idle. */
+        memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
+        atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
+        atomic_store_explicit(&s_rx_asrc_stream_generation, stream_generation, memory_order_release);
     }
     uint32_t underflow = 0;
     portENTER_CRITICAL(&s_rx_ring_lock);
@@ -244,7 +256,7 @@ static void set_stream_state(uac_stream_direction_t direction, bool active, void
     if (direction == UAC_STREAM_CAPTURE) {
         bool previous = atomic_exchange_explicit(&s_rx_stream_active, active, memory_order_acq_rel);
         if (previous != active) {
-            atomic_fetch_add_explicit(&s_rx_reset_generation, 1, memory_order_acq_rel);
+            atomic_fetch_add_explicit(&s_rx_stream_generation, 1, memory_order_acq_rel);
         }
     }
 #endif
@@ -505,26 +517,18 @@ static void playout_task(void *context)
         if (!ready) {
             continue;
         }
-        if (!atomic_load_explicit(&s_rx_stream_active, memory_order_acquire)) {
-            /* The UAC alternate-setting callback owns lifecycle; do not queue audio while capture is stopped. */
-            portENTER_CRITICAL(&s_rx_ring_lock);
-            widac_frame_ring_discard_produced(&s_rx_ring);
-            portEXIT_CRITICAL(&s_rx_ring_lock);
-            continue;
-        }
+        const bool stream_active = atomic_load_explicit(&s_rx_stream_active, memory_order_acquire);
         const uint32_t last_capture = atomic_load_explicit(&s_last_rx_capture_ms, memory_order_acquire);
         const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
-        if (last_capture == 0 || now_ms - last_capture > 100u) {
-            /* Drain network time while USB capture is stopped; never queue stale audio. */
-            portENTER_CRITICAL(&s_rx_ring_lock);
-            widac_frame_ring_discard_produced(&s_rx_ring);
-            portEXIT_CRITICAL(&s_rx_ring_lock);
-            continue;
-        }
+        const bool capture_current = last_capture != 0 && now_ms - last_capture <= 100u;
         memcpy(samples, pcm, sizeof(samples));
         uint32_t accepted = widac_frame_ring_write(&s_rx_ring, samples, WIDAC_PACKET_FRAMES);
         if (accepted < WIDAC_PACKET_FRAMES) {
             add_counter(&s_stats.rx_ring_dropped, WIDAC_PACKET_FRAMES - accepted);
+        }
+        if (!stream_active || !capture_current) {
+            /* Keep a bounded rolling prefill so a later USB start need not begin empty. */
+            widac_frame_ring_keep_latest(&s_rx_ring, WIDAC_RX_ASRC_TARGET_FRAMES);
         }
     }
 }

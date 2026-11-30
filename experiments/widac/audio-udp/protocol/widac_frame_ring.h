@@ -27,6 +27,8 @@ uint32_t widac_frame_ring_read(widac_frame_ring_t *ring,int16_t *stereo,uint32_t
 /* Producer owns write_frame; consumer owns read_frame. Call from that owner only. */
 void widac_frame_ring_discard_produced(widac_frame_ring_t *ring);
 void widac_frame_ring_discard_queued(widac_frame_ring_t *ring);
+/* Caller must serialize with the consumer; retain only the newest keep_frames. */
+void widac_frame_ring_keep_latest(widac_frame_ring_t *ring,uint32_t keep_frames);
 uint32_t widac_frame_ring_read_asrc(widac_frame_ring_t *ring,widac_asrc_t *asrc,
                                     int16_t *stereo_out,uint32_t frames,uint32_t target_frames,
                                     uint32_t *underflow_frames);

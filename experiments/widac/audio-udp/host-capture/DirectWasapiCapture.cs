@@ -17,6 +17,8 @@ internal static class DirectWasapiCapture
 
     private sealed record DevicePositionGap(long PacketNumber, long ExpectedPosition, long ActualPosition,
         long DifferenceFrames, long QpcPosition, int PacketFrames, string Flags);
+    private sealed record PacketFlagEvent(long PacketNumber, long DevicePosition, long QpcPosition,
+        int PacketFrames, string Flags, long HostElapsedMicroseconds);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate int SetClientPropertiesNative(IntPtr audioClient2, IntPtr properties);
@@ -97,6 +99,7 @@ internal static class DirectWasapiCapture
         var serviceTimeHistogram = new long[HistogramUpperBoundsMicroseconds.Length + 1];
         var packetArrivalHistogram = new long[HistogramUpperBoundsMicroseconds.Length + 1];
         var devicePositionGapDetails = new List<DevicePositionGap>(100);
+        var dataDiscontinuityEvents = new List<PacketFlagEvent>(100);
 
         long bytesWritten = 0;
         long packetCount = 0;
@@ -130,6 +133,7 @@ internal static class DirectWasapiCapture
         var clientPropertiesSet = false;
         DateTimeOffset? streamStartedAt = null;
         DateTimeOffset? streamStoppedAt = null;
+        long? streamStartedTimestamp = null;
         var startedAt = DateTimeOffset.UtcNow;
         var stopwatch = Stopwatch.StartNew();
         var mmcssTaskIndex = 0u;
@@ -199,6 +203,7 @@ internal static class DirectWasapiCapture
             streamStarted = true;
             initializationStage = "capture";
             streamStartedAt = DateTimeOffset.UtcNow;
+            streamStartedTimestamp = Stopwatch.GetTimestamp();
 
             var deadline = Stopwatch.GetTimestamp() + (long)(seconds * (double)Stopwatch.Frequency);
             var waitMilliseconds = Math.Clamp(bufferMilliseconds * 3, 3, 500);
@@ -256,7 +261,17 @@ internal static class DirectWasapiCapture
                         }
 
                         if ((flags & AudioClientBufferFlags.DataDiscontinuity) != 0)
+                        {
                             discontinuityPacketCount++;
+                            if (dataDiscontinuityEvents.Count < 100 && streamStartedTimestamp.HasValue)
+                            {
+                                var eventTimestamp = Stopwatch.GetTimestamp();
+                                var elapsedMicroseconds = Math.Max(0, (long)Math.Round(
+                                    (eventTimestamp - streamStartedTimestamp.Value) * 1_000_000.0 / Stopwatch.Frequency));
+                                dataDiscontinuityEvents.Add(new PacketFlagEvent(packetCount + 1, devicePosition,
+                                    qpcPosition, frames, flags.ToString(), elapsedMicroseconds));
+                            }
+                        }
                         if ((flags & AudioClientBufferFlags.TimestampError) != 0)
                             timestampErrorPacketCount++;
 
@@ -415,6 +430,7 @@ internal static class DirectWasapiCapture
             wavDurationSeconds = capturedFrames / (double)format.SampleRate,
             silentPacketCount,
             discontinuityPacketCount,
+            dataDiscontinuityEvents,
             timestampErrorPacketCount,
             devicePositionDiscontinuityCount,
             devicePositionGapFrames,
