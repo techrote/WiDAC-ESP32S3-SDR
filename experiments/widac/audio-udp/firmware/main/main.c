@@ -1332,8 +1332,11 @@ void app_main(void)
                                              WIDAC_TX_TASK_PRIORITY,NULL,1);
     ESP_ERROR_CHECK(ok == pdPASS ? ESP_OK : ESP_FAIL);
 #else
-    BaseType_t rx_ok = xTaskCreatePinnedToCore(receiver_task,"widac_rx",6144,NULL,7,NULL,1);
-    BaseType_t play_ok = xTaskCreatePinnedToCore(playout_task,"widac_play",6144,NULL,6,NULL,1);
+    /* R22 controlled test: give the 5 ms playout deadline precedence over RX
+     * draining. R21's 7/6 RX/playout priorities coincided with 20.5 ms maximum
+     * playout intervals and ring underflows. Keep buffers and packet profile fixed. */
+    BaseType_t rx_ok = xTaskCreatePinnedToCore(receiver_task,"widac_rx",6144,NULL,6,NULL,1);
+    BaseType_t play_ok = xTaskCreatePinnedToCore(playout_task,"widac_play",6144,NULL,7,NULL,1);
     ESP_ERROR_CHECK(rx_ok == pdPASS && play_ok == pdPASS ? ESP_OK : ESP_FAIL);
 #endif
     BaseType_t wifi_diag_ok = xTaskCreatePinnedToCore(wifi_diagnostics_task,"widac_wifi_diag",4096,NULL,2,NULL,1);
