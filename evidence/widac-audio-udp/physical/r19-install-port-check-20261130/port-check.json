@@ -1,0 +1,25 @@
+{
+  "schema": "widac-r19-install-port-check-v1",
+  "observedAtUtc": "2026-11-30T13:45:16.3851799+00:00",
+  "boardLabel": "Sharpie",
+  "operatorReportedMode": "ROM",
+  "windowsObservedAudioEndpoints": [
+    "Microphone (WiDAC UDP Sink)",
+    "Speakers (WiDAC UDP Sink)"
+  ],
+  "activeEsp32SerialPorts": [
+    "COM16",
+    "COM27"
+  ],
+  "portsReservedByOtherAgent": [
+    "COM16",
+    "COM27"
+  ],
+  "eligibleSharpieRomPort": null,
+  "outcome": "NOT-RUN",
+  "reason": "No unreserved Sharpie ROM port was present in the live Windows inventory; the WiDAC Sink audio endpoints remained present.",
+  "portsOpened": false,
+  "firmwareWritten": false,
+  "eFusesWritten": false,
+  "deviceInstanceIdsOmitted": true
+}
