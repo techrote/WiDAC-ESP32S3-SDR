@@ -175,6 +175,7 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     !$hidChecks.featureReportParserChecked -or !$hidChecks.featureCapabilitySelectionChecked -or !$hidChecks.pnpInstanceMatchingChecked -or
     !$hidChecks.wifiDiagnosticsFeatureFieldsChecked -or !$hidChecks.wifiIdentifierPseudonymizationChecked -or
     !$hidChecks.wifiFeatureReport4CapabilityChecked -or !$hidChecks.wifiFeatureOutcomeGatingChecked -or
+    !$hidChecks.audioDiagnosticsFeatureFieldsChecked -or
     !$hidChecks.timestampedCounterWindowWraparoundChecked -or !$hidChecks.missingCounterWindowBoundaryInconclusive -or
     !$hidChecks.statusSequenceGapInWindowInconclusive) {
     throw 'HID v1/v2 report parsing self-check failed.'

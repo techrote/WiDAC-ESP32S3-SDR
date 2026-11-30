@@ -29,6 +29,17 @@ internal static class HidDiagnostics
         uint UdpWorkerHeartbeatMs, uint WifiJoinEvents, uint WifiLeaveEvents,
         uint SocketErrors, uint LastSocketErrno, short RssiDbm, ushort SamplePeriodMs);
 
+    private sealed record AudioDiagnosticsSample(
+        string Role, ushort Flags, uint UptimeMs, uint LastUnderflowUptimeMs,
+        ushort LastUnderflowAvailableFrames, ushort LastUnderflowCallbackFrames,
+        ushort LastUnderflowMissingFrames, ushort RingCurrentFrames, ushort RingMinFrames,
+        ushort RingMaxFrames, ushort JitterCurrentPackets, ushort JitterMinPackets,
+        ushort JitterMaxPackets, ushort CallbackLastUs, ushort CallbackMaxUs,
+        ushort PlayoutLastIntervalUs, ushort PlayoutMaxIntervalUs,
+        ushort PlayoutLastWorkUs, ushort PlayoutMaxWorkUs,
+        ushort PacketLastInterarrivalUs, ushort PacketMaxInterarrivalUs,
+        uint UnderflowEventCount, uint UnderflowFrames, ushort LastUnderflowReason);
+
     private sealed record WifiFeatureProbeResult(
         WifiProbeSample? Sample, string? ErrorType, int? ErrorHResult);
 
@@ -47,6 +58,7 @@ internal static class HidDiagnostics
 
     private const byte DiagnosticsFeatureReportId = 3;
     private const byte WifiDiagnosticsFeatureReportId = 4;
+    private const byte AudioDiagnosticsFeatureReportId = 5;
     private const int DiagnosticsFeatureReportBytes = 56;
     private const int DiagnosticsFeatureReportWireBytes = DiagnosticsFeatureReportBytes + 1;
 
@@ -114,6 +126,41 @@ internal static class HidDiagnostics
             BinaryPrimitives.ReadUInt32LittleEndian(payload[44..]),
             BinaryPrimitives.ReadUInt32LittleEndian(payload[48..]),
             BinaryPrimitives.ReadInt16LittleEndian(payload[52..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[54..]));
+    }
+
+    private static AudioDiagnosticsSample? ParseAudioDiagnosticsFeatureReport(ReadOnlySpan<byte> report)
+    {
+        if (report.Length < DiagnosticsFeatureReportBytes + 1 ||
+            report[0] != AudioDiagnosticsFeatureReportId) return null;
+        var payload = report.Slice(1, DiagnosticsFeatureReportBytes);
+        var version = payload[0];
+        var roleCode = payload[1];
+        if (version != 1 || roleCode is not (1 or 2)) return null;
+        return new AudioDiagnosticsSample(
+            roleCode == 1 ? "source" : "sink",
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[12..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[14..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[16..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[18..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[20..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[22..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[24..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[26..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[28..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[30..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[32..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[34..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[36..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[38..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[40..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[42..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[44..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[46..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[50..]),
             BinaryPrimitives.ReadUInt16LittleEndian(payload[54..]));
     }
 
@@ -395,6 +442,51 @@ internal static class HidDiagnostics
             !IsWifiFeatureReportForRole(wifiReport, "sink") ||
             IsWifiFeatureReportForRole(wifiReport, "source"))
             return SelfCheckFailure("Wi-Fi diagnostic Feature report parsing lost fields or accepted an invalid layout.");
+
+        var audioReport = new byte[DiagnosticsFeatureReportBytes + 1];
+        audioReport[0] = AudioDiagnosticsFeatureReportId;
+        audioReport[1] = 1;
+        audioReport[2] = 2;
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(3), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(audioReport.AsSpan(5), 123456);
+        BinaryPrimitives.WriteUInt32LittleEndian(audioReport.AsSpan(9), 123400);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(13), 24);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(15), 240);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(17), 216);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(19), 720);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(21), 240);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(23), 1920);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(25), 4);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(27), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(29), 8);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(31), 180);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(33), 320);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(35), 5000);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(37), 5200);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(39), 300);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(41), 420);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(43), 5000);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(45), 12000);
+        BinaryPrimitives.WriteUInt32LittleEndian(audioReport.AsSpan(47), 7);
+        BinaryPrimitives.WriteUInt32LittleEndian(audioReport.AsSpan(51), 456);
+        BinaryPrimitives.WriteUInt16LittleEndian(audioReport.AsSpan(55), 2);
+        var parsedAudio = ParseAudioDiagnosticsFeatureReport(audioReport);
+        if (parsedAudio is null || parsedAudio.Role != "sink" || parsedAudio.Flags != 3 ||
+            parsedAudio.UptimeMs != 123456 || parsedAudio.LastUnderflowUptimeMs != 123400 ||
+            parsedAudio.LastUnderflowAvailableFrames != 24 ||
+            parsedAudio.LastUnderflowCallbackFrames != 240 ||
+            parsedAudio.LastUnderflowMissingFrames != 216 || parsedAudio.LastUnderflowReason != 2 ||
+            parsedAudio.RingCurrentFrames != 720 ||
+            parsedAudio.RingMinFrames != 240 || parsedAudio.RingMaxFrames != 1920 ||
+            parsedAudio.JitterCurrentPackets != 4 || parsedAudio.JitterMinPackets != 0 ||
+            parsedAudio.JitterMaxPackets != 8 || parsedAudio.CallbackLastUs != 180 ||
+            parsedAudio.CallbackMaxUs != 320 || parsedAudio.PlayoutLastIntervalUs != 5000 ||
+            parsedAudio.PlayoutMaxIntervalUs != 5200 || parsedAudio.PlayoutLastWorkUs != 300 ||
+            parsedAudio.PlayoutMaxWorkUs != 420 || parsedAudio.PacketLastInterarrivalUs != 5000 ||
+            parsedAudio.PacketMaxInterarrivalUs != 12000 || parsedAudio.UnderflowEventCount != 7 ||
+            parsedAudio.UnderflowFrames != 456 ||
+            ParseAudioDiagnosticsFeatureReport(audioReport.AsSpan(1)) is not null)
+            return SelfCheckFailure("Audio playout diagnostic Feature report parsing lost fields or accepted an invalid layout.");
         var pseudonymSalt = Enumerable.Range(0, 32).Select(value => (byte)value).ToArray();
         var apPseudonym = FormatIdentifierPseudonym(parsedWifi.ApBssidHash32, pseudonymSalt);
         var stationPseudonym = FormatIdentifierPseudonym(parsedWifi.StationMacHash32, pseudonymSalt);
@@ -501,6 +593,7 @@ internal static class HidDiagnostics
             wifiDiagnosticsFeatureFieldsChecked = true,
             wifiIdentifierPseudonymizationChecked = true,
             wifiFeatureReport4CapabilityChecked = true,
+            audioDiagnosticsFeatureFieldsChecked = true,
             wifiFeatureOutcomeGatingChecked = true,
             featureCapabilitySelectionChecked = true,
             pnpInstanceMatchingChecked = true,
@@ -565,7 +658,8 @@ internal static class HidDiagnostics
     }
 
     public static int ProbeFeature(string productContains, int seconds, int intervalMilliseconds,
-        string outputPath, string? pnpInstanceId = null, string? pseudonymSaltHex = null)
+        string outputPath, string? pnpInstanceId = null, string? pseudonymSaltHex = null,
+        bool includeAudioDiagnostics = false)
     {
         if (string.IsNullOrWhiteSpace(productContains) || seconds is < 1 or > 3600 ||
             intervalMilliseconds is < 100 or > 60000) return 2;
@@ -685,10 +779,15 @@ internal static class HidDiagnostics
             var wifiReportCount = 0;
             var wifiReadErrors = 0;
             var wifiMalformedReports = 0;
+            var audioReportCount = 0;
+            var audioReadErrors = 0;
+            var audioMalformedReports = 0;
             FeatureProbeSample? firstSample = null;
             FeatureProbeSample? lastSample = null;
             WifiProbeSample? firstWifiSample = null;
             WifiProbeSample? lastWifiSample = null;
+            AudioDiagnosticsSample? firstAudioSample = null;
+            AudioDiagnosticsSample? lastAudioSample = null;
             while (watch.Elapsed < TimeSpan.FromSeconds(seconds))
             {
                 var sampleStarted = watch.Elapsed;
@@ -831,6 +930,85 @@ internal static class HidDiagnostics
                         hResult = $"0x{exception.HResult:X8}",
                     }));
                 }
+
+                if (includeAudioDiagnostics)
+                {
+                    Array.Clear(reportBuffer);
+                    reportBuffer[0] = AudioDiagnosticsFeatureReportId;
+                    try
+                    {
+                        stream.GetFeature(reportBuffer);
+                        var audioSample = ParseAudioDiagnosticsFeatureReport(reportBuffer);
+                        if (audioSample is null || audioSample.Role != expectedRole)
+                        {
+                            audioMalformedReports++;
+                            writer.WriteLine(JsonSerializer.Serialize(new
+                            {
+                                eventType = "audio_diagnostics_malformed",
+                                observedUtc = DateTimeOffset.UtcNow,
+                                elapsedSeconds = watch.Elapsed.TotalSeconds,
+                                reportId = AudioDiagnosticsFeatureReportId,
+                            }));
+                        }
+                        else
+                        {
+                            audioReportCount++;
+                            firstAudioSample ??= audioSample;
+                            lastAudioSample = audioSample;
+                            writer.WriteLine(JsonSerializer.Serialize(new
+                            {
+                                eventType = "audio_diagnostics_state",
+                                observedUtc = DateTimeOffset.UtcNow,
+                                elapsedSeconds = watch.Elapsed.TotalSeconds,
+                                reportId = AudioDiagnosticsFeatureReportId,
+                                reportVersion = 1,
+                                role = audioSample.Role,
+                                flags = audioSample.Flags,
+                                streamActive = (audioSample.Flags & 1) != 0,
+                                asrcPrimed = (audioSample.Flags & 2) != 0,
+                                uptimeMs = audioSample.UptimeMs,
+                                lastUnderflowUptimeMs = audioSample.LastUnderflowUptimeMs,
+                                lastUnderflowAvailableFrames = audioSample.LastUnderflowAvailableFrames,
+                                lastUnderflowCallbackFrames = audioSample.LastUnderflowCallbackFrames,
+                                lastUnderflowMissingFrames = audioSample.LastUnderflowMissingFrames,
+                                lastUnderflowReason = audioSample.LastUnderflowReason switch
+                                {
+                                    1 => "ring-underflow",
+                                    2 => "session-reset-silence",
+                                    _ => "none-or-unknown",
+                                },
+                                ringCurrentFrames = audioSample.RingCurrentFrames,
+                                ringMinFrames = audioSample.RingMinFrames,
+                                ringMaxFrames = audioSample.RingMaxFrames,
+                                jitterCurrentPackets = audioSample.JitterCurrentPackets,
+                                jitterMinPackets = audioSample.JitterMinPackets,
+                                jitterMaxPackets = audioSample.JitterMaxPackets,
+                                callbackLastUs = audioSample.CallbackLastUs,
+                                callbackMaxUs = audioSample.CallbackMaxUs,
+                                playoutLastIntervalUs = audioSample.PlayoutLastIntervalUs,
+                                playoutMaxIntervalUs = audioSample.PlayoutMaxIntervalUs,
+                                playoutLastWorkUs = audioSample.PlayoutLastWorkUs,
+                                playoutMaxWorkUs = audioSample.PlayoutMaxWorkUs,
+                                packetLastInterarrivalUs = audioSample.PacketLastInterarrivalUs,
+                                packetMaxInterarrivalUs = audioSample.PacketMaxInterarrivalUs,
+                                underflowEventCount = audioSample.UnderflowEventCount,
+                                underflowFrames = audioSample.UnderflowFrames,
+                            }));
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        audioReadErrors++;
+                        writer.WriteLine(JsonSerializer.Serialize(new
+                        {
+                            eventType = "audio_diagnostics_read_error",
+                            observedUtc = DateTimeOffset.UtcNow,
+                            elapsedSeconds = watch.Elapsed.TotalSeconds,
+                            exceptionType = exception.GetType().Name,
+                            hResult = $"0x{exception.HResult:X8}",
+                        }));
+                    }
+                }
                 writer.Flush();
                 var delay = intervalMilliseconds - (int)Math.Min(intervalMilliseconds,
                     (watch.Elapsed - sampleStarted).TotalMilliseconds);
@@ -841,6 +1019,9 @@ internal static class HidDiagnostics
                 ? "FAIL" : reportCount < 2 ? "INCONCLUSIVE" : "PASS";
             var wifiProbeOutcome = wifiReadErrors != 0 || wifiMalformedReports != 0
                 ? "FAIL" : wifiReportCount < 2 ? "INCONCLUSIVE" : "PASS";
+            var audioDiagnosticsOutcome = !includeAudioDiagnostics ? "NOT-RUN" :
+                audioReportCount >= 2 && audioReadErrors == 0 && audioMalformedReports == 0
+                    ? "PASS" : audioReportCount == 0 ? "NOT-SUPPORTED" : "FAIL";
             var overallOutcome = CombineFeatureProbeOutcomes(controlReadOutcome, wifiProbeOutcome);
             uint CounterDelta(Func<FeatureProbeSample, uint> select) =>
                 firstSample is null || lastSample is null
@@ -888,6 +1069,14 @@ internal static class HidDiagnostics
                 wifiJoinEventDelta = WifiCounterDelta(sample => sample.WifiJoinEvents),
                 wifiLeaveEventDelta = WifiCounterDelta(sample => sample.WifiLeaveEvents),
                 wifiSocketErrorDelta = WifiCounterDelta(sample => sample.SocketErrors),
+                audioDiagnosticsRequested = includeAudioDiagnostics,
+                audioDiagnosticsOutcome,
+                audioDiagnosticsReportId = includeAudioDiagnostics
+                    ? AudioDiagnosticsFeatureReportId : (byte?)null,
+                audioDiagnosticsReportCount = audioReportCount,
+                audioDiagnosticsReadErrors = audioReadErrors,
+                audioDiagnosticsMalformedReports = audioMalformedReports,
+                audioDiagnosticsLastSample = lastAudioSample,
                 wifiLastSample = lastWifiSample is null ? null : new
                 {
                     role = lastWifiSample.Role,

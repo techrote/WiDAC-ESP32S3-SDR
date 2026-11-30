@@ -97,6 +97,10 @@ static uint8_t const hid_report_desc[] = {
     0x09, 0x13,                   // Usage (Wi-Fi diagnostics payload)
     0x95, HID_REPORT_WIFI_FEATURE_LEN, // Report Count (56 bytes)
     0xB1, 0x02,                   // Feature (Data, Variable, Absolute)
+    0x85, 0x05,                   // Report ID 5: on-demand audio playout diagnostics
+    0x09, 0x14,                   // Usage (audio playout diagnostics payload)
+    0x95, HID_REPORT_FEATURE_LEN, // Report Count (56 bytes)
+    0xB1, 0x02,                   // Feature (Data, Variable, Absolute)
     0xC0,                         // End Collection
 };
 

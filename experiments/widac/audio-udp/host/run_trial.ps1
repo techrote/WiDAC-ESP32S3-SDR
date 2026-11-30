@@ -11,6 +11,7 @@ param(
     [ValidateRange(0.001, 0.5)][double]$Amplitude = 0.1,
     [ValidateSet('tone', 'sequence')][string]$Signal = 'tone',
     [switch]$RequireWifiDiagnostics,
+    [switch]$CaptureAudioDiagnostics,
     [string]$EvidenceDirectory = (Join-Path 'C:\cyd-diviner\widac-evidence' (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 )
 
@@ -25,6 +26,9 @@ if ($CaptureMode -eq 'shared' -and $Signal -eq 'sequence') {
 }
 if ($CaptureMode -eq 'exclusive' -and $CaptureFormat -ne 'pcm16') {
     throw 'The direct exclusive recorder currently accepts pcm16 only.'
+}
+if ($CaptureAudioDiagnostics -and !$RequireWifiDiagnostics) {
+    throw 'CaptureAudioDiagnostics requires RequireWifiDiagnostics so the selected receiver HID is verified before probing.'
 }
 $resolvedCaptureImplementation = if ($CaptureImplementation -eq 'auto') { 'direct-client' } else { $CaptureImplementation }
 if ($CaptureMode -eq 'exclusive' -and $SharedProcessingMode -ne 'default') {
@@ -217,7 +221,9 @@ $sourceFeatureProbe = $null
 if ($RequireWifiDiagnostics) {
     $featurePseudonymSalt = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     $sourceFeatureProbe = Start-DotnetProcess -arguments @($player,'--hid-feature-probe','--product-contains','Source','--pnp-instance-id',$sourceRoleInfo.pnpInstanceId,'--pseudonym-salt',$featurePseudonymSalt,'--seconds',"$hidDuration",'--interval-ms','500','--output',$sourceFeaturePath) -stdoutPath $sourceFeatureOut -stderrPath $sourceFeatureErr
-    $sinkFeatureProbe = Start-DotnetProcess -arguments @($player,'--hid-feature-probe','--product-contains','Sink','--pnp-instance-id',$sinkRoleInfo.pnpInstanceId,'--pseudonym-salt',$featurePseudonymSalt,'--seconds',"$hidDuration",'--interval-ms','500','--output',$sinkFeaturePath) -stdoutPath $sinkFeatureOut -stderrPath $sinkFeatureErr
+    $sinkFeatureArguments = @($player,'--hid-feature-probe','--product-contains','Sink','--pnp-instance-id',$sinkRoleInfo.pnpInstanceId,'--pseudonym-salt',$featurePseudonymSalt,'--seconds',"$hidDuration",'--interval-ms','500','--output',$sinkFeaturePath)
+    if ($CaptureAudioDiagnostics) { $sinkFeatureArguments += '--audio-diagnostics' }
+    $sinkFeatureProbe = Start-DotnetProcess -arguments $sinkFeatureArguments -stdoutPath $sinkFeatureOut -stderrPath $sinkFeatureErr
 }
 $play = Start-DotnetProcess -arguments @($player,'--play','--device-id',$SourceDeviceId,'--expect-name',$source[0].name,'--wav',$sourceWav,'--ready-file',$readyFile,'--buffer-ms',"$PlaybackBufferMs") -stdoutPath $playerOut -stderrPath $playerErr
 
@@ -344,6 +350,13 @@ $wifiDiagnosticsOutcome = if (!$RequireWifiDiagnostics) {
 } else {
     'INCONCLUSIVE'
 }
+$audioDiagnosticsOutcome = if (!$CaptureAudioDiagnostics) {
+    'NOT-RUN'
+} elseif ($null -eq $sinkFeatureStatus) {
+    'INCONCLUSIVE'
+} else {
+    [string]$sinkFeatureStatus.audioDiagnosticsOutcome
+}
 $sourceCounters = $sourceStatus.counterDeltas
 $sinkCounters = $sinkStatus.counterDeltas
 $sourceWindow = $null
@@ -459,6 +472,10 @@ $receipt = [ordered]@{
     sourceRoleVerifiedThroughPnpHid = [bool]$sourceRoleVerified
     sinkRoleVerifiedThroughPnpHid = [bool]$sinkRoleVerified
     wifiDiagnosticsRequired = [bool]$RequireWifiDiagnostics
+    audioDiagnosticsRequested = [bool]$CaptureAudioDiagnostics
+    audioDiagnosticsOutcome = $audioDiagnosticsOutcome
+    audioDiagnosticsReportCount = $sinkFeatureStatus.audioDiagnosticsReportCount
+    audioDiagnosticsLastSample = $sinkFeatureStatus.audioDiagnosticsLastSample
     wifiDiagnosticsOutcome = $wifiDiagnosticsOutcome
     sourceWifiDiagnosticsFeatureVerified = [bool]$sourceWifiFeatureVerified
     sinkWifiDiagnosticsFeatureVerified = [bool]$sinkWifiFeatureVerified

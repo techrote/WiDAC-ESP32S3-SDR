@@ -71,7 +71,7 @@ def parse_hid_reports(source: str) -> list[tuple[int, str, int, int]]:
 
 
 class HidReportDescriptorTests(unittest.TestCase):
-    def test_reports_keep_existing_status_and_add_usb_and_wifi_diagnostic_features(self) -> None:
+    def test_reports_keep_existing_status_and_add_usb_wifi_and_audio_diagnostic_features(self) -> None:
         descriptor_path = Path(__file__).parents[1] / "firmware/main/usb_descriptors.c"
         reports = parse_hid_reports(descriptor_path.read_text(encoding="utf-8"))
         self.assertEqual(
@@ -81,6 +81,7 @@ class HidReportDescriptorTests(unittest.TestCase):
                 (2, "input", 8, 56),
                 (3, "feature", 8, 56),
                 (4, "feature", 8, 56),
+                (5, "feature", 8, 56),
             ],
         )
 
