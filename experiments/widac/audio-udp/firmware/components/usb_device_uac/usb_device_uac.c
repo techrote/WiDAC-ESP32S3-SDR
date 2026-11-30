@@ -98,7 +98,7 @@ void uac_device_notify_bus_event(uac_device_bus_event_t event)
         s_uac_device->mic_active = false;
         notify_stream_state(UAC_STREAM_PLAYBACK, false);
         notify_stream_state(UAC_STREAM_CAPTURE, false);
-        ESP_LOGI(TAG, event == UAC_DEVICE_BUS_MOUNTED ? "USB mounted" : "USB unmounted");
+        ESP_LOGI(TAG, "USB %s", event == UAC_DEVICE_BUS_MOUNTED ? "mounted" : "unmounted");
         break;
     case UAC_DEVICE_BUS_SUSPENDED:
         if (!s_uac_device->suspended) {
