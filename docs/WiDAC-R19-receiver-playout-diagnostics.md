@@ -38,6 +38,7 @@ The callback also now counts full-callback silence in the session-reset branch, 
 - Wi-Fi feature-correlation tests: 9/9 PASS.
 - ESP-IDF RX build from the pinned SDK and clean source: PASS.
 - ESP image checksum validation: PASS.
+- Hosted CI on source commit `39d65f05c2bd1f84c0b4c7a8a23a13ad52a6b0b3`: PASS; Windows host/offline checks, Python evidence tools, and protocol sanitizers all succeeded ([run 46432354499](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46432354499)).
 
 The build and offline checks are software evidence only. They do not qualify the firmware physically.
 
