@@ -1,0 +1,23 @@
+{
+  "schema": "widac-r10-boot-observation-v1",
+  "recordedUtc": "2026-11-30T01:48:39Z",
+  "boardLabel": "Sharpie",
+  "role": "rx",
+  "installedImageSha256": "0395957e782979127604c1c6f75e38df8fc7db94c7a6fc33708a6234bcbf39d9",
+  "installedImageSizeBytes": 796960,
+  "imageAddress": "0x10000",
+  "writeScope": "application-only",
+  "installReceipt": "install-receipt.json",
+  "applicationReadbackVerificationPassed": true,
+  "automaticResetObservation": "After app-only write, esptool hard reset left COM23 present and the Sink UAC/HID roles absent.",
+  "esptoolRunAttempt": {
+    "command": "esptool --chip esp32s3 --port COM23 --before no_reset --after hard_reset run",
+    "exitCode": 0,
+    "result": "COM23 and ROM-mode USB Serial/JTAG remain present; Sink UAC/HID roles are not enumerated."
+  },
+  "applicationBootOutcome": "PENDING_MANUAL_RESET",
+  "bootloaderWritten": false,
+  "partitionTableWritten": false,
+  "eFusesWritten": false,
+  "privateChipIdentifiersRecorded": false
+}
