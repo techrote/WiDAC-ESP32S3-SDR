@@ -19,6 +19,15 @@ Pinned build inputs are ESP-IDF 5.5.6 commit 880a203ae603d08a94d06aa01e0d6761958
     .\experiments\widac\audio-udp\firmware\build.ps1 -IdfRoot C:\Espressif\frameworks\esp-idf-v5.5.6 -IdfToolsRoot C:\Espressif -OutputRoot C:\widac-build\tx -Role tx
     .\experiments\widac\audio-udp\firmware\build.ps1 -IdfRoot C:\Espressif\frameworks\esp-idf-v5.5.6 -IdfToolsRoot C:\Espressif -OutputRoot C:\widac-build\rx -Role rx
 
+For a channel-13 pair in the UK, build both roles with `-WifiCountryCode GB`; the source build must also specify `-ApChannel 13`. For example:
+
+    .\experiments\widac\audio-udp\firmware\build.ps1 -IdfRoot C:\Espressif\frameworks\esp-idf-v5.5.6 -IdfToolsRoot C:\Espressif -OutputRoot C:\widac-build\tx-ch13 -Role tx -ApChannel 13 -WifiCountryCode GB -NetworkTag R17-CH13
+    .\experiments\widac\audio-udp\firmware\build.ps1 -IdfRoot C:\Espressif\frameworks\esp-idf-v5.5.6 -IdfToolsRoot C:\Espressif -OutputRoot C:\widac-build\rx-ch13 -Role rx -WifiCountryCode GB -NetworkTag R17-CH13
+
+The default `01` world-safe profile keeps the standard channels 1–11 and does not override the SDK country configuration. The country code is part of the build receipt because the station must permit the AP channel before it can associate. ESP-IDF documents `esp_wifi_set_country_code` as storing country configuration in flash; it is a reversible Wi-Fi setting, not an eFuse change.
+
+Use the same `-NetworkTag` for the source and receiver. A unique tag gives the pair a dedicated `WIDAC-<tag>` SSID so other nearby experimental boards cannot occupy the single-client AP or receive the fixed-address stream. The default tag preserves the earlier `WIDAC-LINK-24` network.
+
 Build receipts include the role, source revision, SDK revision, image byte length and SHA-256. Build only; no port is opened and no firmware is installed.
 
 Run the portable protocol, reordering, loss-concealment, wraparound, ring and simulated ±200 ppm clock-drift checks from WSL:

@@ -30,8 +30,14 @@
 #ifndef WIDAC_ROLE_TX
 #error WIDAC_ROLE_TX must be set by the build profile
 #endif
+#ifndef WIDAC_WIFI_COUNTRY_CODE
+#define WIDAC_WIFI_COUNTRY_CODE "01"
+#endif
+#ifndef WIDAC_NETWORK_TAG
+#define WIDAC_NETWORK_TAG "LINK-24"
+#endif
 
-#define WIDAC_SSID "WIDAC-LINK-24"
+#define WIDAC_SSID "WIDAC-" WIDAC_NETWORK_TAG
 #define WIDAC_PASSWORD "widac-s3-link"
 #define WIDAC_UDP_PORT 49000
 #define WIDAC_UDP_PERIOD_MS 5
@@ -403,11 +409,14 @@ static void start_wifi(void)
     /* Real-time audio favors bounded packet delay over modem-sleep power saving. */
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+    if (strcmp(WIDAC_WIFI_COUNTRY_CODE, "01") != 0) {
+        /* A station must allow the configured AP channel before it can associate. */
+        ESP_ERROR_CHECK(esp_wifi_set_country_code(WIDAC_WIFI_COUNTRY_CODE, false));
+        ESP_LOGI(TAG, "Wi-Fi regulatory country configured for this build: %s", WIDAC_WIFI_COUNTRY_CODE);
+    }
 #if WIDAC_ROLE_TX
 #if WIDAC_AP_CHANNEL == 13
-    /* Channel 13 needs the local regulatory domain; keep this experimental setting in RAM. */
-    ESP_ERROR_CHECK(esp_wifi_set_country_code("GB", false));
-    ESP_LOGI(TAG, "Channel-13 test uses GB Wi-Fi regulatory rules in RAM");
+        ESP_LOGI(TAG, "Channel-13 AP selected under country profile %s", WIDAC_WIFI_COUNTRY_CODE);
 #endif
     s_wifi_netif = esp_netif_create_default_wifi_ap();
     ESP_ERROR_CHECK(s_wifi_netif == NULL ? ESP_FAIL : ESP_OK);

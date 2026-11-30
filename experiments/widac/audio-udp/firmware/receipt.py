@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 
@@ -11,7 +12,18 @@ parser.add_argument("--build", required=True)
 parser.add_argument("--sdk", required=True)
 parser.add_argument("--role", choices=("tx", "rx"), required=True)
 parser.add_argument("--ap-channel", choices=("1", "6", "11", "13"), default=None)
+parser.add_argument(
+    "--wifi-country-code",
+    choices=("01", "AT", "AU", "BE", "BG", "BR", "CA", "CH", "CN", "CY", "CZ", "DE", "DK",
+             "EE", "ES", "FI", "FR", "GB", "GR", "HK", "HR", "HU", "IE", "IN", "IS", "IT",
+             "JP", "KR", "LI", "LT", "LU", "LV", "MT", "MX", "NL", "NO", "NZ", "PL", "PT",
+             "RO", "SE", "SI", "SK", "TW", "US"),
+    default="01",
+)
+parser.add_argument("--network-tag", default="LINK-24")
 args = parser.parse_args()
+if not re.fullmatch(r"[A-Z0-9-]{1,26}", args.network_tag):
+    parser.error("--network-tag must contain 1 to 26 uppercase letters, digits, or hyphens")
 build = pathlib.Path(args.build).resolve()
 app = build / "widac_udp_audio.bin"
 if not app.is_file():
@@ -50,6 +62,8 @@ record = {
     "schema": "widac-audio-udp-build-receipt-v1",
     "role": args.role,
     "ap_channel": int(args.ap_channel) if args.role == "tx" and args.ap_channel else None,
+    "wifi_country_code": args.wifi_country_code,
+    "network_tag": args.network_tag,
     "source_revision": subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip(),
     "source_dirty": bool(status),
     "source_tree_sha256": tree.hexdigest(),
