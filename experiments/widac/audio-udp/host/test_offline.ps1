@@ -71,15 +71,29 @@ if ($initialUnderflow.disposition -ne 'ACCEPTED-STARTUP-EVENT' -or
 $scratch = Join-Path $env:TEMP ('widac-offline-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 
-$prefillAccepted = Get-FirmwareStartupPrefillDisposition 960 0 960 0 960
+$prefillAccepted = Get-FirmwareStartupPrefillDisposition 960 0 960 0 960 0 0 2
 $hardUnderflowFailed = Get-FirmwareStartupPrefillDisposition 960 0 480 480 960
 $prefillLimitFailed = Get-FirmwareStartupPrefillDisposition 1440 0 1440 0 960
 $steadyPrefillFailed = Get-FirmwareStartupPrefillDisposition 960 480 960 0 960
 $inconsistentPrefillFailed = Get-FirmwareStartupPrefillDisposition 961 0 960 0 960
+$resetPrefillAccepted = Get-FirmwareStartupPrefillDisposition `
+    -FullWindowFrames 960 -SteadyStateFrames 0 -PrefillWaitFrames 480 -HardUnderflowFrames 0 `
+    -TargetFrames 960 -SessionResetSilenceFrames 480 -SessionResetSilenceEvents 1 `
+    -PrefillWaitEvents 1 -SessionResetSilenceAtStart $true
+$lateResetFailed = Get-FirmwareStartupPrefillDisposition `
+    -FullWindowFrames 960 -SteadyStateFrames 0 -PrefillWaitFrames 480 -HardUnderflowFrames 0 `
+    -TargetFrames 960 -SessionResetSilenceFrames 480 -SessionResetSilenceEvents 1 `
+    -PrefillWaitEvents 1 -SessionResetSilenceAtStart $false
+$repeatedResetFailed = Get-FirmwareStartupPrefillDisposition `
+    -FullWindowFrames 960 -SteadyStateFrames 0 -PrefillWaitFrames 0 -HardUnderflowFrames 0 `
+    -TargetFrames 960 -SessionResetSilenceFrames 960 -SessionResetSilenceEvents 2 `
+    -SessionResetSilenceAtStart $true
 if ($prefillAccepted.disposition -ne 'ACCEPTED-STARTUP-PREFILL' -or
     $hardUnderflowFailed.disposition -ne 'FAIL' -or $prefillLimitFailed.disposition -ne 'FAIL' -or
-    $steadyPrefillFailed.disposition -ne 'FAIL' -or $inconsistentPrefillFailed.disposition -ne 'FAIL') {
-    throw 'ASRC startup prefill policy accepted hard underflow, excess prefill, steady-state silence, or inconsistent counters.'
+    $steadyPrefillFailed.disposition -ne 'FAIL' -or $inconsistentPrefillFailed.disposition -ne 'FAIL' -or
+    $resetPrefillAccepted.disposition -ne 'ACCEPTED-STARTUP-RESET-PREFILL' -or
+    $lateResetFailed.disposition -ne 'FAIL' -or $repeatedResetFailed.disposition -ne 'FAIL') {
+    throw 'Startup prefill/session-reset policy accepted hard underflow, excess prefill, late reset silence, repeated resets, steady-state silence, or inconsistent counters.'
 }
 
 $startupDiagnosticsLog = Join-Path $scratch 'startup-diagnostics.jsonl'
@@ -87,9 +101,9 @@ $sampleStart = [DateTimeOffset]::Parse('2026-01-01T00:00:00.900Z')
 $sampleMiddle = [DateTimeOffset]::Parse('2026-01-01T00:00:01.200Z')
 $sampleEnd = [DateTimeOffset]::Parse('2026-01-01T00:00:01.600Z')
 $startupSamples = @(
-    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleStart; elapsedSeconds=0.9; role='sink'; uptimeMs=900; prefillWaitFrames=4294967290; prefillWaitEvents=4294967295; hardUnderflowFrames=0; hardUnderflowEvents=0; targetFrames=960; callbackFrames=480 },
-    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleMiddle; elapsedSeconds=1.2; role='sink'; uptimeMs=1200; prefillWaitFrames=4294967290; prefillWaitEvents=4294967295; hardUnderflowFrames=0; hardUnderflowEvents=0; targetFrames=960; callbackFrames=480 },
-    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleEnd; elapsedSeconds=1.6; role='sink'; uptimeMs=1600; prefillWaitFrames=954; prefillWaitEvents=1; hardUnderflowFrames=0; hardUnderflowEvents=0; targetFrames=960; callbackFrames=480 }
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleStart; elapsedSeconds=0.9; role='sink'; reportVersion=2; uptimeMs=900; prefillWaitFrames=4294967290; prefillWaitEvents=4294967295; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleMiddle; elapsedSeconds=1.2; role='sink'; reportVersion=2; uptimeMs=1200; prefillWaitFrames=4294967290; prefillWaitEvents=4294967295; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleEnd; elapsedSeconds=1.6; role='sink'; reportVersion=2; uptimeMs=1600; prefillWaitFrames=954; prefillWaitEvents=1; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480 }
 )
 [IO.File]::WriteAllLines($startupDiagnosticsLog, @($startupSamples | ForEach-Object { $_ | ConvertTo-Json -Compress }))
 $startupWindow = Get-AudioStartupDiagnosticsWindow -LogPath $startupDiagnosticsLog `
@@ -102,6 +116,23 @@ if ($startupWindow.outcome -ne 'PASS' -or $startupWindow.prefillWaitFrames -ne 9
     $startupWindow.prefillWaitEvents -ne 2 -or $startupWindow.hardUnderflowFrames -ne 0 -or
     $missingStartupBoundary.outcome -ne 'INCONCLUSIVE') {
     throw 'ASRC startup diagnostic window failed boundary, wraparound, or missing-boundary checks.'
+}
+
+$resetStartupLog = Join-Path $scratch 'reset-startup-diagnostics.jsonl'
+$resetSamples = @(
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleStart; elapsedSeconds=0.9; role='sink'; reportVersion=2; uptimeMs=900; prefillWaitFrames=0; prefillWaitEvents=0; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=0; sessionResetSilenceEvents=0; lastSessionResetSilenceUptimeMs=0; targetFrames=960; callbackFrames=480 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleMiddle; elapsedSeconds=1.2; role='sink'; reportVersion=2; uptimeMs=1200; prefillWaitFrames=0; prefillWaitEvents=0; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=480; sessionResetSilenceEvents=1; lastSessionResetSilenceUptimeMs=1010; targetFrames=960; callbackFrames=480 },
+    [ordered]@{ eventType='audio_startup_diagnostics_state'; observedUtc=$sampleEnd; elapsedSeconds=1.6; role='sink'; reportVersion=2; uptimeMs=1600; prefillWaitFrames=0; prefillWaitEvents=0; hardUnderflowFrames=0; hardUnderflowEvents=0; sessionResetSilenceFrames=480; sessionResetSilenceEvents=1; lastSessionResetSilenceUptimeMs=1010; targetFrames=960; callbackFrames=480 }
+)
+[IO.File]::WriteAllLines($resetStartupLog, @($resetSamples | ForEach-Object { $_ | ConvertTo-Json -Compress }))
+$resetStartupWindow = Get-AudioStartupDiagnosticsWindow -LogPath $resetStartupLog `
+    -StartUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.000Z')) `
+    -EndUtc ([DateTimeOffset]::Parse('2026-01-01T00:00:01.400Z'))
+if ($resetStartupWindow.outcome -ne 'PASS' -or $resetStartupWindow.sessionResetSilenceFrames -ne 480 -or
+    !$resetStartupWindow.sessionResetSilenceAtStart -or
+    $resetStartupWindow.sessionResetSilenceOffsetFromStartMilliseconds -lt 0 -or
+    $resetStartupWindow.sessionResetSilenceOffsetFromStartMilliseconds -gt 250) {
+    throw 'The one-callback session-reset silence was not bounded to the declared startup interval.'
 }
 
 function Invoke-JsonTool([string]$dll, [string[]]$arguments, [int]$expectedExit = 0) {
@@ -226,7 +257,7 @@ if ($LASTEXITCODE -ne 0) { throw 'The HID report descriptor regression test fail
     outcome = 'PASS'
     hardwareAccessed = $false
     hidReportDescriptorChecked = $true
-    checks = @('app-only installer, paired idle capture, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'ASRC prefill silence is separated from hard underflow and bounded by the 960-frame target', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    checks = @('app-only installer, paired idle capture, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'ASRC prefill and intentional session-reset silence are separated from hard underflow with bounded startup rules', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch

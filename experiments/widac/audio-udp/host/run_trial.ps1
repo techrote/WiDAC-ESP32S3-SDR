@@ -401,11 +401,16 @@ $sinkStartupUnderflow = if ($null -ne $sinkWindowCounters -and $null -ne $sinkSt
     $CaptureAudioDiagnostics -and $audioStartupDiagnosticsOutcome -eq 'PASS' -and
     $null -ne $audioStartupDiagnosticsWindow -and $audioStartupDiagnosticsWindow.outcome -eq 'PASS') {
     Get-FirmwareStartupPrefillDisposition `
-        $sinkWindowCounters.rxUsbUnderflow `
-        $sinkSteadyCounters.rxUsbUnderflow `
-        $audioStartupDiagnosticsWindow.prefillWaitFrames `
-        $audioStartupDiagnosticsWindow.hardUnderflowFrames `
-        $audioStartupDiagnosticsWindow.targetFrames
+        -FullWindowFrames $sinkWindowCounters.rxUsbUnderflow `
+        -SteadyStateFrames $sinkSteadyCounters.rxUsbUnderflow `
+        -PrefillWaitFrames $audioStartupDiagnosticsWindow.prefillWaitFrames `
+        -HardUnderflowFrames $audioStartupDiagnosticsWindow.hardUnderflowFrames `
+        -TargetFrames $audioStartupDiagnosticsWindow.targetFrames `
+        -SessionResetSilenceFrames $audioStartupDiagnosticsWindow.sessionResetSilenceFrames `
+        -SessionResetSilenceEvents $audioStartupDiagnosticsWindow.sessionResetSilenceEvents `
+        -PrefillWaitEvents $audioStartupDiagnosticsWindow.prefillWaitEvents `
+        -SessionResetSilenceAtStart $audioStartupDiagnosticsWindow.sessionResetSilenceAtStart `
+        -CallbackFrames $audioStartupDiagnosticsWindow.callbackFrames
 } elseif ($null -ne $sinkWindowCounters -and $null -ne $sinkSteadyCounters -and
     (!$CaptureAudioDiagnostics -or $audioStartupDiagnosticsOutcome -eq 'NOT-SUPPORTED')) {
     Get-FirmwareStartupUnderflowDisposition $sinkWindowCounters.rxUsbUnderflow $sinkSteadyCounters.rxUsbUnderflow
@@ -428,7 +433,7 @@ $sinkClean = $null -ne $sinkWindowCounters -and $sinkWindow.outcome -eq 'PASS' -
     $sinkStatus.outcome -eq 'PASS' -and $sinkStatus.role -eq 'sink' -and $sinkStatus.reportVersion -eq 2 -and
     $sinkWindowCounters.rxDatagrams -gt 0 -and $sinkWindowCounters.rxAccepted -gt 0 -and
     $sinkWindowCounters.rxBadDatagrams -eq 0 -and $sinkWindowCounters.rxMissingPackets -eq 0 -and
-    $sinkStartupUnderflow.disposition -in @('NOT-OBSERVED','ACCEPTED-STARTUP-EVENT','ACCEPTED-STARTUP-PREFILL') -and $sinkWindowCounters.rxRingDropped -eq 0 -and
+    $sinkStartupUnderflow.disposition -in @('NOT-OBSERVED','ACCEPTED-STARTUP-EVENT','ACCEPTED-STARTUP-PREFILL','ACCEPTED-STARTUP-RESET-PREFILL','ACCEPTED-STARTUP-RESET-SILENCE') -and $sinkWindowCounters.rxRingDropped -eq 0 -and
     $sinkWindowCounters.rxFuturePackets -eq 0 -and $sinkWindowCounters.rxStalePackets -eq 0 -and
     $sinkWindowCounters.rxDuplicatePackets -eq 0 -and $sinkWindowCounters.rxFrameDiscontinuities -eq 0 -and
     $sinkWindowCounters.rxSequenceResyncs -eq 0 -and $sinkWindowCounters.rxSessionResets -eq 0
@@ -559,7 +564,11 @@ $receipt = [ordered]@{
         sourceUnderflow = $sourceStartupUnderflow
         sinkUsbUnderflow = $sinkStartupUnderflow
         rawUnderflowFramesRemainVisible = $true
-        rule = if ($sinkStartupUnderflow.disposition -eq 'ACCEPTED-STARTUP-PREFILL') {
+        rule = if ($sinkStartupUnderflow.disposition -eq 'ACCEPTED-STARTUP-RESET-PREFILL') {
+            'The fixed 48 kHz profile may report one 480-frame session-reset silence only when report 6 places that event within -100 to +250 ms of stream start, and up to 960 additional unprimed ASRC-prefill frames. Hard underflow and post-250-ms underflow must be zero; classified totals must equal the raw status counter. Tone, host continuity, Wi-Fi and packet integrity gates still apply.'
+        } elseif ($sinkStartupUnderflow.disposition -eq 'ACCEPTED-STARTUP-RESET-SILENCE') {
+            'The fixed 48 kHz profile may report one 480-frame session-reset silence only when report 6 places that event within -100 to +250 ms of stream start. Hard underflow and post-250-ms underflow must be zero; classified totals must equal the raw status counter. Tone, host continuity, Wi-Fi and packet integrity gates still apply.'
+        } elseif ($sinkStartupUnderflow.disposition -eq 'ACCEPTED-STARTUP-PREFILL') {
             'The fixed 48 kHz profile may report up to its 960-frame ASRC target as startup prefill silence when report 6 classifies all those frames as unprimed-wait, hard underflow is zero, the total matches the independent status counter, and the post-250-ms underflow window is zero. Tone, host continuity, Wi-Fi and packet integrity gates still apply.'
         } else {
             'Legacy profiles may accept at most one 480-frame callback underflow only when the full-window count is within allowance and the post-250-ms count is zero; profiles with report 6 separate ASRC prefill from hard underflow. Raw full and steady-state counts remain visible.'

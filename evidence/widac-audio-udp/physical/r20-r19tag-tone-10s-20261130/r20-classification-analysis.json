@@ -1,0 +1,48 @@
+{
+  "schema": "widac-derived-analysis-v1",
+  "evidenceClass": "SOURCE-INFORMED-DIAGNOSIS",
+  "analysisId": "r20-r19tag-tone-10s-reset-underflow-classification",
+  "physicalTrialId": "r20-r19tag-tone-10s-20261130",
+  "originalTrialOutcome": "FAIL",
+  "originalReceiptPreserved": true,
+  "observations": {
+    "boundedRxUsbUnderflowFrames": 960,
+    "steadyStateRxUsbUnderflowFrames": 0,
+    "report6Version": 1,
+    "targetFrames": 960,
+    "callbackFrames": 480,
+    "reportedHardUnderflowFrames": 480,
+    "reportedHardUnderflowEvents": 1,
+    "reportedHardUnderflowUptimeMs": 34816,
+    "reportedHardUnderflowAvailableFrames": 1920,
+    "reportedPrefillWaitFrames": 480,
+    "reportedPrefillWaitEvents": 1,
+    "reportedPrefillWaitUptimeMs": 34832,
+    "reportedPrefillAvailableFrames": 720
+  },
+  "sourceTrace": {
+    "revision": "2b3e75d8a880137ad425338c30f85b0c79d9bdd8",
+    "file": "experiments/widac/audio-udp/firmware/main/main.c",
+    "function": "capture_cb",
+    "finding": "The session-generation reset branch intentionally emits one zero-filled capture callback while clearing queued audio and ASRC state, but report 6 version 1 passed that callback to the hard-underflow counter. The later 480-frame event was separately classified as ASRC prefill wait."
+  },
+  "diagnosis": {
+    "result": "The hard-underflow label is a firmware diagnostic classification defect for this event; the 480-frame event at uptime 34816 ms is consistent with the intentional session-reset silence path, followed 16 ms later by one 480-frame ASRC prefill wait.",
+    "evidenceBasis": [
+      "R20 version-1 report 6 event timestamps and counts",
+      "The contemporaneous audio diagnostic reason code for the reset callback",
+      "Source inspection of capture_cb at the recorded firmware revision"
+    ],
+    "confidence": "High for the firmware-side classification path; not an on-wire sample trace."
+  },
+  "qualificationInterpretation": {
+    "outcomeRemains": "FAIL",
+    "reason": "The original strict verdict is retained. This analysis explains the report classification but does not retroactively turn the trial into a pass or prove exact USB sample delivery.",
+    "remainingLimitations": [
+      "The R20 receipt used report 6 version 1, which cannot distinguish intentional session-reset silence from hard underflow.",
+      "Exact sample identity remains inconclusive because the receiver ASRC changes the sample sequence.",
+      "Application counters and host continuity are not an on-wire USB delivery trace."
+    ]
+  },
+  "followUp": "R21 report 6 version 2 adds separate session-reset-silence counters and a bounded startup-only policy; the R20 evidence remains unchanged."
+}

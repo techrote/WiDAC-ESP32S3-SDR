@@ -41,13 +41,12 @@ internal static class HidDiagnostics
         uint UnderflowEventCount, uint UnderflowFrames, ushort LastUnderflowReason);
 
     private sealed record AudioStartupDiagnosticsSample(
-        string Role, ushort Flags, uint UptimeMs, uint PrefillWaitFrames,
+        byte Version, string Role, ushort Flags, uint UptimeMs, uint PrefillWaitFrames,
         uint PrefillWaitEvents, uint HardUnderflowFrames, uint HardUnderflowEvents,
+        uint SessionResetSilenceFrames, uint SessionResetSilenceEvents,
         uint LastPrefillUptimeMs, uint LastHardUnderflowUptimeMs,
-        ushort LastPrefillAvailableFrames, ushort LastHardUnderflowAvailableFrames,
-        ushort LastPrefillMissingFrames, ushort LastHardUnderflowMissingFrames,
-        ushort TargetFrames, ushort CallbackFrames, ushort RingCurrentFrames,
-        ushort JitterCurrentPackets);
+        uint LastSessionResetSilenceUptimeMs, ushort TargetFrames,
+        ushort CallbackFrames, ushort RingCurrentFrames, ushort JitterCurrentPackets);
 
     private sealed record ObservedAudioStartupDiagnosticsSample(
         DateTimeOffset ObservedUtc, double ElapsedSeconds, AudioStartupDiagnosticsSample Sample);
@@ -185,25 +184,42 @@ internal static class HidDiagnostics
         var payload = report.Slice(1, DiagnosticsFeatureReportBytes);
         var version = payload[0];
         var roleCode = payload[1];
-        if (version != 1 || roleCode is not (1 or 2)) return null;
+        if (version is not (1 or 2) || roleCode is not (1 or 2)) return null;
+        var role = roleCode == 1 ? "source" : "sink";
+        var flags = BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]);
+        var uptimeMs = BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]);
+        var prefillWaitFrames = BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]);
+        var prefillWaitEvents = BinaryPrimitives.ReadUInt32LittleEndian(payload[12..]);
+        var hardUnderflowFrames = BinaryPrimitives.ReadUInt32LittleEndian(payload[16..]);
+        var hardUnderflowEvents = BinaryPrimitives.ReadUInt32LittleEndian(payload[20..]);
+        if (version == 1)
+        {
+            // R20 v1 had no separate counter for the intentional one-callback
+            // silence used when clearing a Wi-Fi session generation.
+            return new AudioStartupDiagnosticsSample(
+                version, role, flags, uptimeMs, prefillWaitFrames, prefillWaitEvents,
+                hardUnderflowFrames, hardUnderflowEvents,
+                0, 0,
+                BinaryPrimitives.ReadUInt32LittleEndian(payload[24..]),
+                BinaryPrimitives.ReadUInt32LittleEndian(payload[28..]),
+                0,
+                BinaryPrimitives.ReadUInt16LittleEndian(payload[40..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(payload[42..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(payload[44..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(payload[46..]));
+        }
         return new AudioStartupDiagnosticsSample(
-            roleCode == 1 ? "source" : "sink",
-            BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(payload[12..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(payload[16..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(payload[20..]),
+            version, role, flags, uptimeMs, prefillWaitFrames, prefillWaitEvents,
+            hardUnderflowFrames, hardUnderflowEvents,
             BinaryPrimitives.ReadUInt32LittleEndian(payload[24..]),
             BinaryPrimitives.ReadUInt32LittleEndian(payload[28..]),
-            BinaryPrimitives.ReadUInt16LittleEndian(payload[32..]),
-            BinaryPrimitives.ReadUInt16LittleEndian(payload[34..]),
-            BinaryPrimitives.ReadUInt16LittleEndian(payload[36..]),
-            BinaryPrimitives.ReadUInt16LittleEndian(payload[38..]),
-            BinaryPrimitives.ReadUInt16LittleEndian(payload[40..]),
-            BinaryPrimitives.ReadUInt16LittleEndian(payload[42..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[32..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[36..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[40..]),
             BinaryPrimitives.ReadUInt16LittleEndian(payload[44..]),
-            BinaryPrimitives.ReadUInt16LittleEndian(payload[46..]));
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[46..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[48..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[50..]));
     }
 
     private static WifiFeatureProbeResult ProbeWifiFeatureReport(
@@ -532,7 +548,7 @@ internal static class HidDiagnostics
 
         var startupAudioReport = new byte[DiagnosticsFeatureReportBytes + 1];
         startupAudioReport[0] = AudioStartupDiagnosticsFeatureReportId;
-        startupAudioReport[1] = 1;
+        startupAudioReport[1] = 2;
         startupAudioReport[2] = 2;
         BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(3), 3);
         BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(5), 123456);
@@ -540,24 +556,25 @@ internal static class HidDiagnostics
         BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(13), 2);
         BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(17), 0);
         BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(21), 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(25), 40442);
-        BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(29), 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(33), 720);
-        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(35), 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(37), 480);
-        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(39), 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(41), 960);
-        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(43), 480);
-        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(45), 1920);
-        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(47), 5);
+        BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(25), 480);
+        BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(29), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(33), 40442);
+        BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(37), 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(41), 40420);
+        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(45), 960);
+        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(47), 480);
+        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(49), 1920);
+        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(51), 5);
         var parsedStartupAudio = ParseAudioStartupDiagnosticsFeatureReport(startupAudioReport);
         if (parsedStartupAudio is null || parsedStartupAudio.Role != "sink" ||
-            parsedStartupAudio.Flags != 3 || parsedStartupAudio.UptimeMs != 123456 ||
+            parsedStartupAudio.Version != 2 || parsedStartupAudio.Flags != 3 ||
+            parsedStartupAudio.UptimeMs != 123456 ||
             parsedStartupAudio.PrefillWaitFrames != 960 || parsedStartupAudio.PrefillWaitEvents != 2 ||
             parsedStartupAudio.HardUnderflowFrames != 0 || parsedStartupAudio.HardUnderflowEvents != 0 ||
+            parsedStartupAudio.SessionResetSilenceFrames != 480 ||
+            parsedStartupAudio.SessionResetSilenceEvents != 1 ||
             parsedStartupAudio.LastPrefillUptimeMs != 40442 ||
-            parsedStartupAudio.LastPrefillAvailableFrames != 720 ||
-            parsedStartupAudio.LastPrefillMissingFrames != 480 ||
+            parsedStartupAudio.LastSessionResetSilenceUptimeMs != 40420 ||
             parsedStartupAudio.TargetFrames != 960 || parsedStartupAudio.CallbackFrames != 480 ||
             parsedStartupAudio.RingCurrentFrames != 1920 || parsedStartupAudio.JitterCurrentPackets != 5 ||
             ParseAudioStartupDiagnosticsFeatureReport(startupAudioReport.AsSpan(1)) is not null)
@@ -1126,7 +1143,7 @@ internal static class HidDiagnostics
                                 observedUtc = startupSampleUtc,
                                 elapsedSeconds = startupSampleElapsed,
                                 reportId = AudioStartupDiagnosticsFeatureReportId,
-                                reportVersion = 1,
+                                reportVersion = startupSample.Version,
                                 role = startupSample.Role,
                                 flags = startupSample.Flags,
                                 streamActive = (startupSample.Flags & 1) != 0,
@@ -1136,12 +1153,11 @@ internal static class HidDiagnostics
                                 prefillWaitEvents = startupSample.PrefillWaitEvents,
                                 hardUnderflowFrames = startupSample.HardUnderflowFrames,
                                 hardUnderflowEvents = startupSample.HardUnderflowEvents,
+                                sessionResetSilenceFrames = startupSample.SessionResetSilenceFrames,
+                                sessionResetSilenceEvents = startupSample.SessionResetSilenceEvents,
                                 lastPrefillUptimeMs = startupSample.LastPrefillUptimeMs,
                                 lastHardUnderflowUptimeMs = startupSample.LastHardUnderflowUptimeMs,
-                                lastPrefillAvailableFrames = startupSample.LastPrefillAvailableFrames,
-                                lastHardUnderflowAvailableFrames = startupSample.LastHardUnderflowAvailableFrames,
-                                lastPrefillMissingFrames = startupSample.LastPrefillMissingFrames,
-                                lastHardUnderflowMissingFrames = startupSample.LastHardUnderflowMissingFrames,
+                                lastSessionResetSilenceUptimeMs = startupSample.LastSessionResetSilenceUptimeMs,
                                 targetFrames = startupSample.TargetFrames,
                                 callbackFrames = startupSample.CallbackFrames,
                                 ringCurrentFrames = startupSample.RingCurrentFrames,

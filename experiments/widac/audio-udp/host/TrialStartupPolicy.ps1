@@ -87,11 +87,15 @@ function Get-AudioStartupDiagnosticsWindow {
                 $rows += [pscustomobject]@{
                     ObservedUtc = ([DateTimeOffset]$row.observedUtc).ToUniversalTime()
                     ElapsedSeconds = [double]$row.elapsedSeconds
+                    ReportVersion = [byte]$row.reportVersion
                     UptimeMs = [UInt32]$row.uptimeMs
                     PrefillWaitFrames = [UInt32]$row.prefillWaitFrames
                     PrefillWaitEvents = [UInt32]$row.prefillWaitEvents
                     HardUnderflowFrames = [UInt32]$row.hardUnderflowFrames
                     HardUnderflowEvents = [UInt32]$row.hardUnderflowEvents
+                    SessionResetSilenceFrames = [UInt32]$row.sessionResetSilenceFrames
+                    SessionResetSilenceEvents = [UInt32]$row.sessionResetSilenceEvents
+                    LastSessionResetSilenceUptimeMs = [UInt32]$row.lastSessionResetSilenceUptimeMs
                     TargetFrames = [UInt16]$row.targetFrames
                     CallbackFrames = [UInt16]$row.callbackFrames
                 }
@@ -133,14 +137,52 @@ function Get-AudioStartupDiagnosticsWindow {
     $prefillEvents = Get-WrapSafeUInt32Delta $start.PrefillWaitEvents $end.PrefillWaitEvents
     $hardFrames = Get-WrapSafeUInt32Delta $start.HardUnderflowFrames $end.HardUnderflowFrames
     $hardEvents = Get-WrapSafeUInt32Delta $start.HardUnderflowEvents $end.HardUnderflowEvents
+    $resetSilenceFrames = Get-WrapSafeUInt32Delta $start.SessionResetSilenceFrames $end.SessionResetSilenceFrames
+    $resetSilenceEvents = Get-WrapSafeUInt32Delta $start.SessionResetSilenceEvents $end.SessionResetSilenceEvents
     $targetMatches = $start.TargetFrames -eq 960 -and $end.TargetFrames -eq 960 -and
         $start.TargetFrames -eq $end.TargetFrames -and $start.CallbackFrames -eq 480 -and
         $end.CallbackFrames -eq 480
+    $versionMatches = $start.ReportVersion -eq 2 -and $end.ReportVersion -eq 2
+
+    $resetEventSample = $null
+    $previous = $start
+    foreach ($row in $windowRows) {
+        if ($row.ObservedUtc -le $start.ObservedUtc) { continue }
+        $newResetEvents = Get-WrapSafeUInt32Delta $previous.SessionResetSilenceEvents $row.SessionResetSilenceEvents
+        if ($newResetEvents -gt 0) {
+            $resetEventSample = $row
+            break
+        }
+        $previous = $row
+    }
+    $resetSilenceOffsetMs = $null
+    $resetSilenceAtStart = $false
+    if ($resetSilenceEvents -eq 1 -and $null -ne $resetEventSample) {
+        $modulus = [UInt64]4294967296
+        $elapsedBeforeStartMs = [UInt64][math]::Max(0, [math]::Round(
+            ($StartUtc - $start.ObservedUtc).TotalMilliseconds))
+        $estimatedStartUptime = ([UInt64]$start.UptimeMs + $elapsedBeforeStartMs) % $modulus
+        $forwardOffset = Get-WrapSafeUInt32Delta $estimatedStartUptime `
+            $resetEventSample.LastSessionResetSilenceUptimeMs
+        if ($forwardOffset -le [UInt64]2147483647) {
+            $resetSilenceOffsetMs = [double]$forwardOffset
+        } else {
+            $resetSilenceOffsetMs = -[double]($modulus - $forwardOffset)
+        }
+        # The USB stream and feature report clocks are observed independently;
+        # permit 100 ms early measurement skew, but only 250 ms after start.
+        $resetSilenceAtStart = $resetSilenceFrames -eq 480 -and
+            $resetSilenceOffsetMs -ge -100 -and $resetSilenceOffsetMs -le 250
+    }
     $reasons = @()
     if ($startAgeMs -gt $MaximumBoundaryAgeMilliseconds) { $reasons += 'start_boundary_too_old' }
     if ($endAgeMs -gt $MaximumBoundaryAgeMilliseconds) { $reasons += 'end_boundary_too_old' }
     if ($maxGapMs -gt $MaximumSampleGapMilliseconds) { $reasons += 'audio_startup_report_gap' }
     if (!$targetMatches) { $reasons += 'unexpected_profile_target_or_callback_size' }
+    if (!$versionMatches) { $reasons += 'unsupported_audio_startup_report_version' }
+    if ($resetSilenceEvents -gt 0 -and !$resetSilenceAtStart) {
+        $reasons += 'session_reset_silence_not_confined_to_startup'
+    }
 
     [ordered]@{
         outcome = if ($reasons.Count -eq 0) { 'PASS' } else { 'INCONCLUSIVE' }
@@ -155,13 +197,19 @@ function Get-AudioStartupDiagnosticsWindow {
         maximumBoundaryAgeMilliseconds = $MaximumBoundaryAgeMilliseconds
         maximumAllowedSampleGapMilliseconds = $MaximumSampleGapMilliseconds
         reportCount = $windowRows.Count
+        reportVersion = $end.ReportVersion
         targetFrames = $end.TargetFrames
         callbackFrames = $end.CallbackFrames
         prefillWaitFrames = $prefillFrames
         prefillWaitEvents = $prefillEvents
         hardUnderflowFrames = $hardFrames
         hardUnderflowEvents = $hardEvents
+        sessionResetSilenceFrames = $resetSilenceFrames
+        sessionResetSilenceEvents = $resetSilenceEvents
+        sessionResetSilenceOffsetFromStartMilliseconds = $resetSilenceOffsetMs
+        sessionResetSilenceAtStart = [bool]$resetSilenceAtStart
         profileValidated = [bool]$targetMatches
+        reportVersionValidated = [bool]$versionMatches
     }
 }
 
@@ -171,32 +219,59 @@ function Get-FirmwareStartupPrefillDisposition {
         [UInt64]$SteadyStateFrames,
         [UInt64]$PrefillWaitFrames,
         [UInt64]$HardUnderflowFrames,
-        [UInt64]$TargetFrames = 960
+        [UInt64]$TargetFrames = 960,
+        [UInt64]$SessionResetSilenceFrames = 0,
+        [UInt64]$SessionResetSilenceEvents = 0,
+        [UInt64]$PrefillWaitEvents = 0,
+        [bool]$SessionResetSilenceAtStart = $false,
+        [UInt64]$CallbackFrames = 480
     )
 
     if ($FullWindowFrames -eq 0 -and $SteadyStateFrames -eq 0 -and
-        $PrefillWaitFrames -eq 0 -and $HardUnderflowFrames -eq 0) {
+        $PrefillWaitFrames -eq 0 -and $HardUnderflowFrames -eq 0 -and
+        $SessionResetSilenceFrames -eq 0 -and $SessionResetSilenceEvents -eq 0) {
         return [ordered]@{
             disposition = 'NOT-OBSERVED'
             fullWindowFrames = 0
             steadyStateFrames = 0
             prefillWaitFrames = 0
             hardUnderflowFrames = 0
+            sessionResetSilenceFrames = 0
+            sessionResetSilenceEvents = 0
             targetFrames = $TargetFrames
         }
     }
 
-    $countersConsistent = ($PrefillWaitFrames + $HardUnderflowFrames) -eq $FullWindowFrames
+    $countersConsistent = ($PrefillWaitFrames + $HardUnderflowFrames +
+        $SessionResetSilenceFrames) -eq $FullWindowFrames
+    $prefillValid = $PrefillWaitFrames -le $TargetFrames -and
+        (($PrefillWaitFrames -eq 0 -and $PrefillWaitEvents -eq 0) -or
+         ($PrefillWaitFrames -gt 0 -and $PrefillWaitEvents -ge 1 -and $PrefillWaitEvents -le 2))
+    $resetSilenceValid = ($SessionResetSilenceFrames -eq 0 -and $SessionResetSilenceEvents -eq 0) -or
+        ($SessionResetSilenceFrames -eq $CallbackFrames -and $SessionResetSilenceEvents -eq 1 -and
+         $SessionResetSilenceAtStart)
     $startupPrefillOnly = $SteadyStateFrames -eq 0 -and $HardUnderflowFrames -eq 0 -and
-        $PrefillWaitFrames -le $TargetFrames -and $TargetFrames -eq 960 -and $countersConsistent
+        $TargetFrames -eq 960 -and $CallbackFrames -eq 480 -and $prefillValid -and
+        $resetSilenceValid -and $countersConsistent -and
+        $FullWindowFrames -le ($TargetFrames + $CallbackFrames)
+    $disposition = if (!$startupPrefillOnly) { 'FAIL' }
+        elseif ($SessionResetSilenceFrames -gt 0 -and $PrefillWaitFrames -gt 0) { 'ACCEPTED-STARTUP-RESET-PREFILL' }
+        elseif ($SessionResetSilenceFrames -gt 0) { 'ACCEPTED-STARTUP-RESET-SILENCE' }
+        elseif ($PrefillWaitFrames -gt 0) { 'ACCEPTED-STARTUP-PREFILL' }
+        else { 'FAIL' }
     [ordered]@{
-        disposition = if ($startupPrefillOnly) { 'ACCEPTED-STARTUP-PREFILL' } else { 'FAIL' }
+        disposition = $disposition
         fullWindowFrames = $FullWindowFrames
         steadyStateFrames = $SteadyStateFrames
         prefillWaitFrames = $PrefillWaitFrames
         hardUnderflowFrames = $HardUnderflowFrames
+        sessionResetSilenceFrames = $SessionResetSilenceFrames
+        sessionResetSilenceEvents = $SessionResetSilenceEvents
+        prefillWaitEvents = $PrefillWaitEvents
         targetFrames = $TargetFrames
         prefillAllowanceFrames = 960
+        resetSilenceAllowanceFrames = $CallbackFrames
         countersConsistent = [bool]$countersConsistent
+        resetSilenceAtStart = [bool]$SessionResetSilenceAtStart
     }
 }
