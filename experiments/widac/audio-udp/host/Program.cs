@@ -154,8 +154,62 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
     var windowFrameCounts = new List<int>((int)((expectedFrames + windowFrames - 1) / windowFrames));
     var toneWindows = new List<double>((int)((expectedFrames + toneWindowFrames - 1) / toneWindowFrames));
     var toneFrequencyEstimates = new List<double>((int)((expectedFrames + toneWindowFrames - 1) / toneWindowFrames));
+    var toneFrequencyWindowFrames = new List<(long StartFrame, int FrameCount, double FrequencyHz)>(
+        (int)((expectedFrames + toneWindowFrames - 1) / toneWindowFrames));
     var toneLeftSamples = new short[toneWindowFrames];
     var toneRightSamples = new short[toneWindowFrames];
+    const int firstCaptureProbeFrames = 960;
+    const int startupSliceFrames = 480;
+    const int startupCaptureProbeFrames = 1440;
+    var firstCaptureLeftSamples = new short[startupCaptureProbeFrames];
+    var firstCaptureRightSamples = new short[startupCaptureProbeFrames];
+    (double Rms, double RequestedToneRms, int MaximumAbsoluteSample) MeasureFirstProbe(int offset, int frames)
+    {
+        if (frames <= 0) return (0, 0, 0);
+        double leftSquares = 0, rightSquares = 0;
+        double cosineSquareSum = 0, sineSquareSum = 0, cosineSineSum = 0;
+        double leftReal = 0, leftImaginary = 0, rightReal = 0, rightImaginary = 0;
+        var maximumAbsoluteSample = 0;
+        var omega = 2.0 * Math.PI * frequency / 48_000.0;
+        var cosineDelta = Math.Cos(omega);
+        var sineDelta = Math.Sin(omega);
+        var phase = omega * offset;
+        var cosine = Math.Cos(phase);
+        var sine = Math.Sin(phase);
+        for (var index = 0; index < frames; index++)
+        {
+            var left = (double)firstCaptureLeftSamples[offset + index];
+            var right = (double)firstCaptureRightSamples[offset + index];
+            maximumAbsoluteSample = Math.Max(maximumAbsoluteSample, Math.Max(Math.Abs((int)left), Math.Abs((int)right)));
+            leftSquares += left * left;
+            rightSquares += right * right;
+            leftReal += left * cosine;
+            leftImaginary += left * sine;
+            rightReal += right * cosine;
+            rightImaginary += right * sine;
+            cosineSquareSum += cosine * cosine;
+            sineSquareSum += sine * sine;
+            cosineSineSum += cosine * sine;
+            var nextCosine = cosine * cosineDelta - sine * sineDelta;
+            sine = sine * cosineDelta + cosine * sineDelta;
+            cosine = nextCosine;
+        }
+        var determinant = cosineSquareSum * sineSquareSum - cosineSineSum * cosineSineSum;
+        double leftTone = 0, rightTone = 0;
+        if (determinant > 0)
+        {
+            var leftCosine = (leftReal * sineSquareSum - leftImaginary * cosineSineSum) / determinant;
+            var leftSine = (leftImaginary * cosineSquareSum - leftReal * cosineSineSum) / determinant;
+            var rightCosine = (rightReal * sineSquareSum - rightImaginary * cosineSineSum) / determinant;
+            var rightSine = (rightImaginary * cosineSquareSum - rightReal * cosineSineSum) / determinant;
+            leftTone = Math.Sqrt((leftCosine * leftCosine + leftSine * leftSine) / 2.0);
+            rightTone = Math.Sqrt((rightCosine * rightCosine + rightSine * rightSine) / 2.0);
+        }
+        return (
+            Math.Sqrt((leftSquares + rightSquares) / (2.0 * frames)),
+            Math.Sqrt((leftTone * leftTone + rightTone * rightTone) / 2.0),
+            maximumAbsoluteSample);
+    }
     var buffer = new byte[16 * 1024];
     long capturedFrames = 0;
     long analyzedFrames = 0;
@@ -217,6 +271,7 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
         }
         toneWindows.Add(toneWindowRms);
         toneFrequencyEstimates.Add(estimatedFrequency);
+        toneFrequencyWindowFrames.Add((capturedFrames - toneFramesInWindow, toneFramesInWindow, estimatedFrequency));
         weightedToneSquares += toneWindowRms * toneWindowRms * toneFramesInWindow;
         toneFramesMeasured += toneFramesInWindow;
         toneFramesInWindow = 0;
@@ -234,9 +289,14 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
         for (var offset = 0; offset < read; offset += 4)
         {
             capturedFrames++;
-            if (capturedFrames <= skipFrames) continue;
             var left = BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(offset));
             var right = BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(offset + 2));
+            if (capturedFrames <= startupCaptureProbeFrames)
+            {
+                firstCaptureLeftSamples[(int)capturedFrames - 1] = left;
+                firstCaptureRightSamples[(int)capturedFrames - 1] = right;
+            }
+            if (capturedFrames <= skipFrames) continue;
             var l = (double)left;
             var r = (double)right;
             totalSquares += l * l + r * r;
@@ -311,7 +371,52 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
     var medianEstimatedFrequencyHz = sortedFrequencyEstimates.Length == 0 ? 0 : sortedFrequencyEstimates[sortedFrequencyEstimates.Length / 2];
     const double maximumMedianFrequencyOffsetHz = 1.5;
     var medianFrequencyOffsetHz = Math.Abs(medianEstimatedFrequencyHz - frequency);
+    var toneFrequencyWindowOutliers = toneFrequencyWindowFrames
+        .Select((window, index) => (window, index, offset: Math.Abs(window.FrequencyHz - medianEstimatedFrequencyHz)))
+        .Where(item => item.offset > maximumMedianFrequencyOffsetHz)
+        .ToArray();
+    var toneFrequencyWindowOutlierRuns = new List<object>();
+    for (var index = 0; index < toneFrequencyWindowFrames.Count;)
+    {
+        if (Math.Abs(toneFrequencyWindowFrames[index].FrequencyHz - medianEstimatedFrequencyHz) <= maximumMedianFrequencyOffsetHz)
+        {
+            index++;
+            continue;
+        }
+
+        var first = index;
+        var maximumOffset = 0.0;
+        while (index < toneFrequencyWindowFrames.Count &&
+               Math.Abs(toneFrequencyWindowFrames[index].FrequencyHz - medianEstimatedFrequencyHz) > maximumMedianFrequencyOffsetHz)
+        {
+            maximumOffset = Math.Max(maximumOffset,
+                Math.Abs(toneFrequencyWindowFrames[index].FrequencyHz - medianEstimatedFrequencyHz));
+            index++;
+        }
+        var startFrame = toneFrequencyWindowFrames[first].StartFrame;
+        var last = toneFrequencyWindowFrames[index - 1];
+        toneFrequencyWindowOutlierRuns.Add(new
+        {
+            startFrame,
+            endFrameExclusive = last.StartFrame + last.FrameCount,
+            startSeconds = startFrame / 48_000.0,
+            endSeconds = (last.StartFrame + last.FrameCount) / 48_000.0,
+            windowCount = index - first,
+            maximumOffsetFromMedianHz = maximumOffset,
+        });
+    }
     var toneRatio = totalRms == 0 ? 0 : toneRms / totalRms;
+    var firstCaptureFrames = (int)Math.Min(capturedFrames, firstCaptureProbeFrames);
+    var firstCaptureMetrics = MeasureFirstProbe(0, firstCaptureFrames);
+    var firstCapturedWindowFrames = Math.Min(firstCaptureFrames, startupSliceFrames);
+    var firstCapturedWindowMetrics = MeasureFirstProbe(0, firstCapturedWindowFrames);
+    var secondCapturedWindowFrames = Math.Min(startupSliceFrames,
+        Math.Max(0, firstCaptureFrames - startupSliceFrames));
+    var secondCapturedWindowMetrics = MeasureFirstProbe(startupSliceFrames, secondCapturedWindowFrames);
+    var startupCaptureFrames = (int)Math.Min(capturedFrames, startupCaptureProbeFrames);
+    var thirdCapturedWindowFrames = Math.Min(startupSliceFrames,
+        Math.Max(0, startupCaptureFrames - (2 * startupSliceFrames)));
+    var thirdCapturedWindowMetrics = MeasureFirstProbe(2 * startupSliceFrames, thirdCapturedWindowFrames);
     var pass = analyzedFrames >= 48_000 && toneRms >= 50 && toneRatio >= 0.8 && clipped == 0 &&
         attenuatedWindows == 0 && medianFrequencyOffsetHz <= maximumMedianFrequencyOffsetHz;
     var report = new
@@ -325,6 +430,26 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
         analyzedFrames,
         skippedFrames = skipFrames,
         durationSeconds = capturedFrames / 48_000.0,
+        firstCaptureProbeFrames,
+        firstCaptureProbeMilliseconds = firstCaptureProbeFrames / 48.0,
+        firstCaptureFrames,
+        firstCaptureWindowRms = firstCaptureMetrics.Rms,
+        firstCaptureRequestedToneRms = firstCaptureMetrics.RequestedToneRms,
+        startupCaptureProbeFrames,
+        startupCaptureProbeMilliseconds = startupCaptureProbeFrames / 48.0,
+        startupCaptureFrames,
+        firstCapturedWindowFrames,
+        firstCapturedWindowRms = firstCapturedWindowMetrics.Rms,
+        firstCapturedWindowRequestedToneRms = firstCapturedWindowMetrics.RequestedToneRms,
+        firstCapturedWindowMaximumAbsoluteSample = firstCapturedWindowMetrics.MaximumAbsoluteSample,
+        secondCapturedWindowFrames,
+        secondCapturedWindowRms = secondCapturedWindowMetrics.Rms,
+        secondCapturedWindowRequestedToneRms = secondCapturedWindowMetrics.RequestedToneRms,
+        secondCapturedWindowMaximumAbsoluteSample = secondCapturedWindowMetrics.MaximumAbsoluteSample,
+        thirdCapturedWindowFrames,
+        thirdCapturedWindowRms = thirdCapturedWindowMetrics.Rms,
+        thirdCapturedWindowRequestedToneRms = thirdCapturedWindowMetrics.RequestedToneRms,
+        thirdCapturedWindowMaximumAbsoluteSample = thirdCapturedWindowMetrics.MaximumAbsoluteSample,
         analyzedDurationSeconds = analyzedFrames / 48_000.0,
         frequencyHz = frequency,
         totalRms,
@@ -341,6 +466,20 @@ static int AnalyzeTone(string wavPath, double frequency, int windowMs, double sk
         maximumEstimatedFrequencyHz = sortedFrequencyEstimates.Length == 0 ? 0 : sortedFrequencyEstimates[^1],
         medianFrequencyOffsetHz,
         maximumMedianFrequencyOffsetHz,
+        toneFrequencyWindowOutlierThresholdHz = maximumMedianFrequencyOffsetHz,
+        toneFrequencyWindowOutlierCount = toneFrequencyWindowOutliers.Length,
+        toneFrequencyWindowOutlierRuns,
+        toneFrequencyWindows = toneFrequencyWindowFrames.Select((window, index) => new
+        {
+            windowNumber = index + 1,
+            startFrame = window.StartFrame,
+            endFrameExclusive = window.StartFrame + window.FrameCount,
+            startSeconds = window.StartFrame / 48_000.0,
+            endSeconds = (window.StartFrame + window.FrameCount) / 48_000.0,
+            frameCount = window.FrameCount,
+            estimatedFrequencyHz = window.FrequencyHz,
+            offsetFromMedianHz = Math.Abs(window.FrequencyHz - medianEstimatedFrequencyHz),
+        }),
         medianWindowRms,
         minimumWindowRms,
         windowMs,

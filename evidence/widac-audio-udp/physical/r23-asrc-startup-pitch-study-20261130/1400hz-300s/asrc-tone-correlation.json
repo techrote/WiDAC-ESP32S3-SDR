@@ -1,0 +1,367 @@
+{
+  "schema": "widac-asrc-tone-correlation-v1",
+  "evidenceClass": "HOST-ANALYSIS",
+  "outcome": "DIAGNOSTIC-ONLY",
+  "expectedToneHz": 1400.0,
+  "frequencyWindowMs": 250.0,
+  "startupSkipMs": 100.0,
+  "seriesSummary": "series-summary.json",
+  "lagSearchMs": {
+    "start": -300,
+    "end": 300,
+    "step": 10
+  },
+  "associationAtZeroLag": {
+    "correlation": 0.9389675913799352,
+    "frequencyOffsetPpmPerCombinedAsrcPpm": 0.9669614124815396,
+    "interceptPpm": 10.729360324824379,
+    "pairedWindows": 1199,
+    "timestampRule": "Pair audio-window midpoint with the nearest Source and Sink HID samples on host UTC with zero added lag; this is approximate association, not calibrated synchronization.",
+    "combinedCorrectionFormula": "(1 + sourcePpm/1e6) * (1 + sinkPpm/1e6) - 1",
+    "medianAbsolutePredictionErrorHz": 0.015946142903430882,
+    "maximumAbsolutePredictionErrorHz": 3.7742060249715905
+  },
+  "peakCorrelationOverLagSearch": {
+    "lagMs": -110,
+    "correlation": 0.9462642738565495,
+    "pairedWindows": 1199,
+    "nearPeakCorrelationWithin01RangeMs": [
+      -300,
+      100
+    ],
+    "interpretation": "A broad near-peak range means the host timestamps cannot localize an offset; do not interpret peak lag as latency."
+  },
+  "correlationByLag": [
+    {
+      "lagMs": -300,
+      "correlation": 0.9363711913024679,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -290,
+      "correlation": 0.9367501420589688,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -280,
+      "correlation": 0.938128368326732,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -270,
+      "correlation": 0.938690691145858,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -260,
+      "correlation": 0.9386911264463995,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -250,
+      "correlation": 0.9386911264463995,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -240,
+      "correlation": 0.9437633581737591,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -230,
+      "correlation": 0.9440384393395226,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -220,
+      "correlation": 0.944294664831733,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -210,
+      "correlation": 0.944294664831733,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -200,
+      "correlation": 0.944294664831733,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -190,
+      "correlation": 0.9450292952661684,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -180,
+      "correlation": 0.9454821315939891,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -170,
+      "correlation": 0.945700802175062,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -160,
+      "correlation": 0.945700802175062,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -150,
+      "correlation": 0.945700802175062,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -140,
+      "correlation": 0.945654906340066,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -130,
+      "correlation": 0.9458691046070868,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -120,
+      "correlation": 0.9462637352654709,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -110,
+      "correlation": 0.9462642738565495,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -100,
+      "correlation": 0.9462642738565495,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -90,
+      "correlation": 0.9461919571598274,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -80,
+      "correlation": 0.9461048271812842,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -70,
+      "correlation": 0.9460451721611991,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -60,
+      "correlation": 0.9460451721611991,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -50,
+      "correlation": 0.9460451721611991,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -40,
+      "correlation": 0.9457122303826053,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -30,
+      "correlation": 0.9390641529741106,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -20,
+      "correlation": 0.9389671543639019,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": -10,
+      "correlation": 0.9389675913799352,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 0,
+      "correlation": 0.9389675913799352,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 10,
+      "correlation": 0.938897186533292,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 20,
+      "correlation": 0.9381550062532005,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 30,
+      "correlation": 0.9377573376352071,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 40,
+      "correlation": 0.9377573376352071,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 50,
+      "correlation": 0.9377573376352071,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 60,
+      "correlation": 0.9375924696343113,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 70,
+      "correlation": 0.9364010630441424,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 80,
+      "correlation": 0.9362722412475711,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 90,
+      "correlation": 0.9362722412475711,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 100,
+      "correlation": 0.9362722412475711,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 110,
+      "correlation": 0.9358518399644218,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 120,
+      "correlation": 0.9354936336760489,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 130,
+      "correlation": 0.9352554023640872,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 140,
+      "correlation": 0.9352558433321997,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 150,
+      "correlation": 0.9352558433321997,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 160,
+      "correlation": 0.9351302121331497,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 170,
+      "correlation": 0.933301232675454,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 180,
+      "correlation": 0.9327244709936003,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 190,
+      "correlation": 0.9327244709936003,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 200,
+      "correlation": 0.9327244709936003,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 210,
+      "correlation": 0.9319443436620678,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 220,
+      "correlation": 0.9308118413770463,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 230,
+      "correlation": 0.9300004579156416,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 240,
+      "correlation": 0.9300006905856407,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 250,
+      "correlation": 0.9300006905856407,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 260,
+      "correlation": 0.9291069457016541,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 270,
+      "correlation": 0.9270365003853783,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 280,
+      "correlation": 0.926250998919007,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 290,
+      "correlation": 0.926250998919007,
+      "pairedWindows": 1199
+    },
+    {
+      "lagMs": 300,
+      "correlation": 0.926250998919007,
+      "pairedWindows": 1199
+    }
+  ],
+  "perCaptureCorrelationAtZeroLag": [
+    {
+      "capture": "capture-01",
+      "correlationAtZeroLag": 0.9389675913799352,
+      "pairedWindows": 1199,
+      "medianPredictedToneHz": 1399.9650002183998,
+      "medianMeasuredMinusPredictedHz": 0.013927478974210317
+    }
+  ],
+  "captures": [
+    {
+      "capture": "capture-01",
+      "medianToneHz": 1399.9880213670383,
+      "medianToneOffsetPpm": -8.556166401163523,
+      "medianSourceAsrcCorrectionPpm": -32.0,
+      "medianSinkAsrcCorrectionPpm": -13.0,
+      "medianSinkRingFrames": 720.0,
+      "audioWindows": 1199
+    }
+  ],
+  "interpretationLimitations": [
+    "Both source and sink ASRC ratios scale tone frequency; this analysis estimates association, not source-sample identity.",
+    "HID and WASAPI timestamps share the host wall clock but their timing offset is not calibrated.",
+    "The analysis does not distinguish oscillator drift, asynchronous host endpoint clocks, or ASRC control-loop bias.",
+    "This analysis does not establish packet, sample, or USB continuity."
+  ]
+}

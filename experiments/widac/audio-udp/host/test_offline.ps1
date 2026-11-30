@@ -27,6 +27,20 @@ $trialErrors = $null
 if ($trialErrors.Count -ne 0) {
     throw "Physical trial utility has PowerShell parse errors: $($trialErrors -join '; ')"
 }
+$lifecycleSeriesScript = Join-Path $PSScriptRoot 'run_lifecycle_series.ps1'
+$lifecycleTokens = $null
+$lifecycleErrors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($lifecycleSeriesScript, [ref]$lifecycleTokens, [ref]$lifecycleErrors) | Out-Null
+if ($lifecycleErrors.Count -ne 0) {
+    throw "Lifecycle series utility has PowerShell parse errors: $($lifecycleErrors -join '; ')"
+}
+$persistentCaptureSeriesScript = Join-Path $PSScriptRoot 'run_capture_lifecycle_series.ps1'
+$persistentCaptureTokens = $null
+$persistentCaptureErrors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($persistentCaptureSeriesScript, [ref]$persistentCaptureTokens, [ref]$persistentCaptureErrors) | Out-Null
+if ($persistentCaptureErrors.Count -ne 0) {
+    throw "Persistent-source capture lifecycle utility has PowerShell parse errors: $($persistentCaptureErrors -join '; ')"
+}
 $startupPolicy = Join-Path $PSScriptRoot 'TrialStartupPolicy.ps1'
 $startupTokens = $null
 $startupErrors = $null
@@ -80,6 +94,36 @@ $resetPrefillAccepted = Get-FirmwareStartupPrefillDisposition `
     -FullWindowFrames 960 -SteadyStateFrames 0 -PrefillWaitFrames 480 -HardUnderflowFrames 0 `
     -TargetFrames 960 -SessionResetSilenceFrames 480 -SessionResetSilenceEvents 1 `
     -PrefillWaitEvents 1 -SessionResetSilenceAtStart $true
+$splitBoundaryResetPrefillAccepted = Get-FirmwareStartupPrefillDisposition `
+    -FullWindowFrames 480 -SteadyStateFrames 0 -PrefillWaitFrames 480 -HardUnderflowFrames 0 `
+    -TargetFrames 960 -SessionResetSilenceFrames 480 -SessionResetSilenceEvents 1 `
+    -PrefillWaitEvents 1 -SessionResetSilenceAtStart $true `
+    -PrefillWaitOffsetFromStartMilliseconds 100 `
+    -SessionResetSilenceOffsetFromStartMilliseconds -40 `
+    -CounterWindowStartAgeMilliseconds 9.56 -CounterWindowEndAgeMilliseconds 61.93 `
+    -CaptureDurationMilliseconds 10040
+$startupCounterBoundaryAmbiguous = Get-FirmwareStartupPrefillDisposition `
+    -FullWindowFrames 480 -SteadyStateFrames 0 -PrefillWaitFrames 480 -HardUnderflowFrames 0 `
+    -TargetFrames 960 -PrefillWaitEvents 1 -SessionResetSilenceAtStart $false `
+    -PrefillWaitOffsetFromStartMilliseconds -10.5 `
+    -CounterWindowStartAgeMilliseconds 9.5 -CounterWindowEndAgeMilliseconds 50 `
+    -CaptureDurationMilliseconds 10000
+$startupCounterBoundaryMismatch = Get-FirmwareStartupPrefillDisposition `
+    -FullWindowFrames 960 -SteadyStateFrames 0 -PrefillWaitFrames 480 -HardUnderflowFrames 0 `
+    -TargetFrames 960 -SessionResetSilenceFrames 480 -SessionResetSilenceEvents 1 `
+    -PrefillWaitEvents 1 -SessionResetSilenceAtStart $true `
+    -PrefillWaitOffsetFromStartMilliseconds -3.7 `
+    -SessionResetSilenceOffsetFromStartMilliseconds -19.7 `
+    -CounterWindowStartAgeMilliseconds 9.56 -CounterWindowEndAgeMilliseconds 61.93 `
+    -CaptureDurationMilliseconds 10040
+$startupCounterCounterMismatch = Get-FirmwareStartupPrefillDisposition `
+    -FullWindowFrames 960 -SteadyStateFrames 0 -PrefillWaitFrames 480 -HardUnderflowFrames 0 `
+    -TargetFrames 960 -SessionResetSilenceFrames 480 -SessionResetSilenceEvents 1 `
+    -PrefillWaitEvents 1 -SessionResetSilenceAtStart $true `
+    -PrefillWaitOffsetFromStartMilliseconds 100 `
+    -SessionResetSilenceOffsetFromStartMilliseconds -40 `
+    -CounterWindowStartAgeMilliseconds 9.56 -CounterWindowEndAgeMilliseconds 61.93 `
+    -CaptureDurationMilliseconds 10040
 $lateResetFailed = Get-FirmwareStartupPrefillDisposition `
     -FullWindowFrames 960 -SteadyStateFrames 0 -PrefillWaitFrames 480 -HardUnderflowFrames 0 `
     -TargetFrames 960 -SessionResetSilenceFrames 480 -SessionResetSilenceEvents 1 `
@@ -92,8 +136,17 @@ if ($prefillAccepted.disposition -ne 'ACCEPTED-STARTUP-PREFILL' -or
     $hardUnderflowFailed.disposition -ne 'FAIL' -or $prefillLimitFailed.disposition -ne 'FAIL' -or
     $steadyPrefillFailed.disposition -ne 'FAIL' -or $inconsistentPrefillFailed.disposition -ne 'FAIL' -or
     $resetPrefillAccepted.disposition -ne 'ACCEPTED-STARTUP-RESET-PREFILL' -or
+    $splitBoundaryResetPrefillAccepted.disposition -ne 'ACCEPTED-STARTUP-RESET-PREFILL' -or
+    $splitBoundaryResetPrefillAccepted.expectedCounterWindowFrames -ne 480 -or
+    $splitBoundaryResetPrefillAccepted.prefillIncludedInCounterWindow -ne $true -or
+    $splitBoundaryResetPrefillAccepted.sessionResetSilenceIncludedInCounterWindow -ne $false -or
+    $startupCounterBoundaryAmbiguous.disposition -ne 'INCONCLUSIVE' -or
+    $startupCounterBoundaryMismatch.disposition -ne 'INCONCLUSIVE' -or
+    $startupCounterCounterMismatch.disposition -ne 'FAIL' -or
+    $startupCounterBoundaryMismatch.counterBoundaryGuardMilliseconds -ne 20 -or
+    $startupCounterBoundaryMismatch.counterTimestampUncertainty -ne 'PROVISIONAL_NOT_HARD_BOUND' -or
     $lateResetFailed.disposition -ne 'FAIL' -or $repeatedResetFailed.disposition -ne 'FAIL') {
-    throw 'Startup prefill/session-reset policy accepted hard underflow, excess prefill, late reset silence, repeated resets, steady-state silence, or inconsistent counters.'
+    throw 'Startup prefill/session-reset policy misclassified hard underflow, excess prefill, split sampling boundaries, late reset silence, repeated resets, steady-state silence, or inconsistent counters.'
 }
 
 $startupDiagnosticsLog = Join-Path $scratch 'startup-diagnostics.jsonl'
@@ -116,6 +169,71 @@ if ($startupWindow.outcome -ne 'PASS' -or $startupWindow.prefillWaitFrames -ne 9
     $startupWindow.prefillWaitEvents -ne 2 -or $startupWindow.hardUnderflowFrames -ne 0 -or
     $missingStartupBoundary.outcome -ne 'INCONCLUSIVE') {
     throw 'ASRC startup diagnostic window failed boundary, wraparound, or missing-boundary checks.'
+}
+
+$freshFirstWindowTone = [pscustomobject]@{
+    outcome = 'PASS'; firstCaptureFrames = 960; firstCaptureWindowRms = 2300.0
+    startupCaptureProbeFrames = 1440; startupCaptureFrames = 1440
+    firstCaptureRequestedToneRms = 2295.0; medianToneWindowRms = 2300.0
+    firstCapturedWindowFrames = 480; firstCapturedWindowRms = 2300.0; firstCapturedWindowMaximumAbsoluteSample = 3250; firstCapturedWindowRequestedToneRms = 2295.0
+    secondCapturedWindowFrames = 480; secondCapturedWindowRms = 2300.0; secondCapturedWindowMaximumAbsoluteSample = 3250; secondCapturedWindowRequestedToneRms = 2295.0
+    thirdCapturedWindowFrames = 480; thirdCapturedWindowRms = 2300.0; thirdCapturedWindowMaximumAbsoluteSample = 3250; thirdCapturedWindowRequestedToneRms = 2295.0
+    attenuatedWindows = 0; attenuatedWindowRuns = @()
+}
+$freshFirstWindowVerdict = Get-ToneStartupDisposition -ToneAnalysis $freshFirstWindowTone
+$firstCallbackSilenceTone = [pscustomobject]@{
+    outcome = 'FAIL'; firstCaptureFrames = 960; firstCaptureWindowRms = 1626.0
+    startupCaptureProbeFrames = 1440; startupCaptureFrames = 1440
+    firstCaptureRequestedToneRms = 1626.0; medianToneWindowRms = 2300.0
+    firstCapturedWindowFrames = 480; firstCapturedWindowRms = 0.0; firstCapturedWindowMaximumAbsoluteSample = 0; firstCapturedWindowRequestedToneRms = 0.0
+    secondCapturedWindowFrames = 480; secondCapturedWindowRms = 2300.0; secondCapturedWindowMaximumAbsoluteSample = 3250; secondCapturedWindowRequestedToneRms = 2295.0
+    thirdCapturedWindowFrames = 480; thirdCapturedWindowRms = 2300.0; thirdCapturedWindowMaximumAbsoluteSample = 3250; thirdCapturedWindowRequestedToneRms = 2295.0
+    attenuatedWindows = 1
+    attenuatedWindowRuns = @([pscustomobject]@{ startFrame = 0; endFrameExclusive = 960; windowCount = 1; minimumRms = 1626.0 })
+}
+$firstCaptureSilenceVerdict = Get-ToneStartupDisposition -ToneAnalysis $firstCallbackSilenceTone `
+    -SteadyToneAnalysis ([pscustomobject]@{ outcome = 'PASS' }) -AllowInitialSilenceFrames 480
+$firstCaptureSilenceWithoutAllowance = Get-ToneStartupDisposition -ToneAnalysis $firstCallbackSilenceTone
+$firstCaptureSilenceSteadyFailure = Get-ToneStartupDisposition -ToneAnalysis $firstCallbackSilenceTone `
+    -SteadyToneAnalysis ([pscustomobject]@{ outcome = 'FAIL' }) -AllowInitialSilenceFrames 480
+$twoCallbackSilenceTone = [pscustomobject]@{
+    outcome = 'FAIL'; firstCaptureFrames = 960; firstCaptureWindowRms = 0.0
+    startupCaptureProbeFrames = 1440; startupCaptureFrames = 1440
+    firstCaptureRequestedToneRms = 0.0; medianToneWindowRms = 2300.0
+    firstCapturedWindowFrames = 480; firstCapturedWindowRms = 0.0; firstCapturedWindowMaximumAbsoluteSample = 0; firstCapturedWindowRequestedToneRms = 0.0
+    secondCapturedWindowFrames = 480; secondCapturedWindowRms = 0.0; secondCapturedWindowMaximumAbsoluteSample = 0; secondCapturedWindowRequestedToneRms = 0.0
+    thirdCapturedWindowFrames = 480; thirdCapturedWindowRms = 2300.0; thirdCapturedWindowMaximumAbsoluteSample = 3250; thirdCapturedWindowRequestedToneRms = 2295.0
+    attenuatedWindows = 1
+    attenuatedWindowRuns = @([pscustomobject]@{ startFrame = 0; endFrameExclusive = 960; windowCount = 1; minimumRms = 0.0 })
+}
+$twoCaptureSlicesSilenceVerdict = Get-ToneStartupDisposition -ToneAnalysis $twoCallbackSilenceTone `
+    -SteadyToneAnalysis ([pscustomobject]@{ outcome = 'PASS' }) -AllowInitialSilenceFrames 480
+$twoCaptureSlicesSteadyFailure = Get-ToneStartupDisposition -ToneAnalysis $twoCallbackSilenceTone `
+    -SteadyToneAnalysis ([pscustomobject]@{ outcome = 'FAIL' }) -AllowInitialSilenceFrames 480
+$staleFirstWindowTone = [pscustomobject]@{
+    outcome = 'PASS'; firstCaptureFrames = 960; firstCaptureWindowRms = 2300.0
+    startupCaptureProbeFrames = 1440; startupCaptureFrames = 1440
+    firstCaptureRequestedToneRms = 150.0; medianToneWindowRms = 2300.0
+    firstCapturedWindowFrames = 480; firstCapturedWindowRms = 2300.0; firstCapturedWindowMaximumAbsoluteSample = 3250; firstCapturedWindowRequestedToneRms = 150.0
+    secondCapturedWindowFrames = 480; secondCapturedWindowRms = 2300.0; secondCapturedWindowMaximumAbsoluteSample = 3250; secondCapturedWindowRequestedToneRms = 2295.0
+    thirdCapturedWindowFrames = 480; thirdCapturedWindowRms = 2300.0; thirdCapturedWindowMaximumAbsoluteSample = 3250; thirdCapturedWindowRequestedToneRms = 2295.0
+    attenuatedWindows = 0; attenuatedWindowRuns = @()
+}
+$staleFirstWindowVerdict = Get-ToneStartupDisposition -ToneAnalysis $staleFirstWindowTone `
+    -SteadyToneAnalysis ([pscustomobject]@{ outcome = 'PASS' }) -AllowInitialSilenceFrames 480
+$nonzeroFirstCaptureTone = $firstCallbackSilenceTone.PSObject.Copy()
+$nonzeroFirstCaptureTone.firstCapturedWindowMaximumAbsoluteSample = 1
+$nonzeroFirstCaptureVerdict = Get-ToneStartupDisposition -ToneAnalysis $nonzeroFirstCaptureTone `
+    -SteadyToneAnalysis ([pscustomobject]@{ outcome = 'PASS' }) -AllowInitialSilenceFrames 480
+if ($freshFirstWindowVerdict.disposition -ne 'PASS-FIRST-WINDOW-CURRENT-TONE' -or
+    $firstCaptureSilenceVerdict.disposition -ne 'PASS-WITH-FIRST-10MS-CAPTURE-SILENCE-EXCEPTION' -or
+    $firstCaptureSilenceWithoutAllowance.disposition -ne 'FAIL' -or
+    $firstCaptureSilenceSteadyFailure.disposition -ne 'FAIL' -or
+    $twoCaptureSlicesSilenceVerdict.disposition -ne 'FAIL' -or
+    $twoCaptureSlicesSteadyFailure.disposition -ne 'FAIL' -or
+    $staleFirstWindowVerdict.disposition -ne 'FAIL' -or
+    $nonzeroFirstCaptureVerdict.disposition -ne 'FAIL') {
+    throw 'Startup qualification accepted stale prior-session tone, nonzero initial samples, failed steady audio, or more than one silent 10 ms startup slice.'
 }
 
 $resetStartupLog = Join-Path $scratch 'reset-startup-diagnostics.jsonl'
@@ -170,7 +288,14 @@ if ($sequence.result.outcome -ne 'PASS' -or $sequence.result.validSequenceFrames
 $toneWav = Join-Path $scratch 'tone.wav'
 Invoke-JsonTool $player @('--generate-tone', '--wav', $toneWav, '--seconds', '5', '--frequency', '997', '--amplitude', '0.1') | Out-Null
 $tone = Invoke-JsonTool $player @('--analyze-tone', '--wav', $toneWav, '--frequency', '997')
-if ($tone.outcome -ne 'PASS') { throw 'Generated tone did not pass the tone analyzer.' }
+if ($tone.outcome -ne 'PASS' -or $tone.firstCaptureFrames -ne 960 -or
+    $tone.firstCaptureWindowRms -lt 50 -or $tone.firstCaptureRequestedToneRms -lt ($tone.firstCaptureWindowRms * 0.92) -or
+    @($tone.toneFrequencyWindows).Count -ne 20 -or
+    $tone.toneFrequencyWindows[0].startFrame -ne 0 -or
+    $tone.toneFrequencyWindows[-1].endFrameExclusive -ne 240000 -or
+    $tone.toneFrequencyWindowOutlierThresholdHz -ne 1.5) {
+    throw 'Generated tone did not pass full-recording and first-capture tone checks.'
+}
 
 $wrongFrequency = Invoke-JsonTool $player @('--analyze-tone', '--wav', $toneWav, '--frequency', '1000') 4
 if ($wrongFrequency.outcome -ne 'FAIL') { throw 'Wrong tone frequency unexpectedly passed.' }
@@ -193,6 +318,64 @@ if ($sweepTone.outcome -ne 'PASS' -or $sweepTone.minimumEstimatedFrequencyHz -gt
 $toneBytes = [IO.File]::ReadAllBytes($toneWav)
 if ($toneBytes.Length -lt 44 + 5 * 48000 * 4) { throw 'Generated WAV is unexpectedly short.' }
 $dataOffset = Get-WavPcmDataOffset $toneBytes
+$firstSliceSilenceBytes = [byte[]]$toneBytes.Clone()
+[Array]::Clear($firstSliceSilenceBytes, $dataOffset, 480 * 4)
+$firstSliceSilenceWav = Join-Path $scratch 'first-10ms-capture-slice-silence.wav'
+[IO.File]::WriteAllBytes($firstSliceSilenceWav, $firstSliceSilenceBytes)
+$firstSliceSilence = Invoke-JsonTool $player @('--analyze-tone', '--wav', $firstSliceSilenceWav, '--frequency', '997') 4
+$firstSliceSilenceSteady = Invoke-JsonTool $player @('--analyze-tone', '--wav', $firstSliceSilenceWav, '--frequency', '997', '--skip-seconds', '0.01')
+$firstSliceSilenceVerdict = Get-ToneStartupDisposition -ToneAnalysis $firstSliceSilence `
+    -SteadyToneAnalysis $firstSliceSilenceSteady -AllowInitialSilenceFrames 480
+if ($firstSliceSilence.firstCapturedWindowMaximumAbsoluteSample -ne 0 -or
+    $firstSliceSilence.secondCapturedWindowRequestedToneRms -lt ($firstSliceSilence.medianToneWindowRms * 0.92) -or
+    $firstSliceSilenceSteady.outcome -ne 'PASS' -or
+    $firstSliceSilenceVerdict.disposition -ne 'PASS-WITH-FIRST-10MS-CAPTURE-SILENCE-EXCEPTION') {
+    throw 'One exactly silent 10 ms captured slice was not kept distinct from the current second slice and steady audio.'
+}
+$twoSliceSilenceBytes = [byte[]]$toneBytes.Clone()
+[Array]::Clear($twoSliceSilenceBytes, $dataOffset, 960 * 4)
+$twoSliceSilenceWav = Join-Path $scratch 'first-20ms-capture-silence.wav'
+[IO.File]::WriteAllBytes($twoSliceSilenceWav, $twoSliceSilenceBytes)
+$twoSliceSilence = Invoke-JsonTool $player @('--analyze-tone', '--wav', $twoSliceSilenceWav, '--frequency', '997') 4
+$twoSliceSteady10ms = Invoke-JsonTool $player @('--analyze-tone', '--wav', $twoSliceSilenceWav, '--frequency', '997', '--skip-seconds', '0.01') 4
+$twoSliceSteady20ms = Invoke-JsonTool $player @('--analyze-tone', '--wav', $twoSliceSilenceWav, '--frequency', '997', '--skip-seconds', '0.02')
+$twoSliceSilenceVerdict = Get-ToneStartupDisposition -ToneAnalysis $twoSliceSilence `
+    -SteadyToneAnalysis $twoSliceSteady10ms -AllowInitialSilenceFrames 480
+$tooLongStartupExceptionVerdict = Get-ToneStartupDisposition -ToneAnalysis $twoSliceSilence `
+    -SteadyToneAnalysis $twoSliceSteady20ms -AllowInitialSilenceFrames 480
+if ($twoSliceSteady10ms.outcome -ne 'FAIL' -or $twoSliceSteady20ms.outcome -ne 'PASS' -or
+    $twoSliceSilenceVerdict.disposition -ne 'FAIL' -or $tooLongStartupExceptionVerdict.disposition -ne 'FAIL') {
+    throw 'Two silent 10 ms captured slices were incorrectly excused by the single-slice startup policy.'
+}
+$twoSliceSilenceLaterGapBytes = [byte[]]$twoSliceSilenceBytes.Clone()
+[Array]::Clear($twoSliceSilenceLaterGapBytes, $dataOffset + (2 * 48000 * 4), 240 * 4)
+$twoSliceSilenceLaterGapWav = Join-Path $scratch 'startup-silence-plus-later-gap.wav'
+[IO.File]::WriteAllBytes($twoSliceSilenceLaterGapWav, $twoSliceSilenceLaterGapBytes)
+$twoSliceSilenceLaterGap = Invoke-JsonTool $player @('--analyze-tone', '--wav', $twoSliceSilenceLaterGapWav, '--frequency', '997') 4
+$twoSliceSilenceLaterGapSteady = Invoke-JsonTool $player @('--analyze-tone', '--wav', $twoSliceSilenceLaterGapWav, '--frequency', '997', '--skip-seconds', '0.02') 4
+$twoSliceSilenceLaterGapVerdict = Get-ToneStartupDisposition -ToneAnalysis $twoSliceSilenceLaterGap `
+    -SteadyToneAnalysis $twoSliceSilenceLaterGapSteady -AllowInitialSilenceFrames 480
+if ($twoSliceSilenceLaterGapVerdict.disposition -ne 'FAIL') {
+    throw 'A later discontinuity was hidden by the declared startup silence exception.'
+}
+$staleFirstBlockSource = Join-Path $scratch 'stale-prior-tone.wav'
+Invoke-JsonTool $player @('--generate-tone', '--wav', $staleFirstBlockSource, '--seconds', '5', '--frequency', '701', '--amplitude', '0.1') | Out-Null
+$staleSourceBytes = [IO.File]::ReadAllBytes($staleFirstBlockSource)
+$staleSourceDataOffset = Get-WavPcmDataOffset $staleSourceBytes
+$staleFirstBlockBytes = [byte[]]$toneBytes.Clone()
+[Array]::Copy($staleSourceBytes, $staleSourceDataOffset, $staleFirstBlockBytes, $dataOffset, 480 * 4)
+$staleFirstBlockWav = Join-Path $scratch 'stale-first-block.wav'
+[IO.File]::WriteAllBytes($staleFirstBlockWav, $staleFirstBlockBytes)
+$staleFirstBlock = Invoke-JsonTool $player @('--analyze-tone', '--wav', $staleFirstBlockWav, '--frequency', '997')
+$staleFirstBlockSteady = Invoke-JsonTool $player @('--analyze-tone', '--wav', $staleFirstBlockWav, '--frequency', '997', '--skip-seconds', '0.01')
+$staleFirstBlockVerdict = Get-ToneStartupDisposition -ToneAnalysis $staleFirstBlock `
+    -SteadyToneAnalysis $staleFirstBlockSteady -AllowInitialSilenceFrames 480
+if ($staleFirstBlock.outcome -ne 'PASS' -or $staleFirstBlock.firstCaptureWindowRms -lt 50 -or
+    $staleFirstBlock.firstCaptureRequestedToneRms -ge ($staleFirstBlock.firstCaptureWindowRms * 0.92) -or
+    $staleFirstBlockSteady.outcome -ne 'PASS' -or
+    $staleFirstBlockVerdict.disposition -ne 'FAIL') {
+    throw 'A previous-session tone in the first captured interval was not rejected.'
+}
 $startupBytes = [byte[]]$toneBytes.Clone()
 [Array]::Clear($startupBytes, $dataOffset, 4800 * 4)
 $startupWav = Join-Path $scratch 'startup-silence.wav'
@@ -231,6 +414,9 @@ $sharedToneTests = Join-Path $PSScriptRoot '..\tools'
 & python -m unittest discover -s $sharedToneTests -p 'test_shared_tone.py' -v
 if ($LASTEXITCODE -ne 0) { throw 'The shared-mode tone analyzer offline tests failed.' }
 
+& python -m unittest discover -s $sharedToneTests -p 'test_analyze_asrc_frequency.py' -v
+if ($LASTEXITCODE -ne 0) { throw 'The ASRC frequency-correlation analyzer offline tests failed.' }
+
 $hidChecks = Invoke-JsonTool $player @('--hid-self-check')
 if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -ne '1,2' -or
     !$hidChecks.unsupportedVersionRejected -or !$hidChecks.wrongReportIdRejected -or
@@ -257,7 +443,7 @@ if ($LASTEXITCODE -ne 0) { throw 'The HID report descriptor regression test fail
     outcome = 'PASS'
     hardwareAccessed = $false
     hidReportDescriptorChecked = $true
-    checks = @('app-only installer, paired idle capture, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'ASRC prefill and intentional session-reset silence are separated from hard underflow with bounded startup rules', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    checks = @('app-only installer, paired idle capture, both lifecycle series, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'ASRC prefill and reset-silence counters are reconciled against their timestamped HID counter window; ambiguous boundaries remain inconclusive with a provisional 20 ms guard', 'first 30 ms is measured as three 10 ms captured time slices; the exception permits only one exactly zero first slice followed by current tone, and rejects two silent slices', 'stale prior-session tone, nonzero near-silence, failed steady audio, and later dropouts are rejected even when startup allowance is enabled', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'combined source/sink ASRC correction and PCM tone-frequency analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch

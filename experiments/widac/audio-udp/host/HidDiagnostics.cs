@@ -46,7 +46,9 @@ internal static class HidDiagnostics
         uint SessionResetSilenceFrames, uint SessionResetSilenceEvents,
         uint LastPrefillUptimeMs, uint LastHardUnderflowUptimeMs,
         uint LastSessionResetSilenceUptimeMs, ushort TargetFrames,
-        ushort CallbackFrames, ushort RingCurrentFrames, ushort JitterCurrentPackets);
+        ushort CallbackFrames, ushort RingCurrentFrames, ushort JitterCurrentPackets,
+        ushort StreamStartAvailableFrames, short StreamStartCorrectionPpm,
+        uint StreamPrefillTrimmedFrames);
 
     private sealed record ObservedAudioStartupDiagnosticsSample(
         DateTimeOffset ObservedUtc, double ElapsedSeconds, AudioStartupDiagnosticsSample Sample);
@@ -184,7 +186,7 @@ internal static class HidDiagnostics
         var payload = report.Slice(1, DiagnosticsFeatureReportBytes);
         var version = payload[0];
         var roleCode = payload[1];
-        if (version is not (1 or 2) || roleCode is not (1 or 2)) return null;
+        if (version is not (1 or 2 or 3) || roleCode is not (1 or 2)) return null;
         var role = roleCode == 1 ? "source" : "sink";
         var flags = BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]);
         var uptimeMs = BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]);
@@ -206,7 +208,25 @@ internal static class HidDiagnostics
                 BinaryPrimitives.ReadUInt16LittleEndian(payload[40..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(payload[42..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(payload[44..]),
-                BinaryPrimitives.ReadUInt16LittleEndian(payload[46..]));
+                BinaryPrimitives.ReadUInt16LittleEndian(payload[46..]),
+                0, 0,
+                0);
+        }
+        if (version == 2)
+        {
+            return new AudioStartupDiagnosticsSample(
+                version, role, flags, uptimeMs, prefillWaitFrames, prefillWaitEvents,
+                hardUnderflowFrames, hardUnderflowEvents,
+                BinaryPrimitives.ReadUInt32LittleEndian(payload[24..]),
+                BinaryPrimitives.ReadUInt32LittleEndian(payload[28..]),
+                BinaryPrimitives.ReadUInt32LittleEndian(payload[32..]),
+                BinaryPrimitives.ReadUInt32LittleEndian(payload[36..]),
+                BinaryPrimitives.ReadUInt32LittleEndian(payload[40..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(payload[44..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(payload[46..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(payload[48..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(payload[50..]),
+                0, 0, 0);
         }
         return new AudioStartupDiagnosticsSample(
             version, role, flags, uptimeMs, prefillWaitFrames, prefillWaitEvents,
@@ -218,8 +238,10 @@ internal static class HidDiagnostics
             BinaryPrimitives.ReadUInt32LittleEndian(payload[40..]),
             BinaryPrimitives.ReadUInt16LittleEndian(payload[44..]),
             BinaryPrimitives.ReadUInt16LittleEndian(payload[46..]),
+            0, 0,
             BinaryPrimitives.ReadUInt16LittleEndian(payload[48..]),
-            BinaryPrimitives.ReadUInt16LittleEndian(payload[50..]));
+            BinaryPrimitives.ReadInt16LittleEndian(payload[50..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[52..]));
     }
 
     private static WifiFeatureProbeResult ProbeWifiFeatureReport(
@@ -577,8 +599,21 @@ internal static class HidDiagnostics
             parsedStartupAudio.LastSessionResetSilenceUptimeMs != 40420 ||
             parsedStartupAudio.TargetFrames != 960 || parsedStartupAudio.CallbackFrames != 480 ||
             parsedStartupAudio.RingCurrentFrames != 1920 || parsedStartupAudio.JitterCurrentPackets != 5 ||
+            parsedStartupAudio.StreamStartAvailableFrames != 0 ||
+            parsedStartupAudio.StreamStartCorrectionPpm != 0 ||
+            parsedStartupAudio.StreamPrefillTrimmedFrames != 0 ||
             ParseAudioStartupDiagnosticsFeatureReport(startupAudioReport.AsSpan(1)) is not null)
             return SelfCheckFailure("Audio startup-classification Feature report parsing lost fields or accepted an invalid layout.");
+        startupAudioReport[1] = 3;
+        BinaryPrimitives.WriteUInt16LittleEndian(startupAudioReport.AsSpan(49), 960);
+        BinaryPrimitives.WriteInt16LittleEndian(startupAudioReport.AsSpan(51), -125);
+        BinaryPrimitives.WriteUInt32LittleEndian(startupAudioReport.AsSpan(53), 1920);
+        var parsedTrimAudio = ParseAudioStartupDiagnosticsFeatureReport(startupAudioReport);
+        if (parsedTrimAudio is null || parsedTrimAudio.Version != 3 ||
+            parsedTrimAudio.StreamStartAvailableFrames != 960 ||
+            parsedTrimAudio.StreamStartCorrectionPpm != -125 ||
+            parsedTrimAudio.StreamPrefillTrimmedFrames != 1920)
+            return SelfCheckFailure("Audio startup Feature report v3 lost the intentional prefill-trim counter.");
         var pseudonymSalt = Enumerable.Range(0, 32).Select(value => (byte)value).ToArray();
         var apPseudonym = FormatIdentifierPseudonym(parsedWifi.ApBssidHash32, pseudonymSalt);
         var stationPseudonym = FormatIdentifierPseudonym(parsedWifi.StationMacHash32, pseudonymSalt);
@@ -687,6 +722,7 @@ internal static class HidDiagnostics
             wifiFeatureReport4CapabilityChecked = true,
             audioDiagnosticsFeatureFieldsChecked = true,
             audioStartupClassificationFeatureFieldsChecked = true,
+            audioStartupTrimV3FieldsChecked = true,
             wifiFeatureOutcomeGatingChecked = true,
             featureCapabilitySelectionChecked = true,
             pnpInstanceMatchingChecked = true,
@@ -1160,8 +1196,15 @@ internal static class HidDiagnostics
                                 lastSessionResetSilenceUptimeMs = startupSample.LastSessionResetSilenceUptimeMs,
                                 targetFrames = startupSample.TargetFrames,
                                 callbackFrames = startupSample.CallbackFrames,
-                                ringCurrentFrames = startupSample.RingCurrentFrames,
-                                jitterCurrentPackets = startupSample.JitterCurrentPackets,
+                                ringCurrentFrames = startupSample.Version < 3
+                                    ? startupSample.RingCurrentFrames : (ushort?)null,
+                                jitterCurrentPackets = startupSample.Version < 3
+                                    ? startupSample.JitterCurrentPackets : (ushort?)null,
+                                streamStartAvailableFrames = startupSample.Version >= 3
+                                    ? startupSample.StreamStartAvailableFrames : (ushort?)null,
+                                streamStartCorrectionPpm = startupSample.Version >= 3
+                                    ? startupSample.StreamStartCorrectionPpm : (short?)null,
+                                streamPrefillTrimmedFrames = startupSample.StreamPrefillTrimmedFrames,
                             }));
                         }
                     }

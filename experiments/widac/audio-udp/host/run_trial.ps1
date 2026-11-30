@@ -9,7 +9,11 @@ param(
     [ValidateSet('default', 'category-only', 'raw')][string]$SharedProcessingMode = 'default',
     [ValidateSet('pcm16', 'mix')][string]$CaptureFormat = 'pcm16',
     [ValidateRange(0.001, 0.5)][double]$Amplitude = 0.1,
+    [ValidateRange(100, 6000)][double]$ToneFrequency = 997,
+    [ValidateRange(0, 60)][double]$ToneAnalysisSkipSeconds = 0.1,
+    [ValidateSet(0, 480)][int]$AllowInitialSilenceFrames = 0,
     [ValidateSet('tone', 'sequence')][string]$Signal = 'tone',
+    [ValidateRange(0, 2147483647)][int]$ExternalPlaybackProcessId = 0,
     [switch]$RequireWifiDiagnostics,
     [switch]$CaptureAudioDiagnostics,
     [string]$EvidenceDirectory = (Join-Path 'C:\cyd-diviner\widac-evidence' (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -29,6 +33,18 @@ if ($CaptureMode -eq 'exclusive' -and $CaptureFormat -ne 'pcm16') {
 }
 if ($CaptureAudioDiagnostics -and !$RequireWifiDiagnostics) {
     throw 'CaptureAudioDiagnostics requires RequireWifiDiagnostics so the selected receiver HID is verified before probing.'
+}
+if ($AllowInitialSilenceFrames -gt 0 -and ($Signal -ne 'tone' -or $ToneAnalysisSkipSeconds -ne 0)) {
+    throw 'A bounded startup-silence classification requires a tone signal and zero primary analysis skip.'
+}
+if ($AllowInitialSilenceFrames -gt 0 -and (!$RequireWifiDiagnostics -or !$CaptureAudioDiagnostics)) {
+    throw 'A startup-silence classification requires PnP-verified HID and firmware audio diagnostics.'
+}
+if ($ExternalPlaybackProcessId -gt 0 -and ($Signal -ne 'tone' -or $CaptureMode -ne 'exclusive')) {
+    throw 'Persistent external playback is supported only for exclusive tone capture trials.'
+}
+if ($ExternalPlaybackProcessId -gt 0 -and !$RequireWifiDiagnostics) {
+    throw 'Persistent external playback trials require PnP-verified Source/Sink role diagnostics.'
 }
 $resolvedCaptureImplementation = if ($CaptureImplementation -eq 'auto') { 'direct-client' } else { $CaptureImplementation }
 if ($CaptureMode -eq 'exclusive' -and $SharedProcessingMode -ne 'default') {
@@ -171,7 +187,7 @@ if ($source.Count -ne 1 -or $sink.Count -ne 1 -or !$sourceRoleVerified -or !$sin
     exit 3
 }
 
-$toneSeconds = $Seconds + 10
+$toneSeconds = if ($ExternalPlaybackProcessId -gt 0) { $Seconds } else { $Seconds + 10 }
 $sourceWav = Join-Path $EvidenceDirectory "source-$Signal.wav"
 $captureWav = Join-Path $EvidenceDirectory 'sink-capture.wav'
 $readyFile = Join-Path $EvidenceDirectory 'source-playing.json'
@@ -206,12 +222,27 @@ function Start-DotnetProcess([string[]]$arguments, [string]$stdoutPath, [string]
     Start-Process @startParameters
 }
 
-if ($Signal -eq 'tone') {
-    & dotnet $player --generate-tone --wav $sourceWav --seconds $toneSeconds --frequency 997 --amplitude "$Amplitude" | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
+if ($ExternalPlaybackProcessId -gt 0) {
+    if ($null -eq (Get-Process -Id $ExternalPlaybackProcessId -ErrorAction SilentlyContinue)) {
+        throw "External source playback process $ExternalPlaybackProcessId is not running."
+    }
+    [ordered]@{
+        schema = 'widac-external-playback-reference-v1'
+        evidenceClass = 'HOST-CONTROL'
+        processId = $ExternalPlaybackProcessId
+        signal = $Signal
+        frequencyHz = $ToneFrequency
+        amplitudePeak = $Amplitude
+        sourceSessionOwner = 'run_capture_lifecycle_series.ps1'
+    } | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
 } else {
-    & dotnet $player --generate --wav $sourceWav --seconds $toneSeconds --first-sequence 0 | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
+    if ($Signal -eq 'tone') {
+        & dotnet $player --generate-tone --wav $sourceWav --seconds $toneSeconds --frequency "$ToneFrequency" --amplitude "$Amplitude" | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
+    } else {
+        & dotnet $player --generate --wav $sourceWav --seconds $toneSeconds --first-sequence 0 | Set-Content (Join-Path $EvidenceDirectory 'source-generation.json')
+    }
+    if ($LASTEXITCODE -ne 0) { throw "The deterministic $Signal source could not be generated." }
 }
-if ($LASTEXITCODE -ne 0) { throw "The deterministic $Signal source could not be generated." }
 
 $hidDuration = $toneSeconds + 4
 $sourceHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Source','--pnp-instance-id',$sourceRoleInfo.pnpInstanceId,'--seconds',"$hidDuration",'--output',$sourceHidPath) -stdoutPath $sourceHidOut -stderrPath $sourceHidErr
@@ -225,15 +256,21 @@ if ($RequireWifiDiagnostics) {
     if ($CaptureAudioDiagnostics) { $sinkFeatureArguments += '--audio-diagnostics' }
     $sinkFeatureProbe = Start-DotnetProcess -arguments $sinkFeatureArguments -stdoutPath $sinkFeatureOut -stderrPath $sinkFeatureErr
 }
-$play = Start-DotnetProcess -arguments @($player,'--play','--device-id',$SourceDeviceId,'--expect-name',$source[0].name,'--wav',$sourceWav,'--ready-file',$readyFile,'--buffer-ms',"$PlaybackBufferMs") -stdoutPath $playerOut -stderrPath $playerErr
-
-$readyDeadline = (Get-Date).AddSeconds(20)
-while (!(Test-Path $readyFile) -and (Get-Date) -lt $readyDeadline -and !$play.HasExited) { Start-Sleep -Milliseconds 100 }
-if (!(Test-Path $readyFile)) {
-    if (!$play.HasExited) { Stop-Process -Id $play.Id -Force }
-    throw 'The source player did not reach its ready state.'
+$play = $null
+$externalPlaybackRunningAtCaptureStart = $null
+if ($ExternalPlaybackProcessId -gt 0) {
+    $externalPlaybackRunningAtCaptureStart = $null -ne (Get-Process -Id $ExternalPlaybackProcessId -ErrorAction SilentlyContinue)
+    if (!$externalPlaybackRunningAtCaptureStart) { throw 'Persistent source playback stopped before sink capture began.' }
+} else {
+    $play = Start-DotnetProcess -arguments @($player,'--play','--device-id',$SourceDeviceId,'--expect-name',$source[0].name,'--wav',$sourceWav,'--ready-file',$readyFile,'--buffer-ms',"$PlaybackBufferMs") -stdoutPath $playerOut -stderrPath $playerErr
+    $readyDeadline = (Get-Date).AddSeconds(20)
+    while (!(Test-Path $readyFile) -and (Get-Date) -lt $readyDeadline -and !$play.HasExited) { Start-Sleep -Milliseconds 100 }
+    if (!(Test-Path $readyFile)) {
+        if (!$play.HasExited) { Stop-Process -Id $play.Id -Force }
+        throw 'The source player did not reach its ready state.'
+    }
+    Start-Sleep -Seconds 2
 }
-Start-Sleep -Seconds 2
 
 $strictCapture = if ($Signal -eq 'sequence' -and $CaptureMode -eq 'exclusive') { 'true' } else { 'false' }
 $sequenceOracle = if ($Signal -eq 'sequence' -and $CaptureMode -eq 'exclusive') { 'true' } else { 'false' }
@@ -280,21 +317,55 @@ $hostContinuityClean = if ($resolvedCaptureImplementation -eq 'direct-client') {
 
 $toneReport = $null
 $toneExit = $null
+$toneSteadyReport = $null
+$toneSteadyExit = $null
 if ($Signal -eq 'tone' -and (Test-Path $captureWav)) {
     if ($CaptureMode -eq 'shared') {
         $toneAnalyzer = Join-Path $PSScriptRoot '..\tools\analyze_shared_tone.py'
-        & python $toneAnalyzer --wav $captureWav --frequency 997 --skip-seconds 0.1 | Set-Content (Join-Path $EvidenceDirectory 'tone-analysis.json')
+        & python $toneAnalyzer --wav $captureWav --frequency "$ToneFrequency" --skip-seconds "$ToneAnalysisSkipSeconds" | Set-Content (Join-Path $EvidenceDirectory 'tone-analysis.json')
     } else {
-        & dotnet $player --analyze-tone --wav $captureWav --frequency 997 --window-ms 20 --skip-seconds 0.1 | Set-Content (Join-Path $EvidenceDirectory 'tone-analysis.json')
+        & dotnet $player --analyze-tone --wav $captureWav --frequency "$ToneFrequency" --window-ms 20 --skip-seconds "$ToneAnalysisSkipSeconds" | Set-Content (Join-Path $EvidenceDirectory 'tone-analysis.json')
     }
     $toneExit = $LASTEXITCODE
     if (Test-Path (Join-Path $EvidenceDirectory 'tone-analysis.json')) {
         $toneReport = Get-Content (Join-Path $EvidenceDirectory 'tone-analysis.json') -Raw | ConvertFrom-Json
     }
+    if ($AllowInitialSilenceFrames -gt 0) {
+        $steadySkipSeconds = $AllowInitialSilenceFrames / 48000.0
+        $steadyAnalysisPath = Join-Path $EvidenceDirectory 'tone-steady-analysis.json'
+        if ($CaptureMode -eq 'shared') {
+            $steadyToneAnalyzer = Join-Path $PSScriptRoot '..\tools\analyze_shared_tone.py'
+            & python $steadyToneAnalyzer --wav $captureWav --frequency "$ToneFrequency" --skip-seconds "$steadySkipSeconds" | Set-Content $steadyAnalysisPath
+        } else {
+            & dotnet $player --analyze-tone --wav $captureWav --frequency "$ToneFrequency" --window-ms 20 --skip-seconds "$steadySkipSeconds" | Set-Content $steadyAnalysisPath
+        }
+        $toneSteadyExit = $LASTEXITCODE
+        if (Test-Path $steadyAnalysisPath) {
+            try { $toneSteadyReport = Get-Content $steadyAnalysisPath -Raw | ConvertFrom-Json } catch {}
+        }
+    }
 }
+$toneStartupDisposition = if ($Signal -ne 'tone') {
+    [ordered]@{ disposition = 'NOT-APPLICABLE' }
+} elseif ($ToneAnalysisSkipSeconds -eq 0 -or $AllowInitialSilenceFrames -gt 0) {
+    Get-ToneStartupDisposition -ToneAnalysis $toneReport -SteadyToneAnalysis $toneSteadyReport `
+        -AllowInitialSilenceFrames $AllowInitialSilenceFrames
+} elseif ($toneExit -eq 0) {
+    [ordered]@{ disposition = 'PASS-STARTUP-EXCLUDED' }
+} else {
+    [ordered]@{ disposition = 'FAIL'; reason = 'tone_analysis_failed' }
+}
+$toneQualificationOutcome = if ([string]$toneStartupDisposition.disposition -like 'PASS*') { 'PASS' }
+    elseif ($toneStartupDisposition.disposition -eq 'INCONCLUSIVE') { 'INCONCLUSIVE' }
+    else { 'FAIL' }
 
-$play.WaitForExit(15000) | Out-Null
-if (!$play.HasExited) { Stop-Process -Id $play.Id -Force }
+if ($null -ne $play) {
+    $play.WaitForExit(15000) | Out-Null
+    if (!$play.HasExited) { Stop-Process -Id $play.Id -Force }
+}
+$externalPlaybackStillRunningAfterCapture = if ($ExternalPlaybackProcessId -gt 0) {
+    $null -ne (Get-Process -Id $ExternalPlaybackProcessId -ErrorAction SilentlyContinue)
+} else { $null }
 $sourceHid.WaitForExit(15000) | Out-Null
 $sinkHid.WaitForExit(15000) | Out-Null
 if (!$sourceHid.HasExited) { Stop-Process -Id $sourceHid.Id -Force }
@@ -410,7 +481,13 @@ $sinkStartupUnderflow = if ($null -ne $sinkWindowCounters -and $null -ne $sinkSt
         -SessionResetSilenceEvents $audioStartupDiagnosticsWindow.sessionResetSilenceEvents `
         -PrefillWaitEvents $audioStartupDiagnosticsWindow.prefillWaitEvents `
         -SessionResetSilenceAtStart $audioStartupDiagnosticsWindow.sessionResetSilenceAtStart `
-        -CallbackFrames $audioStartupDiagnosticsWindow.callbackFrames
+        -CallbackFrames $audioStartupDiagnosticsWindow.callbackFrames `
+        -PrefillWaitOffsetFromStartMilliseconds $audioStartupDiagnosticsWindow.prefillWaitOffsetFromStartMilliseconds `
+        -SessionResetSilenceOffsetFromStartMilliseconds $audioStartupDiagnosticsWindow.sessionResetSilenceOffsetFromStartMilliseconds `
+        -CounterWindowStartAgeMilliseconds $sinkWindow.startBoundaryAgeMilliseconds `
+        -CounterWindowEndAgeMilliseconds $sinkWindow.endBoundaryAgeMilliseconds `
+        -CaptureDurationMilliseconds (([DateTimeOffset]$captureReport.streamStoppedUtc - `
+            [DateTimeOffset]$captureReport.streamStartedUtc).TotalMilliseconds)
 } elseif ($null -ne $sinkWindowCounters -and $null -ne $sinkSteadyCounters -and
     (!$CaptureAudioDiagnostics -or $audioStartupDiagnosticsOutcome -eq 'NOT-SUPPORTED')) {
     Get-FirmwareStartupUnderflowDisposition $sinkWindowCounters.rxUsbUnderflow $sinkSteadyCounters.rxUsbUnderflow
@@ -429,15 +506,17 @@ $sourceClean = $null -ne $sourceWindowCounters -and $sourceWindow.outcome -eq 'P
     $sourceWindowCounters.txSendErrors -eq 0 -and $sourceWindowCounters.txSendWouldBlock -eq 0 -and
     $sourceWindowCounters.txSendNoBuffer -eq 0 -and $sourceWindowCounters.txSendOtherErrors -eq 0 -and
     $sourceWindowCounters.txPeerJoinEvents -eq 0 -and $sourceWindowCounters.txPeerLeaveEvents -eq 0
-$sinkClean = $null -ne $sinkWindowCounters -and $sinkWindow.outcome -eq 'PASS' -and
+$sinkPacketCountersClean = $null -ne $sinkWindowCounters -and $sinkWindow.outcome -eq 'PASS' -and
     $sinkStatus.outcome -eq 'PASS' -and $sinkStatus.role -eq 'sink' -and $sinkStatus.reportVersion -eq 2 -and
     $sinkWindowCounters.rxDatagrams -gt 0 -and $sinkWindowCounters.rxAccepted -gt 0 -and
     $sinkWindowCounters.rxBadDatagrams -eq 0 -and $sinkWindowCounters.rxMissingPackets -eq 0 -and
-    $sinkStartupUnderflow.disposition -in @('NOT-OBSERVED','ACCEPTED-STARTUP-EVENT','ACCEPTED-STARTUP-PREFILL','ACCEPTED-STARTUP-RESET-PREFILL','ACCEPTED-STARTUP-RESET-SILENCE') -and $sinkWindowCounters.rxRingDropped -eq 0 -and
+    $sinkWindowCounters.rxRingDropped -eq 0 -and
     $sinkWindowCounters.rxFuturePackets -eq 0 -and $sinkWindowCounters.rxStalePackets -eq 0 -and
     $sinkWindowCounters.rxDuplicatePackets -eq 0 -and $sinkWindowCounters.rxFrameDiscontinuities -eq 0 -and
     $sinkWindowCounters.rxSequenceResyncs -eq 0 -and $sinkWindowCounters.rxSessionResets -eq 0
-$signalPass = if ($Signal -eq 'tone') { $toneExit -eq 0 } else {
+$sinkStartupAccepted = $sinkStartupUnderflow.disposition -in @('NOT-OBSERVED','ACCEPTED-STARTUP-EVENT','ACCEPTED-STARTUP-PREFILL','ACCEPTED-STARTUP-RESET-PREFILL','ACCEPTED-STARTUP-RESET-SILENCE')
+$sinkClean = $sinkPacketCountersClean -and $sinkStartupAccepted
+$signalPass = if ($Signal -eq 'tone') { $toneQualificationOutcome -eq 'PASS' } else {
     $captureReport.sequenceOracle.outcome -eq 'PASS' -and
         ($captureReport.strictOutcome -eq 'PASS' -or
             $startupDiscontinuityDisposition -eq 'ACCEPTED-STARTUP-EVENT')
@@ -473,11 +552,17 @@ $steadyStateOutcome = if ($sourceSteadyClean -and $sinkSteadyClean -and $hostCon
 }
 $outcome = if ($null -eq $captureExitCode) {
     'INCONCLUSIVE'
-} elseif (!$captureAccepted -or !$signalPass -or !$sourceClean -or !$sinkClean) {
+} elseif ($ExternalPlaybackProcessId -gt 0 -and
+    (!$externalPlaybackRunningAtCaptureStart -or !$externalPlaybackStillRunningAfterCapture)) {
+    'INCONCLUSIVE'
+} elseif (!$captureAccepted -or !$signalPass -or !$sourceClean -or !$sinkPacketCountersClean -or
+    $sinkStartupUnderflow.disposition -eq 'FAIL') {
     'FAIL'
 } elseif ($wifiDiagnosticsOutcome -eq 'FAIL') {
     'FAIL'
 } elseif ($wifiDiagnosticsOutcome -eq 'INCONCLUSIVE') {
+    'INCONCLUSIVE'
+} elseif ($sinkStartupUnderflow.disposition -eq 'INCONCLUSIVE') {
     'INCONCLUSIVE'
 } elseif ($resolvedCaptureImplementation -eq 'direct-client' -and $hostContinuityClean) {
     'PASS'
@@ -522,9 +607,14 @@ $receipt = [ordered]@{
     sinkWifiDiagnosticsFeatureCandidateCount = $diagnosticSinkRoots.Count
     usbRootIdsOmitted = $true
     signal = $Signal
-    sourceSignal = if ($Signal -eq 'tone') { "997 Hz, $([math]::Round($Amplitude * 100, 1))% peak, diagnostic signal; not for speaker monitoring" } else { 'Full-range PR28-compatible 24-bit frame index plus CRC-8 diagnostic; DO-NOT-MONITOR audibly' }
+    sourceSignal = if ($Signal -eq 'tone') { "$ToneFrequency Hz, $([math]::Round($Amplitude * 100, 1))% peak, diagnostic signal; not for speaker monitoring" } else { 'Full-range PR28-compatible 24-bit frame index plus CRC-8 diagnostic; DO-NOT-MONITOR audibly' }
+    toneFrequencyHz = if ($Signal -eq 'tone') { $ToneFrequency } else { $null }
+    toneAnalysisSkipSeconds = if ($Signal -eq 'tone') { $ToneAnalysisSkipSeconds } else { $null }
     sourceAmplitudePeak = if ($Signal -eq 'tone') { $Amplitude } else { $null }
-    sourcePlaybackDurationSeconds = $toneSeconds
+    sourcePlaybackDurationSeconds = if ($ExternalPlaybackProcessId -gt 0) { $null } else { $toneSeconds }
+    externalPlaybackProcessId = if ($ExternalPlaybackProcessId -gt 0) { $ExternalPlaybackProcessId } else { $null }
+    externalPlaybackRunningAtCaptureStart = $externalPlaybackRunningAtCaptureStart
+    externalPlaybackStillRunningAfterCapture = $externalPlaybackStillRunningAfterCapture
     captureExitCode = $captureExitCode
     captureProcessExited = [bool]$captureProcessExited
     captureRecordingDisposition = $captureReport.recordingDisposition
@@ -538,10 +628,24 @@ $receipt = [ordered]@{
     }
     hostContinuityClean = $hostContinuityClean
     hostContinuityFailures = $hostContinuityFailures
+    hostCapturedFrames = $captureReport.capturedFrames
+    hostDevicePositionDiscontinuityCount = $captureReport.devicePositionDiscontinuityCount
+    hostDevicePositionGapFrames = $captureReport.devicePositionGapFrames
+    hostDevicePositionOverlapFrames = $captureReport.devicePositionOverlapFrames
+    hostSilentPacketCount = $captureReport.silentPacketCount
+    hostDiscontinuityPacketCount = $captureReport.discontinuityPacketCount
+    hostTimestampErrorPacketCount = $captureReport.timestampErrorPacketCount
+    hostBufferErrorCount = $captureReport.bufferErrorCount
+    hostEventTimeoutCount = $captureReport.eventTimeoutCount
+    hostServiceDeadlineMissCount = $captureReport.hostServiceDeadlineMissCount
     captureImplementation = $resolvedCaptureImplementation
     hostContinuityMeasurement = if ($resolvedCaptureImplementation -eq 'direct-client') { 'Direct WASAPI device-position and buffer accounting' } else { 'NOT-MEASURED: NAudio shared event path exposes no device-position continuity counter' }
     toneExitCode = $toneExit
     toneAnalysis = $toneReport
+    toneSteadyExitCode = $toneSteadyExit
+    toneSteadyAnalysis = $toneSteadyReport
+    toneStartupDisposition = $toneStartupDisposition
+    toneQualificationOutcome = $toneQualificationOutcome
     sourceHid = $sourceStatus
     sinkHid = $sinkStatus
     sourceFeatureProbe = $sourceFeatureStatus
@@ -575,6 +679,7 @@ $receipt = [ordered]@{
         }
     }
     sourceCountersClean = [bool]$sourceClean
+    sinkPacketCountersClean = [bool]$sinkPacketCountersClean
     sinkCountersClean = [bool]$sinkClean
     captureOutput = [IO.Path]::GetFileName($captureWav)
 }

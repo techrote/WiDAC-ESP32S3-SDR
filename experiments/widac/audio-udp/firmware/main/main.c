@@ -175,9 +175,9 @@ typedef struct {
     uint32_t last_session_reset_silence_uptime_ms;
     uint16_t target_frames;
     uint16_t callback_frames;
-    uint16_t ring_current_frames;
-    uint16_t jitter_current_packets;
-    uint8_t reserved[4];
+    uint16_t stream_start_available_frames;
+    int16_t stream_start_correction_ppm;
+    uint32_t stream_prefill_trimmed_frames;
 } __attribute__((packed)) widac_audio_startup_diagnostics_report_t;
 
 _Static_assert(sizeof(widac_audio_startup_diagnostics_report_t) == WIDAC_REPORT_BYTES,
@@ -271,6 +271,9 @@ static _Atomic uint32_t s_rx_hard_underflow_last_uptime_ms;
 static _Atomic uint32_t s_rx_session_reset_silence_frames;
 static _Atomic uint32_t s_rx_session_reset_silence_events;
 static _Atomic uint32_t s_rx_session_reset_silence_last_uptime_ms;
+static _Atomic uint32_t s_rx_stream_prefill_trimmed_frames;
+static _Atomic uint32_t s_rx_stream_start_available_frames;
+static _Atomic int32_t s_rx_stream_start_correction_ppm;
 static _Atomic uint32_t s_rx_last_underflow_uptime_ms;
 static _Atomic uint32_t s_rx_last_underflow_available_frames;
 static _Atomic uint32_t s_rx_last_underflow_callback_frames;
@@ -466,24 +469,40 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
         return ESP_OK;
     }
     const uint32_t stream_generation = atomic_load_explicit(&s_rx_stream_generation, memory_order_acquire);
-    if (stream_generation != atomic_load_explicit(&s_rx_asrc_stream_generation, memory_order_relaxed)) {
-        /* A new USB capture session may use the fresh rolling prefill built while idle. */
-        portENTER_CRITICAL(&s_rx_ring_lock);
-        memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
-        portEXIT_CRITICAL(&s_rx_ring_lock);
-        atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
-        atomic_store_explicit(&s_rx_asrc_stream_generation, stream_generation, memory_order_release);
-    }
     uint32_t underflow = 0;
     uint32_t available_frames;
     uint32_t remaining_frames;
+    uint32_t stream_prefill_trimmed_frames = 0;
+    bool stream_generation_changed = false;
     portENTER_CRITICAL(&s_rx_ring_lock);
+    if (stream_generation != atomic_load_explicit(&s_rx_asrc_stream_generation,
+                                                   memory_order_relaxed)) {
+        /* Keep the active ASRC target, not the larger idle-only reserve. Otherwise the
+         * first callbacks chase that reserve at an accelerated ratio, shifting pitch.
+         * Trim, reset and the first ASRC read share one lock so an arriving packet cannot
+         * alter the measured start occupancy between those operations. */
+        const uint32_t before_trim_frames = widac_frame_ring_used(&s_rx_ring);
+        widac_frame_ring_keep_latest(&s_rx_ring, WIDAC_RX_ASRC_TARGET_FRAMES);
+        const uint32_t after_trim_frames = widac_frame_ring_used(&s_rx_ring);
+        stream_prefill_trimmed_frames = before_trim_frames - after_trim_frames;
+        stream_generation_changed = true;
+        memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
+        atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
+        atomic_store_explicit(&s_rx_asrc_stream_generation, stream_generation, memory_order_release);
+    }
     available_frames = widac_frame_ring_used(&s_rx_ring);
     const bool waiting_for_asrc_prefill = !s_rx_asrc.primed &&
         available_frames < WIDAC_RX_ASRC_TARGET_FRAMES;
     const uint32_t delivered = widac_frame_ring_read_asrc(&s_rx_ring, &s_rx_asrc,
         (int16_t *)buffer, frames, WIDAC_RX_ASRC_TARGET_FRAMES, &underflow);
     remaining_frames = widac_frame_ring_used(&s_rx_ring);
+    if (stream_generation_changed) {
+        add_counter(&s_rx_stream_prefill_trimmed_frames, stream_prefill_trimmed_frames);
+        atomic_store_explicit(&s_rx_stream_start_available_frames, available_frames,
+                              memory_order_relaxed);
+        atomic_store_explicit(&s_rx_stream_start_correction_ppm, s_rx_asrc.correction_ppm,
+                              memory_order_relaxed);
+    }
     portEXIT_CRITICAL(&s_rx_ring_lock);
     record_rx_ring_level(remaining_frames);
     atomic_store_explicit(&s_asrc_correction_ppm, s_rx_asrc.correction_ppm, memory_order_relaxed);
@@ -1185,7 +1204,7 @@ static widac_audio_diagnostics_report_t make_audio_diagnostics_report(void)
 static widac_audio_startup_diagnostics_report_t make_audio_startup_diagnostics_report(void)
 {
     widac_audio_startup_diagnostics_report_t report = {0};
-    report.version = 2;
+    report.version = 3;
     report.role = WIDAC_ROLE_TX ? 1 : 2;
     report.uptime_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
 #if !WIDAC_ROLE_TX
@@ -1210,13 +1229,15 @@ static widac_audio_startup_diagnostics_report_t make_audio_startup_diagnostics_r
     report.target_frames = (uint16_t)WIDAC_RX_ASRC_TARGET_FRAMES;
     report.callback_frames = (uint16_t)(48u * CONFIG_UAC_MIC_INTERVAL_MS);
     portENTER_CRITICAL(&s_rx_ring_lock);
-    report.ring_current_frames = clamp_u16(widac_frame_ring_used(&s_rx_ring));
+    report.stream_prefill_trimmed_frames = atomic_load_explicit(
+        &s_rx_stream_prefill_trimmed_frames, memory_order_relaxed);
+    report.stream_start_available_frames = clamp_u16(atomic_load_explicit(
+        &s_rx_stream_start_available_frames, memory_order_relaxed));
+    report.stream_start_correction_ppm = (int16_t)atomic_load_explicit(
+        &s_rx_stream_start_correction_ppm, memory_order_relaxed);
     if (atomic_load_explicit(&s_rx_stream_active, memory_order_relaxed)) report.flags |= 1u;
     if (s_rx_asrc.primed) report.flags |= 2u;
     portEXIT_CRITICAL(&s_rx_ring_lock);
-    portENTER_CRITICAL(&s_jitter_lock);
-    report.jitter_current_packets = clamp_u16(s_jitter.queued);
-    portEXIT_CRITICAL(&s_jitter_lock);
 #endif
     return report;
 }

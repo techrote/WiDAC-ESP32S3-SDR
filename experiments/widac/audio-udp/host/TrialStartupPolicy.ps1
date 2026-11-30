@@ -91,6 +91,7 @@ function Get-AudioStartupDiagnosticsWindow {
                     UptimeMs = [UInt32]$row.uptimeMs
                     PrefillWaitFrames = [UInt32]$row.prefillWaitFrames
                     PrefillWaitEvents = [UInt32]$row.prefillWaitEvents
+                    LastPrefillUptimeMs = [UInt32]$row.lastPrefillUptimeMs
                     HardUnderflowFrames = [UInt32]$row.hardUnderflowFrames
                     HardUnderflowEvents = [UInt32]$row.hardUnderflowEvents
                     SessionResetSilenceFrames = [UInt32]$row.sessionResetSilenceFrames
@@ -144,16 +145,34 @@ function Get-AudioStartupDiagnosticsWindow {
         $end.CallbackFrames -eq 480
     $versionMatches = $start.ReportVersion -eq 2 -and $end.ReportVersion -eq 2
 
+    $prefillEventSample = $null
     $resetEventSample = $null
     $previous = $start
     foreach ($row in $windowRows) {
         if ($row.ObservedUtc -le $start.ObservedUtc) { continue }
+        $newPrefillEvents = Get-WrapSafeUInt32Delta $previous.PrefillWaitEvents $row.PrefillWaitEvents
+        if ($newPrefillEvents -gt 0) {
+            $prefillEventSample = $row
+        }
         $newResetEvents = Get-WrapSafeUInt32Delta $previous.SessionResetSilenceEvents $row.SessionResetSilenceEvents
         if ($newResetEvents -gt 0) {
             $resetEventSample = $row
-            break
         }
         $previous = $row
+    }
+    $prefillWaitOffsetMs = $null
+    if ($prefillEvents -eq 1 -and $null -ne $prefillEventSample) {
+        $modulus = [UInt64]4294967296
+        $elapsedBeforeStartMs = [UInt64][math]::Max(0, [math]::Round(
+            ($StartUtc - $start.ObservedUtc).TotalMilliseconds))
+        $estimatedStartUptime = ([UInt64]$start.UptimeMs + $elapsedBeforeStartMs) % $modulus
+        $forwardOffset = Get-WrapSafeUInt32Delta $estimatedStartUptime `
+            $prefillEventSample.LastPrefillUptimeMs
+        if ($forwardOffset -le [UInt64]2147483647) {
+            $prefillWaitOffsetMs = [double]$forwardOffset
+        } else {
+            $prefillWaitOffsetMs = -[double]($modulus - $forwardOffset)
+        }
     }
     $resetSilenceOffsetMs = $null
     $resetSilenceAtStart = $false
@@ -202,6 +221,7 @@ function Get-AudioStartupDiagnosticsWindow {
         callbackFrames = $end.CallbackFrames
         prefillWaitFrames = $prefillFrames
         prefillWaitEvents = $prefillEvents
+        prefillWaitOffsetFromStartMilliseconds = $prefillWaitOffsetMs
         hardUnderflowFrames = $hardFrames
         hardUnderflowEvents = $hardEvents
         sessionResetSilenceFrames = $resetSilenceFrames
@@ -224,7 +244,13 @@ function Get-FirmwareStartupPrefillDisposition {
         [UInt64]$SessionResetSilenceEvents = 0,
         [UInt64]$PrefillWaitEvents = 0,
         [bool]$SessionResetSilenceAtStart = $false,
-        [UInt64]$CallbackFrames = 480
+        [UInt64]$CallbackFrames = 480,
+        [double]$PrefillWaitOffsetFromStartMilliseconds = [double]::NaN,
+        [double]$SessionResetSilenceOffsetFromStartMilliseconds = [double]::NaN,
+        [double]$CounterWindowStartAgeMilliseconds = [double]::NaN,
+        [double]$CounterWindowEndAgeMilliseconds = [double]::NaN,
+        [double]$CaptureDurationMilliseconds = [double]::NaN,
+        [ValidateRange(0, 1000)][double]$CounterBoundaryGuardMilliseconds = 20
     )
 
     if ($FullWindowFrames -eq 0 -and $SteadyStateFrames -eq 0 -and
@@ -242,8 +268,60 @@ function Get-FirmwareStartupPrefillDisposition {
         }
     }
 
-    $countersConsistent = ($PrefillWaitFrames + $HardUnderflowFrames +
-        $SessionResetSilenceFrames) -eq $FullWindowFrames
+    $expectedCounterFrames = $PrefillWaitFrames + $HardUnderflowFrames +
+        $SessionResetSilenceFrames
+    $counterBoundaryAmbiguous = $false
+    $prefillIncludedInCounterWindow = $PrefillWaitFrames -gt 0
+    $resetSilenceIncludedInCounterWindow = $SessionResetSilenceFrames -gt 0
+    $counterBoundsAvailable = ![double]::IsNaN($CounterWindowStartAgeMilliseconds) -and
+        ![double]::IsNaN($CounterWindowEndAgeMilliseconds) -and
+        ![double]::IsNaN($CaptureDurationMilliseconds)
+    if ($counterBoundsAvailable) {
+        $counterStartOffsetMs = -$CounterWindowStartAgeMilliseconds
+        $counterEndOffsetMs = $CaptureDurationMilliseconds + $CounterWindowEndAgeMilliseconds
+        # Provisional guard only: report-6 and report-3 host timestamps bracket different sides
+        # of blocking HID operations. No hard absolute skew bound is currently calibrated.
+        $boundaryMarginMs = $CounterBoundaryGuardMilliseconds
+        $prefillIncludedInCounterWindow = $false
+        $resetSilenceIncludedInCounterWindow = $false
+
+        if ($PrefillWaitFrames -gt 0) {
+            if ($PrefillWaitEvents -eq 1 -and
+                ![double]::IsNaN($PrefillWaitOffsetFromStartMilliseconds)) {
+                $prefillOffset = $PrefillWaitOffsetFromStartMilliseconds
+                if ([math]::Abs($prefillOffset - $counterStartOffsetMs) -le $boundaryMarginMs -or
+                    [math]::Abs($prefillOffset - $counterEndOffsetMs) -le $boundaryMarginMs) {
+                    $counterBoundaryAmbiguous = $true
+                } else {
+                    $prefillIncludedInCounterWindow = $prefillOffset -gt $counterStartOffsetMs -and
+                        $prefillOffset -lt $counterEndOffsetMs
+                }
+            } elseif ($PrefillWaitEvents -gt 1 -and
+                ($PrefillWaitFrames + $HardUnderflowFrames + $SessionResetSilenceFrames) -ne $FullWindowFrames) {
+                $counterBoundaryAmbiguous = $true
+            }
+        }
+        if ($SessionResetSilenceFrames -gt 0) {
+            if ($SessionResetSilenceEvents -eq 1 -and
+                ![double]::IsNaN($SessionResetSilenceOffsetFromStartMilliseconds)) {
+                $resetOffset = $SessionResetSilenceOffsetFromStartMilliseconds
+                if ([math]::Abs($resetOffset - $counterStartOffsetMs) -le $boundaryMarginMs -or
+                    [math]::Abs($resetOffset - $counterEndOffsetMs) -le $boundaryMarginMs) {
+                    $counterBoundaryAmbiguous = $true
+                } else {
+                    $resetSilenceIncludedInCounterWindow = $resetOffset -gt $counterStartOffsetMs -and
+                        $resetOffset -lt $counterEndOffsetMs
+                }
+            } elseif ($SessionResetSilenceEvents -gt 1 -and
+                ($PrefillWaitFrames + $HardUnderflowFrames + $SessionResetSilenceFrames) -ne $FullWindowFrames) {
+                $counterBoundaryAmbiguous = $true
+            }
+        }
+        $expectedCounterFrames = $HardUnderflowFrames
+        if ($prefillIncludedInCounterWindow) { $expectedCounterFrames += $PrefillWaitFrames }
+        if ($resetSilenceIncludedInCounterWindow) { $expectedCounterFrames += $SessionResetSilenceFrames }
+    }
+    $countersConsistent = $expectedCounterFrames -eq $FullWindowFrames
     $prefillValid = $PrefillWaitFrames -le $TargetFrames -and
         (($PrefillWaitFrames -eq 0 -and $PrefillWaitEvents -eq 0) -or
          ($PrefillWaitFrames -gt 0 -and $PrefillWaitEvents -ge 1 -and $PrefillWaitEvents -le 2))
@@ -254,7 +332,8 @@ function Get-FirmwareStartupPrefillDisposition {
         $TargetFrames -eq 960 -and $CallbackFrames -eq 480 -and $prefillValid -and
         $resetSilenceValid -and $countersConsistent -and
         $FullWindowFrames -le ($TargetFrames + $CallbackFrames)
-    $disposition = if (!$startupPrefillOnly) { 'FAIL' }
+    $disposition = if ($counterBoundaryAmbiguous) { 'INCONCLUSIVE' }
+        elseif (!$startupPrefillOnly) { 'FAIL' }
         elseif ($SessionResetSilenceFrames -gt 0 -and $PrefillWaitFrames -gt 0) { 'ACCEPTED-STARTUP-RESET-PREFILL' }
         elseif ($SessionResetSilenceFrames -gt 0) { 'ACCEPTED-STARTUP-RESET-SILENCE' }
         elseif ($PrefillWaitFrames -gt 0) { 'ACCEPTED-STARTUP-PREFILL' }
@@ -271,7 +350,96 @@ function Get-FirmwareStartupPrefillDisposition {
         targetFrames = $TargetFrames
         prefillAllowanceFrames = 960
         resetSilenceAllowanceFrames = $CallbackFrames
+        expectedCounterWindowFrames = $expectedCounterFrames
         countersConsistent = [bool]$countersConsistent
+        counterBoundaryAmbiguous = [bool]$counterBoundaryAmbiguous
+        counterBoundaryGuardMilliseconds = if ($counterBoundsAvailable) { $CounterBoundaryGuardMilliseconds } else { $null }
+        counterTimestampUncertainty = if ($counterBoundsAvailable) { 'PROVISIONAL_NOT_HARD_BOUND' } else { $null }
+        counterWindowStartAgeMilliseconds = if ($counterBoundsAvailable) { $CounterWindowStartAgeMilliseconds } else { $null }
+        counterWindowEndAgeMilliseconds = if ($counterBoundsAvailable) { $CounterWindowEndAgeMilliseconds } else { $null }
+        prefillWaitOffsetFromStartMilliseconds = if (![double]::IsNaN($PrefillWaitOffsetFromStartMilliseconds)) { $PrefillWaitOffsetFromStartMilliseconds } else { $null }
+        prefillIncludedInCounterWindow = [bool]$prefillIncludedInCounterWindow
+        sessionResetSilenceOffsetFromStartMilliseconds = if (![double]::IsNaN($SessionResetSilenceOffsetFromStartMilliseconds)) { $SessionResetSilenceOffsetFromStartMilliseconds } else { $null }
+        sessionResetSilenceIncludedInCounterWindow = [bool]$resetSilenceIncludedInCounterWindow
         resetSilenceAtStart = [bool]$SessionResetSilenceAtStart
+    }
+}
+
+function Get-ToneStartupDisposition {
+    param(
+        [Parameter(Mandatory = $true)][AllowNull()][object]$ToneAnalysis,
+        [object]$SteadyToneAnalysis = $null,
+        [int]$AllowInitialSilenceFrames = 0
+    )
+    if ($null -eq $ToneAnalysis -or $ToneAnalysis.firstCaptureFrames -ne 960 -or
+        $ToneAnalysis.startupCaptureProbeFrames -ne 1440 -or
+        $ToneAnalysis.startupCaptureFrames -ne 1440 -or
+        $null -eq $ToneAnalysis.firstCaptureWindowRms -or
+        $null -eq $ToneAnalysis.firstCaptureRequestedToneRms -or
+        $null -eq $ToneAnalysis.medianToneWindowRms -or
+        $ToneAnalysis.firstCapturedWindowFrames -ne 480 -or
+        $ToneAnalysis.secondCapturedWindowFrames -ne 480 -or
+        $ToneAnalysis.thirdCapturedWindowFrames -ne 480 -or
+        $null -eq $ToneAnalysis.firstCapturedWindowRms -or
+        $null -eq $ToneAnalysis.firstCapturedWindowMaximumAbsoluteSample -or
+        $null -eq $ToneAnalysis.firstCapturedWindowRequestedToneRms -or
+        $null -eq $ToneAnalysis.secondCapturedWindowRms -or
+        $null -eq $ToneAnalysis.secondCapturedWindowMaximumAbsoluteSample -or
+        $null -eq $ToneAnalysis.secondCapturedWindowRequestedToneRms -or
+        $null -eq $ToneAnalysis.thirdCapturedWindowRms -or
+        $null -eq $ToneAnalysis.thirdCapturedWindowRequestedToneRms -or
+        $null -eq $ToneAnalysis.thirdCapturedWindowMaximumAbsoluteSample) {
+        return [ordered]@{ disposition = 'INCONCLUSIVE'; reason = 'first_capture_tone_measurement_missing' }
+    }
+    if ($ToneAnalysis.outcome -eq 'PASS' -and $ToneAnalysis.firstCaptureWindowRms -ge 50 -and
+        $ToneAnalysis.firstCaptureRequestedToneRms -ge ($ToneAnalysis.medianToneWindowRms * 0.92)) {
+        return [ordered]@{
+            disposition = 'PASS-FIRST-WINDOW-CURRENT-TONE'
+            firstCaptureFrames = 960
+            firstCaptureWindowRms = $ToneAnalysis.firstCaptureWindowRms
+            firstCaptureRequestedToneRms = $ToneAnalysis.firstCaptureRequestedToneRms
+            medianToneWindowRms = $ToneAnalysis.medianToneWindowRms
+        }
+    }
+
+    $firstTenMsCaptureIsSilent = $ToneAnalysis.firstCapturedWindowFrames -eq 480 -and
+        $ToneAnalysis.firstCapturedWindowMaximumAbsoluteSample -eq 0
+    $secondTenMsCaptureIsSilent = $ToneAnalysis.secondCapturedWindowFrames -eq 480 -and
+        $ToneAnalysis.secondCapturedWindowMaximumAbsoluteSample -eq 0
+    $secondTenMsCaptureIsCurrentTone = $ToneAnalysis.secondCapturedWindowFrames -eq 480 -and
+        $ToneAnalysis.secondCapturedWindowRms -ge 50 -and
+        $ToneAnalysis.secondCapturedWindowRequestedToneRms -ge ($ToneAnalysis.medianToneWindowRms * 0.92)
+    $onlyFirstTwentyMsAttenuated = $ToneAnalysis.attenuatedWindows -eq 1 -and
+        @($ToneAnalysis.attenuatedWindowRuns).Count -eq 1 -and
+        $ToneAnalysis.attenuatedWindowRuns[0].startFrame -eq 0 -and
+        $ToneAnalysis.attenuatedWindowRuns[0].endFrameExclusive -eq 960 -and
+        $ToneAnalysis.attenuatedWindowRuns[0].windowCount -eq 1
+    $singleInitialSilentCaptureSlice = $firstTenMsCaptureIsSilent -and $secondTenMsCaptureIsCurrentTone -and
+        $onlyFirstTwentyMsAttenuated
+    if ($AllowInitialSilenceFrames -eq 480 -and $singleInitialSilentCaptureSlice -and
+        $null -ne $SteadyToneAnalysis -and $SteadyToneAnalysis.outcome -eq 'PASS') {
+        return [ordered]@{
+            disposition = 'PASS-WITH-FIRST-10MS-CAPTURE-SILENCE-EXCEPTION'
+            firstCapturedWindowFrames = 480
+            firstCapturedWindowRms = $ToneAnalysis.firstCapturedWindowRms
+            firstCapturedWindowMaximumAbsoluteSample = $ToneAnalysis.firstCapturedWindowMaximumAbsoluteSample
+            secondCapturedWindowRms = $ToneAnalysis.secondCapturedWindowRms
+            secondCapturedWindowRequestedToneRms = $ToneAnalysis.secondCapturedWindowRequestedToneRms
+            steadyAnalysisOutcome = $SteadyToneAnalysis.outcome
+        }
+    }
+    [ordered]@{
+        disposition = 'FAIL'
+        reason = if ($firstTenMsCaptureIsSilent -and $secondTenMsCaptureIsSilent) {
+            'two_initial_10ms_capture_slices_are_silent_and_exceed_the_declared_single_slice_exception'
+        } elseif ($firstTenMsCaptureIsSilent) {
+            'initial_silence_exceeds_the_single_10ms_capture_slice_exception_or_steady_audio_failed'
+        } else {
+            'first_capture_interval_not_the_current_tone'
+        }
+        firstCaptureFrames = 960
+        firstCaptureWindowRms = $ToneAnalysis.firstCaptureWindowRms
+        firstCaptureRequestedToneRms = $ToneAnalysis.firstCaptureRequestedToneRms
+        medianToneWindowRms = $ToneAnalysis.medianToneWindowRms
     }
 }

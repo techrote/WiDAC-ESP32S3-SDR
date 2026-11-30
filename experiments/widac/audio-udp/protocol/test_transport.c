@@ -229,7 +229,7 @@ static void test_keep_latest(void) {
     assert(widac_frame_ring_used(&ring)==0u);
 }
 
-static void test_asrc_startup_prefill(void) {
+static void test_asrc_stream_start_trims_idle_reserve(void) {
     widac_frame_ring_t ring;
     widac_asrc_t asrc={.primed=true,.phase_q16=12345,.integral_error=37,.correction_ppm=120};
     int16_t input[1920u*2u], output[480u*2u];
@@ -240,21 +240,23 @@ static void test_asrc_startup_prefill(void) {
         input[2u*i+1u]=(int16_t)-(int32_t)(i+1u);
     }
     assert(widac_frame_ring_write(&ring,input,1920u)==1920u);
-    widac_frame_ring_keep_latest(&ring,1920u);
-    assert(widac_frame_ring_used(&ring)==1920u);
-    /* USB capture restart resets ASRC state but must preserve fresh rolling PCM. */
+    /* Idle retains 40 ms, but active ASRC targets 20 ms. Discard stale backlog. */
+    widac_frame_ring_keep_latest(&ring,960u);
+    assert(widac_frame_ring_used(&ring)==960u);
+    /* A new USB capture session starts at the target, so it needs no catch-up ratio. */
     memset(&asrc,0,sizeof(asrc));
     assert(widac_frame_ring_read_asrc(&ring,&asrc,output,480u,960u,&underflow)==480u);
-    assert(underflow==0u);
-    assert(widac_frame_ring_used(&ring)==1440u);
+    assert(underflow==0u&&asrc.correction_ppm==0);
+    assert(widac_frame_ring_used(&ring)==480u);
+    assert(memcmp(output,&input[960u*2u],480u*2u*sizeof(int16_t))==0);
     assert(widac_frame_ring_write(&ring,&input[1920u*2u-480u*2u],480u)==480u);
     assert(widac_frame_ring_read_asrc(&ring,&asrc,output,480u,960u,&underflow)==480u);
-    assert(underflow==0u);
+    assert(underflow==0u&&asrc.correction_ppm==0);
 }
 
 int main(void) {
     test_wire(); test_jitter(); test_ring(); test_asrc_drift(); test_keep_latest();
-    test_asrc_startup_prefill();
+    test_asrc_stream_start_trims_idle_reserve();
     puts("WiDAC wire/jitter/frame-ring tests PASS");
     return 0;
 }
