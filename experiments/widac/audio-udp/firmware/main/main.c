@@ -180,10 +180,9 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     const uint32_t previous_ms = atomic_exchange_explicit(&s_last_rx_capture_ms, now_ms,
                                                            memory_order_acq_rel);
     if (previous_ms != 0 && now_ms - previous_ms > 100u) {
-        portENTER_CRITICAL(&s_rx_ring_lock);
-        widac_frame_ring_discard_queued(&s_rx_ring);
-        portEXIT_CRITICAL(&s_rx_ring_lock);
+        /* Capture inactivity is not a network/session reset: keep the rolling fresh prefill. */
         memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
+        atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
     }
     const uint32_t generation = atomic_load_explicit(&s_rx_reset_generation, memory_order_acquire);
     if (generation != atomic_load_explicit(&s_rx_asrc_generation, memory_order_relaxed)) {

@@ -124,9 +124,18 @@ $sourceHidErr = Join-Path $EvidenceDirectory 'source-hid.stderr.txt'
 $sinkHidOut = Join-Path $EvidenceDirectory 'sink-hid.stdout.json'
 $sinkHidErr = Join-Path $EvidenceDirectory 'sink-hid.stderr.txt'
 
-function Start-DotnetProcess([string[]]$arguments, [string]$stdoutPath, [string]$stderrPath) {
+function Start-DotnetProcess([string[]]$arguments, [string]$stdoutPath, [string]$stderrPath, [switch]$Wait) {
     $quoted = @($arguments | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }) -join ' '
-    Start-Process -FilePath 'dotnet' -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+    $startParameters = @{
+        FilePath = 'dotnet'
+        ArgumentList = $quoted
+        NoNewWindow = $true
+        PassThru = $true
+        RedirectStandardOutput = $stdoutPath
+        RedirectStandardError = $stderrPath
+    }
+    if ($Wait) { $startParameters.Wait = $true }
+    Start-Process @startParameters
 }
 
 if ($Signal -eq 'tone') {
@@ -161,9 +170,11 @@ if ($CaptureMode -eq 'exclusive') {
         $captureArgs = @($capture,'--device-id',$SinkDeviceId,'--mode','shared','--format',$CaptureFormat,'--implementation','naudio','--event-sync','false','--buffer-ms',"$BufferMs",'--seconds',"$Seconds",'--output',$captureWav)
     }
 }
-$record = Start-DotnetProcess -arguments $captureArgs -stdoutPath $captureOut -stderrPath $captureErr
-$record.WaitForExit()
-$captureExit = $record.ExitCode
+$captureProcess = Start-DotnetProcess -arguments $captureArgs -stdoutPath $captureOut -stderrPath $captureErr -Wait
+$captureProcess.Refresh()
+$captureProcessExited = $captureProcess.HasExited
+$captureExitCode = $null
+if ($captureProcessExited) { $captureExitCode = $captureProcess.ExitCode }
 $captureReport = $null
 if (Test-Path $captureOut) { try { $captureReport = Get-Content $captureOut -Raw | ConvertFrom-Json } catch {} }
 $hostContinuityFailures = @()
@@ -279,7 +290,9 @@ $steadyStateOutcome = if ($sourceSteadyClean -and $sinkSteadyClean -and $hostCon
 } else {
     'FAIL'
 }
-$outcome = if ($captureExit -ne 0 -or !$signalPass -or !$sourceClean -or !$sinkClean) {
+$outcome = if ($null -eq $captureExitCode) {
+    'INCONCLUSIVE'
+} elseif ($captureExitCode -ne 0 -or !$signalPass -or !$sourceClean -or !$sinkClean) {
     'FAIL'
 } elseif ($resolvedCaptureImplementation -eq 'direct-client' -and $hostContinuityClean) {
     'PASS'
@@ -313,7 +326,8 @@ $receipt = [ordered]@{
     sourceSignal = if ($Signal -eq 'tone') { "997 Hz, $([math]::Round($Amplitude * 100, 1))% peak, diagnostic signal; not for speaker monitoring" } else { 'Full-range PR28-compatible 24-bit frame index plus CRC-8 diagnostic; DO-NOT-MONITOR audibly' }
     sourceAmplitudePeak = if ($Signal -eq 'tone') { $Amplitude } else { $null }
     sourcePlaybackDurationSeconds = $toneSeconds
-    captureExitCode = $captureExit
+    captureExitCode = $captureExitCode
+    captureProcessExited = [bool]$captureProcessExited
     captureRecordingDisposition = $captureReport.recordingDisposition
     captureStrictOutcome = $captureReport.strictOutcome
     captureStrictOutcomeReasons = $captureReport.strictOutcomeReasons

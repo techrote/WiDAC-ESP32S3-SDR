@@ -231,7 +231,7 @@ static void test_keep_latest(void) {
 
 static void test_asrc_startup_prefill(void) {
     widac_frame_ring_t ring;
-    widac_asrc_t asrc={0};
+    widac_asrc_t asrc={.primed=true,.phase_q16=12345,.integral_error=37,.correction_ppm=120};
     int16_t input[1440u*2u], output[480u*2u];
     uint32_t underflow=0;
     widac_frame_ring_init(&ring);
@@ -242,6 +242,8 @@ static void test_asrc_startup_prefill(void) {
     assert(widac_frame_ring_write(&ring,input,1440u)==1440u);
     widac_frame_ring_keep_latest(&ring,960u);
     assert(widac_frame_ring_used(&ring)==960u);
+    /* USB capture restart resets ASRC state but must preserve fresh rolling PCM. */
+    memset(&asrc,0,sizeof(asrc));
     assert(widac_frame_ring_read_asrc(&ring,&asrc,output,480u,960u,&underflow)==480u);
     assert(underflow==0u);
     assert(widac_frame_ring_used(&ring)==480u);
