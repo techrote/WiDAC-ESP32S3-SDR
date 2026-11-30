@@ -1,0 +1,84 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r8-channel11-sequence-after-blankie-reset-60s-20261130",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 21817008,
+  "archiveSha256": "dd9eb415e63e72183fce74d4c9bbd773cc6abd8f903fd06748d19c2f5488952c",
+  "sourceFirmwareSha256": "4fd24750190b90ef59abc64556828c1e45ef6955b4f02395bc1e60db86f48290",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "trialOutcome": "FAIL",
+  "signalAssessment": "ORACLE-INAPPLICABLE-FAIL",
+  "files": [
+    {
+      "name": "source-sequence.wav",
+      "sizeBytes": 13440046,
+      "sha256": "8e167ee41884bf185878996c0b01cdbbca460ec7e944643c7f1dbfd1c66748d5"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 11527726,
+      "sha256": "00ee1304a441bd96737cadd6200abce5f466324258934edae0859a00e8ca6e34"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 500,
+      "sha256": "c7834172316a007269a7074eea429ac8f73b9690412e5d1e163d7f457ba0be60"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3973,
+      "sha256": "197ad7f2007222a436682e37a72c5e7964618fa7204fdf7b900332d5fc64d188"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 4933,
+      "sha256": "2127f62e8c9b837668b9a607e7f0646de676e98e6e64400a56908967590c649c"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 424572,
+      "sha256": "5de75e6c468543488b4056bb94bbbd51c5231bf46898d6e1fc0b88fd34b2cea1"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 417073,
+      "sha256": "2f82b1b6814f8f1753e16a066cee744e0dcf849db46968e93becb9f6aa52cdba"
+    },
+    {
+      "name": "source-hid.stdout.json",
+      "sizeBytes": 806,
+      "sha256": "91f1ecf27c1e43e86bdde1ab9f1b81abd4a394577cbccdfe69d27384f960b819"
+    },
+    {
+      "name": "sink-hid.stdout.json",
+      "sizeBytes": 800,
+      "sha256": "6df19e44b073f0db48b23222bc6fd84e1a3f756753f6d8d99d252e69769a0129"
+    },
+    {
+      "name": "player.stdout.json",
+      "sizeBytes": 446,
+      "sha256": "08c2af7562347a74f8952c1f13ff6617d72126b2613b27aae56b000cea7cdcc7"
+    },
+    {
+      "name": "capture.stdout.json",
+      "sizeBytes": 3975,
+      "sha256": "dc2ba4aa8a4bb7834b8e0e3d9877c61b5738e2319d4eb3ed376c5b12c4afc7e4"
+    },
+    {
+      "name": "trial-metadata-correction.json",
+      "sizeBytes": 778,
+      "sha256": "752bae220479969398f74115381a3fd21e226b62602e0f6538500fc2273611f9"
+    },
+    {
+      "name": "asrc-sequence-assessment.json",
+      "sizeBytes": 6266,
+      "sha256": "06641cdb2db6e201f2e0b543a9440a7b2377a7357ef84731a5abd2af6ac45ad1"
+    }
+  ],
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r8-channel11-sequence-after-blankie-reset-60s-20261130.zip"
+}

@@ -1,0 +1,48 @@
+{
+  "schema": "widac-paired-idle-archive-receipt-v1",
+  "evidenceId": "r8-channel11-idle-after-blankie-reset-60s-20261130",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 38527,
+  "archiveSha256": "15ffa9e3854185e76f43368e3c1d818b0292cc2e89ed3b328e528022495e6a07",
+  "outcome": "PASS",
+  "sourceFirmwareSha256": "4fd24750190b90ef59abc64556828c1e45ef6955b4f02395bc1e60db86f48290",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "files": [
+    {
+      "name": "paired-idle-receipt.json",
+      "sizeBytes": 2531,
+      "sha256": "335a6d21a5f1b12b914f7ae056fa2b68be4d7a4aab4547b4d62621b867a8ad96"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 337572,
+      "sha256": "37ce184a4cb31e501a2784da116218a6ab6a9463b0e400d922ff5d2474176823"
+    },
+    {
+      "name": "sink-summary.json",
+      "sizeBytes": 795,
+      "sha256": "74e06a2e64018ef1c2a3105b7a0923738eb6c0c35ef3d4adf939cd3d0f6b65bc"
+    },
+    {
+      "name": "sink.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 341774,
+      "sha256": "c17a7af58399bae96caee1a205623124c658a9e8699ec6f0db5905963f37493f"
+    },
+    {
+      "name": "source-summary.json",
+      "sizeBytes": 797,
+      "sha256": "183677307e0f77aab8bc45b7064343f551ca82491cce59d8f04ae111a0e3d08b"
+    },
+    {
+      "name": "source.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r8-channel11-idle-after-blankie-reset-60s-20261130.zip"
+}

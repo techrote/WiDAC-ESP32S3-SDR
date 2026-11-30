@@ -1,0 +1,84 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r8-channel11-tone-after-blankie-reset-60s-20261130",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 10597405,
+  "archiveSha256": "66d4a6c99a94ff6e2371138631c5a46edbdd2549cad6a051715630b5abfb5cad",
+  "sourceFirmwareSha256": "4fd24750190b90ef59abc64556828c1e45ef6955b4f02395bc1e60db86f48290",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "trialOutcome": "FAIL",
+  "signalAssessment": "FAIL",
+  "files": [
+    {
+      "name": "source-tone.wav",
+      "sizeBytes": 13440046,
+      "sha256": "7609fb06f3289cefc51ad9f6a8ff7845c0d91fca1a82667bf0af9e055d37d114"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 11527726,
+      "sha256": "46818b42db913177d05189cacdc6d9c5c925921fdcb121ed7061a544154c8f8b"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 462,
+      "sha256": "6edca0d5ad4d0048e1be0f1dd964aca42240310088c5d91c9c4b218b654c797a"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3371,
+      "sha256": "59987b2ce7fd6c2b9a1837636c1fe53a91bebcf01eefff66ca5b3c4d27a1b752"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 6657,
+      "sha256": "ceb06c543f0b877fd0aa9ee5e926b23e23408a0134033400ddb6561bcf4b4dda"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 424175,
+      "sha256": "d47cc18080a820541045afa4c71e7ba8e8376c97f762ebec4de343e911ea215f"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 417672,
+      "sha256": "aa41175aa8130a8d6b77b2ce9403555e5946efdb8966a73f78404e19fc3735a6"
+    },
+    {
+      "name": "source-hid.stdout.json",
+      "sizeBytes": 806,
+      "sha256": "69532d2fb6d526932347b1a4ff8c84541a61543bf068fcb989fe3bcb547b7b3f"
+    },
+    {
+      "name": "sink-hid.stdout.json",
+      "sizeBytes": 800,
+      "sha256": "e8d215520dcdfbe8c061dac4e6997f00e34d27980ee92f580b65fc9dca996db4"
+    },
+    {
+      "name": "player.stdout.json",
+      "sizeBytes": 442,
+      "sha256": "e3912fcd0bf087ed171c57e85a91782183ed7f70d5deedd80e7ab148a61fa43b"
+    },
+    {
+      "name": "capture.stdout.json",
+      "sizeBytes": 3373,
+      "sha256": "6d51a15c029329bbedbc0045a8c58bfa811074f32d9f4907d7500918278252a2"
+    },
+    {
+      "name": "tone-analysis.json",
+      "sizeBytes": 1687,
+      "sha256": "2015a048ea6ef20cdcd843943bd1a70754d166195a8071d281063667c6a2a97a"
+    },
+    {
+      "name": "tone-stream-assessment.json",
+      "sizeBytes": 8702,
+      "sha256": "39adfc4bbab300026a98587011b3caf2fb86560ddd63db0b3c369e3a378666c1"
+    }
+  ],
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r8-channel11-tone-after-blankie-reset-60s-20261130.zip"
+}
