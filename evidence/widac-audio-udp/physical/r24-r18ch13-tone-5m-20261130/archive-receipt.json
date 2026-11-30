@@ -1,0 +1,34 @@
+{
+  "schema": "widac-physical-evidence-archive-v1",
+  "evidenceClass": "PHYSICAL-HOST-AND-FIRMWARE",
+  "disposition": "FAIL",
+  "assetName": "r24-r18ch13-tone-5m-20261130.zip",
+  "sha256": "d6c80de12116f5e2413495f538832df45e06d8461d99557b72be11b3a34849d2",
+  "sizeBytes": 63948832,
+  "entryCount": 27,
+  "durationSeconds": 300,
+  "capturedFrames": 14401920,
+  "format": "PCM16 stereo 48 kHz",
+  "hostPositionGaps": 0,
+  "hostPositionOverlaps": 0,
+  "hostServiceDeadlineMisses": 0,
+  "udpMissingPackets": 0,
+  "udpBadPackets": 0,
+  "steadyStateUsbUnderflowFrames": 0,
+  "startupUsbUnderflowFrames": 960,
+  "startupSilentCaptureFrames": 960,
+  "wifiSessionResets": 0,
+  "captureStrictOutcome": "INCONCLUSIVE",
+  "captureStrictReasons": [
+    "sequence_oracle_not_enabled"
+  ],
+  "startupFirstReadAvailableFrames": 720,
+  "startupTargetFrames": 960,
+  "limitations": [
+    "First two 10 ms capture slices were silent; tone onset at about 20 ms.",
+    "Tone transient scan found only expected silence-to-tone edge; it cannot identify one missing or duplicated sample.",
+    "Overall physical trial remains FAIL."
+  ],
+  "releaseTag": "widac-audio-udp-r18-channel13-20261130",
+  "downloadUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/widac-audio-udp-r18-channel13-20261130/r24-r18ch13-tone-5m-20261130.zip"
+}

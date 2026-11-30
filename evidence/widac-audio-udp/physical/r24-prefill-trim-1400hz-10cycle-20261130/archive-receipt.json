@@ -1,0 +1,20 @@
+{
+  "schema": "widac-physical-evidence-archive-v1",
+  "evidenceClass": "HOST-ANALYSIS-AND-PHYSICAL-RECORDINGS",
+  "disposition": "FAIL",
+  "assetName": "r24-prefill-trim-1400hz-10cycle-analysis-20261130.zip",
+  "sha256": "1b8243268a1505964cc670771f4b88bc24b7468720838dd0e195965d5faae5c4",
+  "sizeBytes": 22747329,
+  "entryCount": 259,
+  "capturesCompleted": 10,
+  "capturePass": 9,
+  "captureFail": 1,
+  "limitations": [
+    "One start had 720 of 960 target frames and two silent 10 ms capture slices.",
+    "The remaining cycles passed only under the declared single-slice startup allowance.",
+    "No host position gap/overlap or packet loss occurred.",
+    "This tone capture is not a frame-index sample-continuity proof."
+  ],
+  "releaseTag": "widac-audio-udp-r18-channel13-20261130",
+  "downloadUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/widac-audio-udp-r18-channel13-20261130/r24-prefill-trim-1400hz-10cycle-analysis-20261130.zip"
+}
