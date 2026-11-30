@@ -175,6 +175,9 @@ $sourceCounters = $sourceStatus.counterDeltas
 $sinkCounters = $sinkStatus.counterDeltas
 $sourceWindow = $null
 $sinkWindow = $null
+$sourceSteadyStateWindow = $null
+$sinkSteadyStateWindow = $null
+$steadyStateWarmupMs = 250
 if ($null -ne $captureReport -and $captureReport.streamStartedUtc -and $captureReport.streamStoppedUtc) {
     $startUtc = ([DateTimeOffset]$captureReport.streamStartedUtc).ToUniversalTime().ToString('o')
     $endUtc = ([DateTimeOffset]$captureReport.streamStoppedUtc).ToUniversalTime().ToString('o')
@@ -182,6 +185,11 @@ if ($null -ne $captureReport -and $captureReport.streamStartedUtc -and $captureR
     if ($LASTEXITCODE -in @(0,4)) { try { $sourceWindow = ($sourceWindowLines -join "`n") | ConvertFrom-Json } catch {} }
     $sinkWindowLines = & dotnet $player --hid-window --log $sinkHidPath --start-utc $startUtc --end-utc $endUtc
     if ($LASTEXITCODE -in @(0,4)) { try { $sinkWindow = ($sinkWindowLines -join "`n") | ConvertFrom-Json } catch {} }
+    $steadyStartUtc = ([DateTimeOffset]$captureReport.streamStartedUtc).AddMilliseconds($steadyStateWarmupMs).ToUniversalTime().ToString('o')
+    $sourceSteadyLines = & dotnet $player --hid-window --log $sourceHidPath --start-utc $steadyStartUtc --end-utc $endUtc
+    if ($LASTEXITCODE -in @(0,4)) { try { $sourceSteadyStateWindow = ($sourceSteadyLines -join "`n") | ConvertFrom-Json } catch {} }
+    $sinkSteadyLines = & dotnet $player --hid-window --log $sinkHidPath --start-utc $steadyStartUtc --end-utc $endUtc
+    if ($LASTEXITCODE -in @(0,4)) { try { $sinkSteadyStateWindow = ($sinkSteadyLines -join "`n") | ConvertFrom-Json } catch {} }
 }
 $sourceWindowCounters = $sourceWindow.counterDeltas
 $sinkWindowCounters = $sinkWindow.counterDeltas
@@ -202,6 +210,30 @@ $sinkClean = $null -ne $sinkWindowCounters -and $sinkWindow.outcome -eq 'PASS' -
     $sinkWindowCounters.rxSequenceResyncs -eq 0 -and $sinkWindowCounters.rxSessionResets -eq 0
 $signalPass = if ($Signal -eq 'tone') { $toneExit -eq 0 } else {
     $captureReport.strictOutcome -eq 'PASS' -and $captureReport.sequenceOracle.outcome -eq 'PASS'
+}
+$sourceSteadyCounters = $sourceSteadyStateWindow.counterDeltas
+$sinkSteadyCounters = $sinkSteadyStateWindow.counterDeltas
+$sourceSteadyClean = $null -ne $sourceSteadyCounters -and $sourceSteadyStateWindow.outcome -eq 'PASS' -and
+    $sourceStatus.outcome -eq 'PASS' -and $sourceStatus.role -eq 'source' -and
+    $sourceSteadyCounters.txDatagrams -gt 0 -and $sourceSteadyCounters.txRingDropped -eq 0 -and
+    $sourceSteadyCounters.txSourceUnderflow -eq 0 -and $sourceSteadyCounters.txSendErrors -eq 0 -and
+    $sourceSteadyCounters.txSendWouldBlock -eq 0 -and $sourceSteadyCounters.txSendNoBuffer -eq 0 -and
+    $sourceSteadyCounters.txSendOtherErrors -eq 0 -and $sourceSteadyCounters.txPeerJoinEvents -eq 0 -and
+    $sourceSteadyCounters.txPeerLeaveEvents -eq 0
+$sinkSteadyClean = $null -ne $sinkSteadyCounters -and $sinkSteadyStateWindow.outcome -eq 'PASS' -and
+    $sinkStatus.outcome -eq 'PASS' -and $sinkStatus.role -eq 'sink' -and
+    $sinkSteadyCounters.rxDatagrams -gt 0 -and $sinkSteadyCounters.rxAccepted -gt 0 -and
+    $sinkSteadyCounters.rxBadDatagrams -eq 0 -and $sinkSteadyCounters.rxMissingPackets -eq 0 -and
+    $sinkSteadyCounters.rxUsbUnderflow -eq 0 -and $sinkSteadyCounters.rxRingDropped -eq 0 -and
+    $sinkSteadyCounters.rxFuturePackets -eq 0 -and $sinkSteadyCounters.rxStalePackets -eq 0 -and
+    $sinkSteadyCounters.rxDuplicatePackets -eq 0 -and $sinkSteadyCounters.rxFrameDiscontinuities -eq 0 -and
+    $sinkSteadyCounters.rxSequenceResyncs -eq 0 -and $sinkSteadyCounters.rxSessionResets -eq 0
+$steadyStateOutcome = if ($sourceSteadyClean -and $sinkSteadyClean -and $hostContinuityClean -and $signalPass) {
+    'PASS'
+} elseif ($null -eq $sourceSteadyStateWindow -or $null -eq $sinkSteadyStateWindow) {
+    'INCONCLUSIVE'
+} else {
+    'FAIL'
 }
 $outcome = if ($captureExit -eq 0 -and $hostContinuityClean -and $signalPass -and $sourceClean -and $sinkClean) { 'PASS' } else { 'FAIL' }
 
@@ -234,6 +266,15 @@ $receipt = [ordered]@{
     sinkHid = $sinkStatus
     sourceHidCaptureWindow = $sourceWindow
     sinkHidCaptureWindow = $sinkWindow
+    steadyStateAnalysis = [ordered]@{
+        outcome = $steadyStateOutcome
+        warmupMilliseconds = $steadyStateWarmupMs
+        interpretation = 'Separate post-startup diagnostic window. The full-window outcome above remains authoritative and is not replaced by this result.'
+        sourceCountersClean = [bool]$sourceSteadyClean
+        sinkCountersClean = [bool]$sinkSteadyClean
+        sourceWindow = $sourceSteadyStateWindow
+        sinkWindow = $sinkSteadyStateWindow
+    }
     sourceCountersClean = [bool]$sourceClean
     sinkCountersClean = [bool]$sinkClean
     captureOutput = [IO.Path]::GetFileName($captureWav)
