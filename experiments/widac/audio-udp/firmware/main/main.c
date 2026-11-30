@@ -522,13 +522,15 @@ static void playout_task(void *context)
         const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
         const bool capture_current = last_capture != 0 && now_ms - last_capture <= 100u;
         memcpy(samples, pcm, sizeof(samples));
+        portENTER_CRITICAL(&s_rx_ring_lock);
         uint32_t accepted = widac_frame_ring_write(&s_rx_ring, samples, WIDAC_PACKET_FRAMES);
-        if (accepted < WIDAC_PACKET_FRAMES) {
-            add_counter(&s_stats.rx_ring_dropped, WIDAC_PACKET_FRAMES - accepted);
-        }
         if (!stream_active || !capture_current) {
             /* Keep a bounded rolling prefill so a later USB start need not begin empty. */
             widac_frame_ring_keep_latest(&s_rx_ring, WIDAC_RX_ASRC_TARGET_FRAMES);
+        }
+        portEXIT_CRITICAL(&s_rx_ring_lock);
+        if (accepted < WIDAC_PACKET_FRAMES) {
+            add_counter(&s_stats.rx_ring_dropped, WIDAC_PACKET_FRAMES - accepted);
         }
     }
 }
