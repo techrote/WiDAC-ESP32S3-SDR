@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using HidSharp;
 
@@ -21,6 +22,16 @@ internal static class HidDiagnostics
         uint LastLoopIntervalUs, uint MaxLoopIntervalUs,
         uint LastReportAttemptMs, uint LastReportCompleteMs, uint UptimeMs);
 
+    private sealed record WifiProbeSample(
+        string Role, string Mode, byte Channel, ushort Flags, ushort ApClientCount,
+        uint LocalIpv4, ushort LocalUdpPort, ushort PeerUdpPort, uint PeerIpv4,
+        uint ApBssidHash32, uint StationMacHash32, uint LastUdpEventMs,
+        uint UdpWorkerHeartbeatMs, uint WifiJoinEvents, uint WifiLeaveEvents,
+        uint SocketErrors, uint LastSocketErrno, short RssiDbm, ushort SamplePeriodMs);
+
+    private sealed record WifiFeatureProbeResult(
+        WifiProbeSample? Sample, string? ErrorType, int? ErrorHResult);
+
     private static readonly string[] SourceCounterNames =
     [
         "txUsbFrames", "txRingDropped", "txSourceUnderflow", "txDatagrams", "txSendErrors",
@@ -35,7 +46,24 @@ internal static class HidDiagnostics
     ];
 
     private const byte DiagnosticsFeatureReportId = 3;
+    private const byte WifiDiagnosticsFeatureReportId = 4;
     private const int DiagnosticsFeatureReportBytes = 56;
+    private const int DiagnosticsFeatureReportWireBytes = DiagnosticsFeatureReportBytes + 1;
+
+    private static bool SupportsDiagnosticsFeatureReport(int maxFeatureReportLength) =>
+        maxFeatureReportLength >= DiagnosticsFeatureReportWireBytes;
+
+    private static int CountDiagnosticsFeatureCandidates(IEnumerable<int> featureReportLengths) =>
+        featureReportLengths.Count(SupportsDiagnosticsFeatureReport);
+
+    private static string? GetPnpInstanceId(string devicePath)
+    {
+        if (string.IsNullOrWhiteSpace(devicePath) ||
+            !devicePath.StartsWith(@"\\?\", StringComparison.OrdinalIgnoreCase)) return null;
+        var parts = devicePath[4..].Split('#');
+        if (parts.Length < 3 || !parts[0].Equals("HID", StringComparison.OrdinalIgnoreCase)) return null;
+        return $@"HID\{parts[1]}\{parts[2]}";
+    }
 
     private static uint ReadFeatureCounter(ReadOnlySpan<byte> payload, int index) =>
         BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(4 + index * 4, 4));
@@ -58,6 +86,84 @@ internal static class HidDiagnostics
             ReadFeatureCounter(payload, 8), ReadFeatureCounter(payload, 9),
             ReadFeatureCounter(payload, 10), ReadFeatureCounter(payload, 11),
             ReadFeatureCounter(payload, 12));
+    }
+
+    private static WifiProbeSample? ParseWifiFeatureReport(ReadOnlySpan<byte> report)
+    {
+        if (report.Length < DiagnosticsFeatureReportBytes + 1 ||
+            report[0] != WifiDiagnosticsFeatureReportId) return null;
+        var payload = report.Slice(1, DiagnosticsFeatureReportBytes);
+        var version = payload[0];
+        var roleCode = payload[1];
+        if (version != 1 || roleCode is not (1 or 2) || payload[2] > 2) return null;
+        var mode = payload[2] switch { 1 => "ap", 2 => "station", _ => "unknown" };
+        return new WifiProbeSample(
+            roleCode == 1 ? "source" : "sink", mode, payload[3],
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[4..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[6..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[12..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[14..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[16..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[20..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[24..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[28..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[32..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[36..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[40..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[44..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[48..]),
+            BinaryPrimitives.ReadInt16LittleEndian(payload[52..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[54..]));
+    }
+
+    private static WifiFeatureProbeResult ProbeWifiFeatureReport(
+        HidSharp.HidDevice device, int featureReportLength, string expectedRole)
+    {
+        if (!SupportsDiagnosticsFeatureReport(featureReportLength))
+            return new WifiFeatureProbeResult(null, "FeatureReportTooShort", null);
+        if (!device.TryOpen(out var stream))
+            return new WifiFeatureProbeResult(null, "OpenFailed", null);
+
+        using (stream)
+        {
+            var report = new byte[Math.Max(DiagnosticsFeatureReportWireBytes, featureReportLength)];
+            report[0] = WifiDiagnosticsFeatureReportId;
+            try
+            {
+                stream.GetFeature(report);
+                var sample = ParseWifiFeatureReport(report);
+                if (sample is null || sample.Role != expectedRole)
+                    return new WifiFeatureProbeResult(null, "MalformedOrWrongRole", null);
+                return new WifiFeatureProbeResult(sample, null, null);
+            }
+            catch (Exception exception)
+            {
+                return new WifiFeatureProbeResult(null, exception.GetType().Name, exception.HResult);
+            }
+        }
+    }
+
+    private static string? ExpectedRoleFromProduct(string? productName) =>
+        productName?.Contains("Source", StringComparison.OrdinalIgnoreCase) == true ? "source" :
+        productName?.Contains("Sink", StringComparison.OrdinalIgnoreCase) == true ? "sink" : null;
+
+    private static bool IsWifiFeatureReportForRole(ReadOnlySpan<byte> report, string expectedRole) =>
+        ParseWifiFeatureReport(report)?.Role == expectedRole;
+
+    private static string CombineFeatureProbeOutcomes(string statusOutcome, string wifiOutcome) =>
+        statusOutcome == "FAIL" || wifiOutcome == "FAIL" ? "FAIL" :
+        statusOutcome == "INCONCLUSIVE" || wifiOutcome == "INCONCLUSIVE" ? "INCONCLUSIVE" : "PASS";
+
+    private static string FormatIpv4(uint address) =>
+        $"{(address >> 24) & 0xFF}.{(address >> 16) & 0xFF}.{(address >> 8) & 0xFF}.{address & 0xFF}";
+
+    private static string FormatIdentifierPseudonym(uint identifierHash, byte[] salt)
+    {
+        Span<byte> input = stackalloc byte[sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(input, identifierHash);
+        var digest = HMACSHA256.HashData(salt, input);
+        return Convert.ToHexString(digest.AsSpan(0, 8));
     }
 
     private static WindowSample? ParseWindowSample(string line)
@@ -252,6 +358,65 @@ internal static class HidDiagnostics
             ParseFeatureReport(featureReport.AsSpan(1)) is not null)
             return SelfCheckFailure("Diagnostic HID feature report parsing accepted an invalid layout or lost fields.");
 
+        var wifiReport = new byte[DiagnosticsFeatureReportBytes + 1];
+        wifiReport[0] = WifiDiagnosticsFeatureReportId;
+        wifiReport[1] = 1;
+        wifiReport[2] = 2;
+        wifiReport[3] = 2;
+        wifiReport[4] = 11;
+        BinaryPrimitives.WriteUInt16LittleEndian(wifiReport.AsSpan(5), 0x003F);
+        BinaryPrimitives.WriteUInt16LittleEndian(wifiReport.AsSpan(7), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(9), 0xC0A80402);
+        BinaryPrimitives.WriteUInt16LittleEndian(wifiReport.AsSpan(13), 49000);
+        BinaryPrimitives.WriteUInt16LittleEndian(wifiReport.AsSpan(15), 49152);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(17), 0xC0A80401);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(21), 0x12345678);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(25), 0x90ABCDEF);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(29), 1000);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(33), 1100);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(37), 9);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(41), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(45), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(wifiReport.AsSpan(49), 123);
+        BinaryPrimitives.WriteInt16LittleEndian(wifiReport.AsSpan(53), -42);
+        BinaryPrimitives.WriteUInt16LittleEndian(wifiReport.AsSpan(55), 1000);
+        var parsedWifi = ParseWifiFeatureReport(wifiReport);
+        if (parsedWifi is null || parsedWifi.Role != "sink" || parsedWifi.Mode != "station" ||
+            parsedWifi.Channel != 11 || parsedWifi.ApClientCount != 1 ||
+            parsedWifi.LocalIpv4 != 0xC0A80402 || parsedWifi.PeerIpv4 != 0xC0A80401 ||
+            parsedWifi.LocalUdpPort != 49000 || parsedWifi.PeerUdpPort != 49152 ||
+            parsedWifi.ApBssidHash32 != 0x12345678 || parsedWifi.StationMacHash32 != 0x90ABCDEF ||
+            parsedWifi.LastUdpEventMs != 1000 || parsedWifi.UdpWorkerHeartbeatMs != 1100 ||
+            parsedWifi.WifiJoinEvents != 9 || parsedWifi.WifiLeaveEvents != 3 ||
+            parsedWifi.SocketErrors != 4 || parsedWifi.LastSocketErrno != 123 ||
+            parsedWifi.RssiDbm != -42 || parsedWifi.SamplePeriodMs != 1000 ||
+            FormatIpv4(parsedWifi.LocalIpv4) != "192.168.4.2" ||
+            ParseWifiFeatureReport(wifiReport.AsSpan(1)) is not null ||
+            !IsWifiFeatureReportForRole(wifiReport, "sink") ||
+            IsWifiFeatureReportForRole(wifiReport, "source"))
+            return SelfCheckFailure("Wi-Fi diagnostic Feature report parsing lost fields or accepted an invalid layout.");
+        var pseudonymSalt = Enumerable.Range(0, 32).Select(value => (byte)value).ToArray();
+        var apPseudonym = FormatIdentifierPseudonym(parsedWifi.ApBssidHash32, pseudonymSalt);
+        var stationPseudonym = FormatIdentifierPseudonym(parsedWifi.StationMacHash32, pseudonymSalt);
+        var changedSalt = pseudonymSalt.Select(value => (byte)(value ^ 0xA5)).ToArray();
+        if (apPseudonym.Length != 16 || stationPseudonym.Length != 16 || apPseudonym == stationPseudonym ||
+            stationPseudonym != FormatIdentifierPseudonym(parsedWifi.StationMacHash32, pseudonymSalt) ||
+            stationPseudonym == FormatIdentifierPseudonym(parsedWifi.StationMacHash32, changedSalt))
+            return SelfCheckFailure("Wi-Fi hardware identifiers were not pseudonymized consistently within a trial salt.");
+        if (CombineFeatureProbeOutcomes("PASS", "FAIL") != "FAIL" ||
+            CombineFeatureProbeOutcomes("PASS", "INCONCLUSIVE") != "INCONCLUSIVE" ||
+            CombineFeatureProbeOutcomes("PASS", "PASS") != "PASS")
+            return SelfCheckFailure("A failed or unavailable Wi-Fi Feature probe did not affect the overall diagnostic outcome.");
+
+        if (CountDiagnosticsFeatureCandidates(new[] { 0, 1, 56 }) != 0 ||
+            CountDiagnosticsFeatureCandidates(new[] { 0, 57 }) != 1 ||
+            CountDiagnosticsFeatureCandidates(new[] { 57, 64 }) != 2)
+            return SelfCheckFailure("Diagnostic feature-capability selection accepted a non-unique or undersized interface.");
+        if (GetPnpInstanceId(@"\\?\HID#VID_303A&PID_82D0&MI_03&Col01#7&TEST&0&0000#{4D1E55B2-F16F-11CF-88CB-001111000030}") !=
+                @"HID\VID_303A&PID_82D0&MI_03&Col01\7&TEST&0&0000" ||
+            GetPnpInstanceId(@"\\?\USB#VID_303A&PID_82D0#7&TEST#{4D1E55B2-F16F-11CF-88CB-001111000030}") is not null)
+            return SelfCheckFailure("HID interface-path to PnP instance matching accepted an invalid path.");
+
         if (GetCaptureOutcome(50, 0, 0, 0) != "PASS" ||
             GetCaptureOutcome(0, 5, 0, 0) != "FAIL" ||
             GetCaptureOutcome(20, 1, 0, 0) != "FAIL" ||
@@ -333,6 +498,12 @@ internal static class HidDiagnostics
             timestampedTimeoutEventsChecked = true,
             readRecoveryEventsChecked = true,
             featureReportParserChecked = true,
+            wifiDiagnosticsFeatureFieldsChecked = true,
+            wifiIdentifierPseudonymizationChecked = true,
+            wifiFeatureReport4CapabilityChecked = true,
+            wifiFeatureOutcomeGatingChecked = true,
+            featureCapabilitySelectionChecked = true,
+            pnpInstanceMatchingChecked = true,
             sequenceGapsFail = true,
             timestampedCounterWindowWraparoundChecked = true,
             missingCounterWindowBoundaryInconclusive = true,
@@ -357,12 +528,24 @@ internal static class HidDiagnostics
         var devices = DeviceList.Local.GetHidDevices(VendorId, ProductId).ToArray();
         foreach (var device in devices)
         {
+            var productName = device.GetProductName();
+            var featureReportLength = device.GetMaxFeatureReportLength();
+            var expectedRole = ExpectedRoleFromProduct(productName);
+            var wifiProbe = expectedRole is null
+                ? new WifiFeatureProbeResult(null, "UnknownProductRole", null)
+                : ProbeWifiFeatureReport(device, featureReportLength, expectedRole);
             Console.WriteLine(JsonSerializer.Serialize(new
             {
-                product = device.GetProductName(),
+                product = productName,
                 manufacturer = device.GetManufacturer(),
                 inputReportLength = device.GetMaxInputReportLength(),
                 outputReportLength = device.GetMaxOutputReportLength(),
+                featureReportLength,
+                wifiFeatureReport4Supported = wifiProbe.Sample is not null,
+                wifiFeatureRole = wifiProbe.Sample?.Role,
+                wifiFeatureProbeErrorType = wifiProbe.ErrorType,
+                wifiFeatureProbeHResult = wifiProbe.ErrorHResult is null
+                    ? null : $"0x{wifiProbe.ErrorHResult.Value:X8}",
                 serialOmitted = true,
                 devicePathOmitted = true,
             }));
@@ -382,27 +565,97 @@ internal static class HidDiagnostics
     }
 
     public static int ProbeFeature(string productContains, int seconds, int intervalMilliseconds,
-        string outputPath)
+        string outputPath, string? pnpInstanceId = null, string? pseudonymSaltHex = null)
     {
         if (string.IsNullOrWhiteSpace(productContains) || seconds is < 1 or > 3600 ||
             intervalMilliseconds is < 100 or > 60000) return 2;
 
-        var matches = DeviceList.Local.GetHidDevices(VendorId, ProductId)
+        byte[] pseudonymSalt;
+        try
+        {
+            pseudonymSalt = string.IsNullOrWhiteSpace(pseudonymSaltHex)
+                ? RandomNumberGenerator.GetBytes(32)
+                : Convert.FromHexString(pseudonymSaltHex);
+            if (pseudonymSalt.Length != 32)
+            {
+                Console.Error.WriteLine("Wi-Fi pseudonym salt must be exactly 64 hexadecimal characters.");
+                return 2;
+            }
+        }
+        catch (FormatException)
+        {
+            Console.Error.WriteLine("Wi-Fi pseudonym salt must be exactly 64 hexadecimal characters.");
+            return 2;
+        }
+
+        var roleMatches = DeviceList.Local.GetHidDevices(VendorId, ProductId)
             .Where(d => (d.GetProductName() ?? "").Contains(productContains, StringComparison.OrdinalIgnoreCase))
             .ToArray();
-        if (matches.Length != 1)
+        var expectedRole = ExpectedRoleFromProduct(productContains);
+        if (expectedRole is null)
+        {
+            Console.Error.WriteLine("Wi-Fi Feature probing requires a Source or Sink product role.");
+            return 2;
+        }
+        var descriptorCandidates = roleMatches
+            .Select((device, index) => new
+            {
+                Device = device,
+                Index = index,
+                FeatureReportLength = device.GetMaxFeatureReportLength(),
+                PnpInstanceId = GetPnpInstanceId(device.DevicePath),
+            })
+            .Where(candidate => SupportsDiagnosticsFeatureReport(candidate.FeatureReportLength) &&
+                (pnpInstanceId is null || string.Equals(candidate.PnpInstanceId, pnpInstanceId,
+                    StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        var capabilityProbes = descriptorCandidates
+            .Select(candidate => new
+            {
+                candidate.Device,
+                candidate.Index,
+                candidate.FeatureReportLength,
+                candidate.PnpInstanceId,
+                WifiProbe = ProbeWifiFeatureReport(candidate.Device, candidate.FeatureReportLength, expectedRole),
+            })
+            .ToArray();
+        var candidates = capabilityProbes.Where(candidate => candidate.WifiProbe.Sample is not null).ToArray();
+        if (candidates.Length != 1)
         {
             Console.Error.WriteLine(JsonSerializer.Serialize(new
             {
                 outcome = "NOT-RUN",
-                reason = "Expected one HID interface matching the role product name.",
+                reason = candidates.Length == 0
+                    ? "No requested role interface returned a valid Wi-Fi diagnostics Feature report ID 4."
+                    : "More than one requested role interface returned a valid Wi-Fi diagnostics Feature report ID 4.",
                 productContains,
-                matches = matches.Select(d => new { product = d.GetProductName(), pathOmitted = true }),
+                matchingInterfaceCount = roleMatches.Length,
+                featureCandidateCount = candidates.Length,
+                descriptorCandidateCount = descriptorCandidates.Length,
+                report4ProbeResults = capabilityProbes.Select(candidate => new
+                {
+                    index = candidate.Index,
+                    featureReportLength = candidate.FeatureReportLength,
+                    supported = candidate.WifiProbe.Sample is not null,
+                    errorType = candidate.WifiProbe.ErrorType,
+                    errorHResult = candidate.WifiProbe.ErrorHResult is null
+                        ? null : $"0x{candidate.WifiProbe.ErrorHResult.Value:X8}",
+                }),
+                pnpInstanceIdSupplied = pnpInstanceId is not null,
+                pnpInstanceIdOmitted = true,
+                interfaces = roleMatches.Select((device, index) => new
+                {
+                    index,
+                    product = device.GetProductName(),
+                    featureReportLength = device.GetMaxFeatureReportLength(),
+                    pathOmitted = true,
+                }),
             }));
             return 3;
         }
 
-        var device = matches[0];
+        var selected = candidates[0];
+        var device = selected.Device;
         if (!device.TryOpen(out var stream))
         {
             Console.Error.WriteLine(JsonSerializer.Serialize(new
@@ -410,6 +663,8 @@ internal static class HidDiagnostics
                 outcome = "NOT-RUN",
                 reason = "The selected HID feature interface could not be opened.",
                 product = device.GetProductName(),
+                selectedInterfaceIndex = selected.Index,
+                featureReportLength = selected.FeatureReportLength,
             }));
             return 3;
         }
@@ -420,15 +675,20 @@ internal static class HidDiagnostics
         using (var writer = new StreamWriter(new FileStream(fullPath, FileMode.Create,
                    FileAccess.Write, FileShare.Read)))
         {
-            var reportBuffer = new byte[Math.Max(DiagnosticsFeatureReportBytes + 1,
-                device.GetMaxFeatureReportLength())];
+            var reportBuffer = new byte[Math.Max(DiagnosticsFeatureReportWireBytes,
+                selected.FeatureReportLength)];
             var startedUtc = DateTimeOffset.UtcNow;
             var watch = Stopwatch.StartNew();
             var reportCount = 0;
             var readErrors = 0;
             var malformedReports = 0;
+            var wifiReportCount = 0;
+            var wifiReadErrors = 0;
+            var wifiMalformedReports = 0;
             FeatureProbeSample? firstSample = null;
             FeatureProbeSample? lastSample = null;
+            WifiProbeSample? firstWifiSample = null;
+            WifiProbeSample? lastWifiSample = null;
             while (watch.Elapsed < TimeSpan.FromSeconds(seconds))
             {
                 var sampleStarted = watch.Elapsed;
@@ -492,6 +752,83 @@ internal static class HidDiagnostics
                         observedUtc = sampleUtc,
                         elapsedSeconds = sampleElapsed,
                         exceptionType = exception.GetType().Name,
+                        hResult = $"0x{exception.HResult:X8}",
+                    }));
+                }
+
+                Array.Clear(reportBuffer);
+                reportBuffer[0] = WifiDiagnosticsFeatureReportId;
+                try
+                {
+                    stream.GetFeature(reportBuffer);
+                    var wifiSample = ParseWifiFeatureReport(reportBuffer);
+                    if (wifiSample is null)
+                    {
+                        wifiMalformedReports++;
+                        writer.WriteLine(JsonSerializer.Serialize(new
+                        {
+                            eventType = "wifi_feature_malformed",
+                            observedUtc = DateTimeOffset.UtcNow,
+                            elapsedSeconds = watch.Elapsed.TotalSeconds,
+                            reportId = WifiDiagnosticsFeatureReportId,
+                        }));
+                    }
+                    else
+                    {
+                        wifiReportCount++;
+                        firstWifiSample ??= wifiSample;
+                        lastWifiSample = wifiSample;
+                        writer.WriteLine(JsonSerializer.Serialize(new
+                        {
+                            eventType = "wifi_state",
+                            observedUtc = DateTimeOffset.UtcNow,
+                            elapsedSeconds = watch.Elapsed.TotalSeconds,
+                            reportId = WifiDiagnosticsFeatureReportId,
+                            reportVersion = 1,
+                            role = wifiSample.Role,
+                            mode = wifiSample.Mode,
+                            channel = wifiSample.Channel,
+                            flags = wifiSample.Flags,
+                            linkUp = (wifiSample.Flags & 1) != 0,
+                            localIpValid = (wifiSample.Flags & 2) != 0,
+                            socketReady = (wifiSample.Flags & 4) != 0,
+                            bssidHashValid = (wifiSample.Flags & 8) != 0,
+                            stationHashValid = (wifiSample.Flags & 16) != 0,
+                            peerIpv4Valid = (wifiSample.Flags & 32) != 0,
+                            apClientCount = wifiSample.ApClientCount,
+                            localIpv4 = (wifiSample.Flags & 2) != 0
+                                ? FormatIpv4(wifiSample.LocalIpv4) : null,
+                            localUdpPort = wifiSample.LocalUdpPort,
+                            peerIpv4 = (wifiSample.Flags & 32) != 0
+                                ? FormatIpv4(wifiSample.PeerIpv4) : null,
+                            peerUdpPort = wifiSample.PeerUdpPort,
+                            apBssidPseudonym = (wifiSample.Flags & 8) != 0
+                                ? FormatIdentifierPseudonym(wifiSample.ApBssidHash32, pseudonymSalt) : null,
+                            stationMacPseudonym = (wifiSample.Flags & 16) != 0
+                                ? FormatIdentifierPseudonym(wifiSample.StationMacHash32, pseudonymSalt) : null,
+                            lastUdpEventUptimeMs = wifiSample.LastUdpEventMs,
+                            udpWorkerHeartbeatUptimeMs = wifiSample.UdpWorkerHeartbeatMs,
+                            wifiJoinEvents = wifiSample.WifiJoinEvents,
+                            wifiLeaveEvents = wifiSample.WifiLeaveEvents,
+                            socketErrors = wifiSample.SocketErrors,
+                            lastSocketErrno = wifiSample.LastSocketErrno,
+                            rssiDbm = wifiSample.RssiDbm,
+                            samplePeriodMs = wifiSample.SamplePeriodMs,
+                            rawHardwareAddressesAndStableHashesOmitted = true,
+                            identifierPseudonymization = "HMAC-SHA256 truncated to 64 bits; trial scoped; salt omitted",
+                        }));
+                    }
+                }
+                catch (Exception exception)
+                {
+                    wifiReadErrors++;
+                    writer.WriteLine(JsonSerializer.Serialize(new
+                    {
+                        eventType = "wifi_feature_read_error",
+                        observedUtc = DateTimeOffset.UtcNow,
+                        elapsedSeconds = watch.Elapsed.TotalSeconds,
+                        exceptionType = exception.GetType().Name,
+                        hResult = $"0x{exception.HResult:X8}",
                     }));
                 }
                 writer.Flush();
@@ -502,18 +839,33 @@ internal static class HidDiagnostics
             watch.Stop();
             var controlReadOutcome = readErrors != 0 || malformedReports != 0
                 ? "FAIL" : reportCount < 2 ? "INCONCLUSIVE" : "PASS";
+            var wifiProbeOutcome = wifiReadErrors != 0 || wifiMalformedReports != 0
+                ? "FAIL" : wifiReportCount < 2 ? "INCONCLUSIVE" : "PASS";
+            var overallOutcome = CombineFeatureProbeOutcomes(controlReadOutcome, wifiProbeOutcome);
             uint CounterDelta(Func<FeatureProbeSample, uint> select) =>
                 firstSample is null || lastSample is null
                     ? 0 : unchecked(select(lastSample) - select(firstSample));
             var statusTaskCycleDelta = CounterDelta(sample => sample.StatusTaskCycles);
             var acceptedDelta = CounterDelta(sample => sample.ReportAccepted);
             var completedDelta = CounterDelta(sample => sample.ReportCompleted);
+            uint WifiCounterDelta(Func<WifiProbeSample, uint> select) =>
+                firstWifiSample is null || lastWifiSample is null
+                    ? 0 : unchecked(select(lastWifiSample) - select(firstWifiSample));
             var summary = new
             {
                 schema = "widac-hid-feature-probe-v1",
-                outcome = controlReadOutcome,
+                outcome = overallOutcome,
+                statusFeatureOutcome = controlReadOutcome,
                 outcomeScope = "EP0 HID GET_FEATURE control requests only; not interrupt-IN delivery or audio continuity.",
                 product = device.GetProductName(),
+                matchingInterfaceCount = roleMatches.Length,
+                selectedInterfaceIndex = selected.Index,
+                featureReportLength = selected.FeatureReportLength,
+                selectionPolicy = pnpInstanceId is null
+                    ? "unique_diagnostic_feature_capability"
+                    : "pnp_instance_id_and_diagnostic_feature_capability",
+                pnpInstanceIdSupplied = pnpInstanceId is not null,
+                pnpInstanceIdOmitted = true,
                 serialOmitted = true,
                 devicePathOmitted = true,
                 startedUtc,
@@ -528,35 +880,133 @@ internal static class HidDiagnostics
                 reportAcceptedDelta = acceptedDelta,
                 reportCompletionDelta = completedDelta,
                 lastSampleFlags = lastSample?.Flags,
+                wifiProbeOutcome,
+                wifiFeatureReportId = WifiDiagnosticsFeatureReportId,
+                wifiReportCount,
+                wifiReadErrors,
+                wifiMalformedReports,
+                wifiJoinEventDelta = WifiCounterDelta(sample => sample.WifiJoinEvents),
+                wifiLeaveEventDelta = WifiCounterDelta(sample => sample.WifiLeaveEvents),
+                wifiSocketErrorDelta = WifiCounterDelta(sample => sample.SocketErrors),
+                wifiLastSample = lastWifiSample is null ? null : new
+                {
+                    role = lastWifiSample.Role,
+                    mode = lastWifiSample.Mode,
+                    channel = lastWifiSample.Channel,
+                    flags = lastWifiSample.Flags,
+                    apClientCount = lastWifiSample.ApClientCount,
+                    localIpv4 = (lastWifiSample.Flags & 2) != 0
+                        ? FormatIpv4(lastWifiSample.LocalIpv4) : null,
+                    localUdpPort = lastWifiSample.LocalUdpPort,
+                    peerIpv4 = (lastWifiSample.Flags & 32) != 0
+                        ? FormatIpv4(lastWifiSample.PeerIpv4) : null,
+                    peerUdpPort = lastWifiSample.PeerUdpPort,
+                    apBssidPseudonym = (lastWifiSample.Flags & 8) != 0
+                        ? FormatIdentifierPseudonym(lastWifiSample.ApBssidHash32, pseudonymSalt) : null,
+                    stationMacPseudonym = (lastWifiSample.Flags & 16) != 0
+                        ? FormatIdentifierPseudonym(lastWifiSample.StationMacHash32, pseudonymSalt) : null,
+                    lastUdpEventUptimeMs = lastWifiSample.LastUdpEventMs,
+                    udpWorkerHeartbeatUptimeMs = lastWifiSample.UdpWorkerHeartbeatMs,
+                    wifiJoinEvents = lastWifiSample.WifiJoinEvents,
+                    wifiLeaveEvents = lastWifiSample.WifiLeaveEvents,
+                    socketErrors = lastWifiSample.SocketErrors,
+                    lastSocketErrno = lastWifiSample.LastSocketErrno,
+                    rssiDbm = lastWifiSample.RssiDbm,
+                    samplePeriodMs = lastWifiSample.SamplePeriodMs,
+                },
+                identifierPseudonymization = "HMAC-SHA256 truncated to 64 bits; trial scoped; salt omitted",
+                pseudonymSaltSupplied = !string.IsNullOrWhiteSpace(pseudonymSaltHex),
                 rawReportsPath = Path.GetFileName(fullPath),
             };
             writer.WriteLine(JsonSerializer.Serialize(new { summary }));
             Console.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }));
-            return controlReadOutcome == "PASS" ? 0 : 4;
+            return overallOutcome == "PASS" ? 0 : 4;
         }
     }
 
-    public static int Capture(string productContains, int seconds, string outputPath)
+    public static int Capture(string productContains, int seconds, string outputPath,
+        string? pnpInstanceId = null)
     {
         if (string.IsNullOrWhiteSpace(productContains) || seconds is < 1 or > 3600)
             return 2;
 
-        var matches = DeviceList.Local.GetHidDevices(VendorId, ProductId)
+        var roleMatches = DeviceList.Local.GetHidDevices(VendorId, ProductId)
             .Where(d => (d.GetProductName() ?? "").Contains(productContains, StringComparison.OrdinalIgnoreCase))
             .ToArray();
-        if (matches.Length != 1)
+        var pnpCandidates = pnpInstanceId is null ? [] : roleMatches
+            .Select((device, index) => new
+            {
+                Device = device,
+                Index = index,
+                FeatureReportLength = device.GetMaxFeatureReportLength(),
+                PnpInstanceId = GetPnpInstanceId(device.DevicePath),
+            })
+            .Where(candidate => string.Equals(candidate.PnpInstanceId, pnpInstanceId,
+                StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var featureCandidates = roleMatches
+            .Select((device, index) => new
+            {
+                Device = device,
+                Index = index,
+                FeatureReportLength = device.GetMaxFeatureReportLength(),
+            })
+            .Where(candidate => SupportsDiagnosticsFeatureReport(candidate.FeatureReportLength))
+            .ToArray();
+        var selected = pnpInstanceId is not null
+            ? pnpCandidates.Length == 1
+                ? new
+                {
+                    pnpCandidates[0].Device,
+                    pnpCandidates[0].Index,
+                    pnpCandidates[0].FeatureReportLength,
+                    SelectionPolicy = "pnp_instance_id",
+                }
+                : null
+            : roleMatches.Length == 1
+            ? new
+            {
+                Device = roleMatches[0],
+                Index = 0,
+                FeatureReportLength = roleMatches[0].GetMaxFeatureReportLength(),
+                SelectionPolicy = "unique_role_name",
+            }
+            : featureCandidates.Length == 1
+                ? new
+                {
+                    featureCandidates[0].Device,
+                    featureCandidates[0].Index,
+                    featureCandidates[0].FeatureReportLength,
+                    SelectionPolicy = "unique_diagnostic_feature_capability",
+                }
+                : null;
+        if (selected is null)
         {
             Console.Error.WriteLine(JsonSerializer.Serialize(new
             {
                 outcome = "NOT-RUN",
-                reason = "Expected one HID interface matching the role product name.",
+                reason = roleMatches.Length == 0
+                    ? "No HID interface matches the requested role product name."
+                    : pnpInstanceId is not null
+                        ? "The supplied PnP interface does not identify exactly one requested role HID interface."
+                        : "Multiple role interfaces are present and diagnostic Feature capability does not identify exactly one.",
                 productContains,
-                matches = matches.Select(d => new { product = d.GetProductName(), pathOmitted = true }),
+                matchingInterfaceCount = roleMatches.Length,
+                featureCandidateCount = featureCandidates.Length,
+                pnpInstanceIdSupplied = pnpInstanceId is not null,
+                pnpInstanceIdOmitted = true,
+                interfaces = roleMatches.Select((device, index) => new
+                {
+                    index,
+                    product = device.GetProductName(),
+                    featureReportLength = device.GetMaxFeatureReportLength(),
+                    pathOmitted = true,
+                }),
             }));
             return 3;
         }
 
-        var device = matches[0];
+        var device = selected.Device;
         var expectedRole = productContains.Contains("Source", StringComparison.OrdinalIgnoreCase) ? (byte)1 :
             productContains.Contains("Sink", StringComparison.OrdinalIgnoreCase) ? (byte)2 : (byte)0;
         if (!device.TryOpen(out var stream))
@@ -566,6 +1016,10 @@ internal static class HidDiagnostics
                 outcome = "NOT-RUN",
                 reason = "The selected HID status interface could not be opened.",
                 product = device.GetProductName(),
+                selectedInterfaceIndex = selected.Index,
+                selectionPolicy = selected.SelectionPolicy,
+                pnpInstanceIdSupplied = pnpInstanceId is not null,
+                pnpInstanceIdOmitted = true,
             }));
             return 3;
         }
@@ -744,6 +1198,12 @@ internal static class HidDiagnostics
                 outcome,
                 product = device.GetProductName(),
                 role = role == 1 ? "source" : role == 2 ? "sink" : "unknown",
+                matchingInterfaceCount = roleMatches.Length,
+                selectedInterfaceIndex = selected.Index,
+                featureReportLength = selected.FeatureReportLength,
+                selectionPolicy = selected.SelectionPolicy,
+                pnpInstanceIdSupplied = pnpInstanceId is not null,
+                pnpInstanceIdOmitted = true,
                 serialOmitted = true,
                 devicePathOmitted = true,
                 startedUtc = startUtc,

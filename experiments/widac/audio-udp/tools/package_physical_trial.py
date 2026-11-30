@@ -53,6 +53,37 @@ def copy_unless_same_file(source: Path, destination: Path) -> None:
         shutil.copy2(source, destination)
 
 
+def trial_archive_file_names(run: Path, source_wav_name: str, sink_wav_name: str,
+                             signal: str) -> list[str]:
+    include = [
+        source_wav_name,
+        sink_wav_name,
+        "source-generation.json",
+        "source-playing.json",
+        "sink-capture.receipt.json",
+        "trial-receipt.json",
+        "source-hid.jsonl",
+        "sink-hid.jsonl",
+        "source-hid.stdout.json",
+        "sink-hid.stdout.json",
+        "player.stdout.json",
+        "capture.stdout.json",
+    ]
+    if signal == "sequence":
+        include.extend(["trial-metadata-correction.json", "asrc-sequence-assessment.json"])
+    else:
+        include.extend(["tone-analysis.json", "tone-stream-assessment.json"])
+    # Optional EP0 GET_FEATURE probes run concurrently with the stream. Keep
+    # Source and Sink Wi-Fi state samples together so their trial-scoped MAC
+    # pseudonyms can be correlated without retaining the random salt.
+    include.extend(name for name in (
+        "source-feature.jsonl", "source-feature.stdout.json", "source-feature.stderr.txt",
+        "sink-feature.jsonl", "sink-feature.stdout.json", "sink-feature.stderr.txt",
+    )
+                   if (run / name).is_file())
+    return include
+
+
 def hid_counter_changes(path: Path, keys: list[str], stream_start: str, stream_stop: str) -> list[dict]:
     start = datetime.fromisoformat(stream_start.replace("Z", "+00:00"))
     stop = datetime.fromisoformat(stream_stop.replace("Z", "+00:00"))
@@ -241,24 +272,9 @@ def main() -> int:
         raise ValueError(f"unsupported signal type: {signal}")
     write_json(run / assessment_name, assessment)
 
-    include = [
-        source_wav_name,
-        sink_wav_name,
-        "source-generation.json",
-        "source-playing.json",
-        "sink-capture.receipt.json",
-        "trial-receipt.json",
-        "source-hid.jsonl",
-        "sink-hid.jsonl",
-        "source-hid.stdout.json",
-        "sink-hid.stdout.json",
-        "player.stdout.json",
-        "capture.stdout.json",
-    ]
-    if signal == "sequence":
-        include.extend(["trial-metadata-correction.json", assessment_name])
-    else:
-        include.extend(["tone-analysis.json", assessment_name])
+    include = trial_archive_file_names(run, source_wav_name, sink_wav_name, signal)
+    if assessment_name not in include:
+        include.append(assessment_name)
     files = [name for name in include if (run / name).is_file()]
     missing = sorted(set(include) - set(files))
     if missing:

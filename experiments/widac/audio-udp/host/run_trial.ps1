@@ -10,10 +10,12 @@ param(
     [ValidateSet('pcm16', 'mix')][string]$CaptureFormat = 'pcm16',
     [ValidateRange(0.001, 0.5)][double]$Amplitude = 0.1,
     [ValidateSet('tone', 'sequence')][string]$Signal = 'tone',
+    [switch]$RequireWifiDiagnostics,
     [string]$EvidenceDirectory = (Join-Path 'C:\cyd-diviner\widac-evidence' (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'TrialStartupPolicy.ps1')
 if ($PlaybackBufferMs -eq -1) { $PlaybackBufferMs = $BufferMs }
 if ($PlaybackBufferMs -lt 3 -or $PlaybackBufferMs -gt 250) {
     throw 'PlaybackBufferMs must be between 3 and 250 ms.'
@@ -37,6 +39,9 @@ if ($SharedProcessingMode -eq 'category-only' -and $resolvedCaptureImplementatio
 $player = Join-Path $PSScriptRoot 'bin\Release\net8.0-windows\WiDACHost.dll'
 $capture = Join-Path $PSScriptRoot '..\host-capture\bin\Release\net8.0-windows\UsbAudioCapture.dll'
 if (!(Test-Path $player) -or !(Test-Path $capture)) { throw 'Build both Windows host utilities before running a physical trial.' }
+$hidSharpAssembly = Join-Path $PSScriptRoot 'bin\Release\net8.0-windows\HidSharp.dll'
+if (!(Test-Path $hidSharpAssembly)) { throw 'The host build must include HidSharp before PnP role verification can run.' }
+Add-Type -Path $hidSharpAssembly -ErrorAction Stop
 New-Item -ItemType Directory -Force -Path $EvidenceDirectory | Out-Null
 $EvidenceDirectory = [IO.Path]::GetFullPath($EvidenceDirectory)
 
@@ -63,17 +68,47 @@ function Get-AudioUsbRoot([string]$EndpointId) {
     return Get-UsbCompositeRoot -InstanceId $matches[0].InstanceId
 }
 
+function Test-WifiFeatureReport4([object]$device, [string]$role) {
+    $featureLength = $device.GetMaxFeatureReportLength()
+    if ($featureLength -lt 57) { return $false }
+    $stream = $null
+    try {
+        $stream = $device.Open()
+        $report = New-Object byte[] $featureLength
+        $report[0] = 4
+        $stream.GetFeature($report)
+        $expectedRoleCode = if ($role -eq 'source') { 1 } else { 2 }
+        return $report[0] -eq 4 -and $report[1] -eq 1 -and $report[2] -eq $expectedRoleCode
+    } catch {
+        return $false
+    } finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+    }
+}
+
 function Get-WiDACHidRoleRoots {
     $roles = @{}
-    foreach ($device in (Get-PnpDevice -PresentOnly -Class HIDClass)) {
-        if ($device.InstanceId -notlike 'USB\VID_303A&PID_82D0&MI_03\*') { continue }
-        try {
-            $description = [string](Get-PnpDeviceProperty -InstanceId $device.InstanceId -KeyName 'DEVPKEY_Device_BusReportedDeviceDesc' -ErrorAction Stop).Data
-        } catch { continue }
-        $role = if ($description -eq 'WiDAC UDP Source status') { 'source' } elseif ($description -eq 'WiDAC UDP Sink status') { 'sink' } else { $null }
+    $pnpDevices = @(Get-PnpDevice -PresentOnly -Class HIDClass)
+    foreach ($device in [HidSharp.DeviceList]::Local.GetHidDevices(0x303A, 0x82D0)) {
+        $productName = [string]$device.GetProductName()
+        $role = if ($productName -eq 'WiDAC UDP Source status') { 'source' } elseif ($productName -eq 'WiDAC UDP Sink status') { 'sink' } else { $null }
         if ($null -eq $role) { continue }
-        $root = Get-UsbCompositeRoot -InstanceId $device.InstanceId
-        if ($null -ne $root) { $roles[$root] = $role }
+        $devicePath = [string]$device.DevicePath
+        if ($devicePath.Length -lt 4 -or !$devicePath.StartsWith('\\?\', [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $pathParts = $devicePath.Substring(4).Split('#')
+        if ($pathParts.Length -lt 3 -or $pathParts[0] -ine 'HID') { continue }
+        $instanceId = "HID\$($pathParts[1])\$($pathParts[2])"
+        $pnpDevice = $pnpDevices | Where-Object { $_.InstanceId -ieq $instanceId } | Select-Object -First 1
+        if ($null -eq $pnpDevice) { continue }
+        $root = Get-UsbCompositeRoot -InstanceId $pnpDevice.InstanceId
+        if ($null -ne $root) {
+            $roles[$root] = [pscustomobject]@{
+                role = $role
+                featureReportLength = $device.GetMaxFeatureReportLength()
+                wifiFeatureReport4Supported = Test-WifiFeatureReport4 $device $role
+                pnpInstanceId = $pnpDevice.InstanceId
+            }
+        }
     }
     return $roles
 }
@@ -89,20 +124,43 @@ do {
     $sourceUsbRoot = if ($source.Count -eq 1) { Get-AudioUsbRoot -EndpointId $source[0].id } else { $null }
     $sinkUsbRoot = if ($sink.Count -eq 1) { Get-AudioUsbRoot -EndpointId $sink[0].id } else { $null }
     $hidRoleRoots = Get-WiDACHidRoleRoots
-    $sourceRoleVerified = $null -ne $sourceUsbRoot -and $hidRoleRoots[$sourceUsbRoot] -eq 'source'
-    $sinkRoleVerified = $null -ne $sinkUsbRoot -and $hidRoleRoots[$sinkUsbRoot] -eq 'sink'
+    $sourceRoleInfo = if ($null -ne $sourceUsbRoot) { $hidRoleRoots[$sourceUsbRoot] } else { $null }
+    $sinkRoleInfo = if ($null -ne $sinkUsbRoot) { $hidRoleRoots[$sinkUsbRoot] } else { $null }
+    $diagnosticSinkRoots = @($hidRoleRoots.Keys | Where-Object {
+        $hidRoleRoots[$_].role -eq 'sink' -and $hidRoleRoots[$_].wifiFeatureReport4Supported
+    })
+    $diagnosticSourceRoots = @($hidRoleRoots.Keys | Where-Object {
+        $hidRoleRoots[$_].role -eq 'source' -and $hidRoleRoots[$_].wifiFeatureReport4Supported
+    })
+    $sourceRoleVerified = $null -ne $sourceRoleInfo -and $sourceRoleInfo.role -eq 'source'
+    $sourceWifiFeatureVerified = $diagnosticSourceRoots.Count -eq 1 -and
+        $null -ne $sourceUsbRoot -and $sourceUsbRoot -eq $diagnosticSourceRoots[0]
+    $sinkWifiFeatureVerified = $diagnosticSinkRoots.Count -eq 1 -and
+        $null -ne $sinkUsbRoot -and $sinkUsbRoot -eq $diagnosticSinkRoots[0]
+    $sinkRoleVerified = $null -ne $sinkRoleInfo -and $sinkRoleInfo.role -eq 'sink' -and
+        (!$RequireWifiDiagnostics -or $sinkWifiFeatureVerified)
     $mappingReady = $source.Count -eq 1 -and $sink.Count -eq 1 -and $sourceRoleVerified -and
-        $sinkRoleVerified -and $sourceUsbRoot -ne $sinkUsbRoot
+        $sinkRoleVerified -and (!$RequireWifiDiagnostics -or $sourceWifiFeatureVerified) -and
+        $sourceUsbRoot -ne $sinkUsbRoot
     if (!$mappingReady -and (Get-Date) -lt $mappingDeadline) { Start-Sleep -Milliseconds 250 }
 } while (!$mappingReady -and (Get-Date) -lt $mappingDeadline)
 $mappingWaitMs = [math]::Round(((Get-Date) - $mappingStarted).TotalMilliseconds, 0)
 if ($source.Count -ne 1 -or $sink.Count -ne 1 -or !$sourceRoleVerified -or !$sinkRoleVerified -or $sourceUsbRoot -eq $sinkUsbRoot) {
     [ordered]@{
         schema = 'widac-physical-trial-v1'; outcome = 'NOT-RUN';
-        reason = 'The exact selected 48 kHz stereo endpoints could not be associated with separate Source and Sink HID role interfaces through Windows PnP.'
+        reason = if ($RequireWifiDiagnostics -and (!$sourceWifiFeatureVerified -or !$sinkWifiFeatureVerified)) {
+            'The selected Source and Sink endpoints are not uniquely associated with devices that return a valid Wi-Fi diagnostics Feature report ID 4.'
+        } else {
+            'The exact selected 48 kHz stereo endpoints could not be associated with separate Source and Sink HID role interfaces through Windows PnP.'
+        }
         endpoints = @($endpoints | Select-Object flow,name,sampleRate,channels)
         sourceRoleVerified = [bool]$sourceRoleVerified
         sinkRoleVerified = [bool]$sinkRoleVerified
+        wifiDiagnosticsRequired = [bool]$RequireWifiDiagnostics
+        sourceWifiDiagnosticsFeatureVerified = [bool]$sourceWifiFeatureVerified
+        sinkWifiDiagnosticsFeatureVerified = [bool]$sinkWifiFeatureVerified
+        sourceWifiDiagnosticsFeatureCandidateCount = $diagnosticSourceRoots.Count
+        sinkWifiDiagnosticsFeatureCandidateCount = $diagnosticSinkRoots.Count
         mappingWaitMs = $mappingWaitMs
         endpointIdsOmitted = $true
     } | ConvertTo-Json -Depth 5 | Write-Output
@@ -123,6 +181,12 @@ $sourceHidOut = Join-Path $EvidenceDirectory 'source-hid.stdout.json'
 $sourceHidErr = Join-Path $EvidenceDirectory 'source-hid.stderr.txt'
 $sinkHidOut = Join-Path $EvidenceDirectory 'sink-hid.stdout.json'
 $sinkHidErr = Join-Path $EvidenceDirectory 'sink-hid.stderr.txt'
+$sinkFeaturePath = Join-Path $EvidenceDirectory 'sink-feature.jsonl'
+$sinkFeatureOut = Join-Path $EvidenceDirectory 'sink-feature.stdout.json'
+$sinkFeatureErr = Join-Path $EvidenceDirectory 'sink-feature.stderr.txt'
+$sourceFeaturePath = Join-Path $EvidenceDirectory 'source-feature.jsonl'
+$sourceFeatureOut = Join-Path $EvidenceDirectory 'source-feature.stdout.json'
+$sourceFeatureErr = Join-Path $EvidenceDirectory 'source-feature.stderr.txt'
 
 function Start-DotnetProcess([string[]]$arguments, [string]$stdoutPath, [string]$stderrPath, [switch]$Wait) {
     $quoted = @($arguments | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }) -join ' '
@@ -146,8 +210,15 @@ if ($Signal -eq 'tone') {
 if ($LASTEXITCODE -ne 0) { throw "The deterministic $Signal source could not be generated." }
 
 $hidDuration = $toneSeconds + 4
-$sourceHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Source','--seconds',"$hidDuration",'--output',$sourceHidPath) -stdoutPath $sourceHidOut -stderrPath $sourceHidErr
-$sinkHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Sink','--seconds',"$hidDuration",'--output',$sinkHidPath) -stdoutPath $sinkHidOut -stderrPath $sinkHidErr
+$sourceHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Source','--pnp-instance-id',$sourceRoleInfo.pnpInstanceId,'--seconds',"$hidDuration",'--output',$sourceHidPath) -stdoutPath $sourceHidOut -stderrPath $sourceHidErr
+$sinkHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Sink','--pnp-instance-id',$sinkRoleInfo.pnpInstanceId,'--seconds',"$hidDuration",'--output',$sinkHidPath) -stdoutPath $sinkHidOut -stderrPath $sinkHidErr
+$sinkFeatureProbe = $null
+$sourceFeatureProbe = $null
+if ($RequireWifiDiagnostics) {
+    $featurePseudonymSalt = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    $sourceFeatureProbe = Start-DotnetProcess -arguments @($player,'--hid-feature-probe','--product-contains','Source','--pnp-instance-id',$sourceRoleInfo.pnpInstanceId,'--pseudonym-salt',$featurePseudonymSalt,'--seconds',"$hidDuration",'--interval-ms','500','--output',$sourceFeaturePath) -stdoutPath $sourceFeatureOut -stderrPath $sourceFeatureErr
+    $sinkFeatureProbe = Start-DotnetProcess -arguments @($player,'--hid-feature-probe','--product-contains','Sink','--pnp-instance-id',$sinkRoleInfo.pnpInstanceId,'--pseudonym-salt',$featurePseudonymSalt,'--seconds',"$hidDuration",'--interval-ms','500','--output',$sinkFeaturePath) -stdoutPath $sinkFeatureOut -stderrPath $sinkFeatureErr
+}
 $play = Start-DotnetProcess -arguments @($player,'--play','--device-id',$SourceDeviceId,'--expect-name',$source[0].name,'--wav',$sourceWav,'--ready-file',$readyFile,'--buffer-ms',"$PlaybackBufferMs") -stdoutPath $playerOut -stderrPath $playerErr
 
 $readyDeadline = (Get-Date).AddSeconds(20)
@@ -177,6 +248,8 @@ $captureExitCode = $null
 if ($captureProcessExited) { $captureExitCode = $captureProcess.ExitCode }
 $captureReport = $null
 if (Test-Path $captureOut) { try { $captureReport = Get-Content $captureOut -Raw | ConvertFrom-Json } catch {} }
+$startupDiscontinuityAssessment = Get-WasapiStartupDiscontinuityDisposition $captureReport
+$startupDiscontinuityDisposition = $startupDiscontinuityAssessment.disposition
 $hostContinuityFailures = @()
 if ($resolvedCaptureImplementation -eq 'direct-client' -and $null -eq $captureReport) {
     $hostContinuityFailures += 'capture_receipt_missing_or_invalid'
@@ -184,7 +257,10 @@ if ($resolvedCaptureImplementation -eq 'direct-client' -and $null -eq $captureRe
     if ($captureReport.recordingDisposition -ne 'PASS') { $hostContinuityFailures += 'recording_not_complete' }
     if (!$captureReport.enoughFrames) { $hostContinuityFailures += 'insufficient_captured_frames' }
     if ($captureReport.silentPacketCount -ne 0) { $hostContinuityFailures += 'wasapi_silent_packet' }
-    if ($captureReport.discontinuityPacketCount -ne 0) { $hostContinuityFailures += 'wasapi_data_discontinuity' }
+    if ($captureReport.discontinuityPacketCount -ne 0 -and
+        $startupDiscontinuityDisposition -ne 'ACCEPTED-STARTUP-EVENT') {
+        $hostContinuityFailures += 'wasapi_data_discontinuity'
+    }
     if ($captureReport.timestampErrorPacketCount -ne 0) { $hostContinuityFailures += 'wasapi_timestamp_error' }
     if ($captureReport.devicePositionDiscontinuityCount -ne 0 -or
         $captureReport.devicePositionGapFrames -ne 0 -or $captureReport.devicePositionOverlapFrames -ne 0) {
@@ -217,11 +293,57 @@ $sourceHid.WaitForExit(15000) | Out-Null
 $sinkHid.WaitForExit(15000) | Out-Null
 if (!$sourceHid.HasExited) { Stop-Process -Id $sourceHid.Id -Force }
 if (!$sinkHid.HasExited) { Stop-Process -Id $sinkHid.Id -Force }
+if ($null -ne $sourceFeatureProbe) {
+    $sourceFeatureProbe.WaitForExit(15000) | Out-Null
+    if (!$sourceFeatureProbe.HasExited) { Stop-Process -Id $sourceFeatureProbe.Id -Force }
+}
+if ($null -ne $sinkFeatureProbe) {
+    $sinkFeatureProbe.WaitForExit(15000) | Out-Null
+    if (!$sinkFeatureProbe.HasExited) { Stop-Process -Id $sinkFeatureProbe.Id -Force }
+}
 
 $sourceStatus = $null
 $sinkStatus = $null
+$sourceFeatureStatus = $null
+$sinkFeatureStatus = $null
 if (Test-Path $sourceHidOut) { try { $sourceStatus = Get-Content $sourceHidOut -Raw | ConvertFrom-Json } catch {} }
 if (Test-Path $sinkHidOut) { try { $sinkStatus = Get-Content $sinkHidOut -Raw | ConvertFrom-Json } catch {} }
+if (Test-Path $sourceFeatureOut) { try { $sourceFeatureStatus = Get-Content $sourceFeatureOut -Raw | ConvertFrom-Json } catch {} }
+if (Test-Path $sinkFeatureOut) { try { $sinkFeatureStatus = Get-Content $sinkFeatureOut -Raw | ConvertFrom-Json } catch {} }
+if ($null -eq $sourceFeatureStatus -and (Test-Path $sourceFeatureErr)) {
+    try { $sourceFeatureStatus = Get-Content $sourceFeatureErr -Raw | ConvertFrom-Json } catch {}
+}
+if ($null -eq $sinkFeatureStatus -and (Test-Path $sinkFeatureErr)) {
+    try { $sinkFeatureStatus = Get-Content $sinkFeatureErr -Raw | ConvertFrom-Json } catch {}
+}
+$wifiPeerCorrelation = if ($RequireWifiDiagnostics) {
+    $correlationTool = Join-Path $PSScriptRoot '..\tools\wifi_feature_correlation.py'
+    $correlationLines = & python $correlationTool --source $sourceFeaturePath --sink $sinkFeaturePath
+    if ($LASTEXITCODE -eq 0) {
+        try { ($correlationLines -join "`n") | ConvertFrom-Json } catch {
+            [ordered]@{ outcome = 'INCONCLUSIVE'; reason = 'Wi-Fi correlation result was not valid JSON.' }
+        }
+    } else {
+        [ordered]@{ outcome = 'INCONCLUSIVE'; reason = "Wi-Fi correlation helper exited with code $LASTEXITCODE." }
+    }
+} else {
+    [ordered]@{ outcome = 'NOT-RUN'; reason = 'Wi-Fi Feature probes were not requested.' }
+}
+$wifiDiagnosticsOutcome = if (!$RequireWifiDiagnostics) {
+    'NOT-RUN'
+} elseif ($null -eq $sourceFeatureStatus -or $null -eq $sinkFeatureStatus) {
+    'INCONCLUSIVE'
+} elseif ($sourceFeatureStatus.outcome -eq 'FAIL' -or $sinkFeatureStatus.outcome -eq 'FAIL' -or
+    $sourceFeatureStatus.wifiProbeOutcome -eq 'FAIL' -or $sinkFeatureStatus.wifiProbeOutcome -eq 'FAIL' -or
+    $wifiPeerCorrelation.outcome -eq 'FAIL') {
+    'FAIL'
+} elseif ($sourceFeatureStatus.outcome -eq 'PASS' -and $sinkFeatureStatus.outcome -eq 'PASS' -and
+    $sourceFeatureStatus.wifiProbeOutcome -eq 'PASS' -and $sinkFeatureStatus.wifiProbeOutcome -eq 'PASS' -and
+    $wifiPeerCorrelation.outcome -eq 'PASS') {
+    'PASS'
+} else {
+    'INCONCLUSIVE'
+}
 $sourceCounters = $sourceStatus.counterDeltas
 $sinkCounters = $sinkStatus.counterDeltas
 $sourceWindow = $null
@@ -244,10 +366,18 @@ if ($null -ne $captureReport -and $captureReport.streamStartedUtc -and $captureR
 }
 $sourceWindowCounters = $sourceWindow.counterDeltas
 $sinkWindowCounters = $sinkWindow.counterDeltas
+$sourceSteadyCounters = $sourceSteadyStateWindow.counterDeltas
+$sinkSteadyCounters = $sinkSteadyStateWindow.counterDeltas
+$sourceStartupUnderflow = if ($null -ne $sourceWindowCounters -and $null -ne $sourceSteadyCounters) {
+    Get-FirmwareStartupUnderflowDisposition $sourceWindowCounters.txSourceUnderflow $sourceSteadyCounters.txSourceUnderflow
+} else { [ordered]@{ disposition = 'INCONCLUSIVE'; fullWindowFrames = $null; steadyStateFrames = $null; allowanceFrames = 480 } }
+$sinkStartupUnderflow = if ($null -ne $sinkWindowCounters -and $null -ne $sinkSteadyCounters) {
+    Get-FirmwareStartupUnderflowDisposition $sinkWindowCounters.rxUsbUnderflow $sinkSteadyCounters.rxUsbUnderflow
+} else { [ordered]@{ disposition = 'INCONCLUSIVE'; fullWindowFrames = $null; steadyStateFrames = $null; allowanceFrames = 480 } }
 $sourceClean = $null -ne $sourceWindowCounters -and $sourceWindow.outcome -eq 'PASS' -and
     $sourceStatus.outcome -eq 'PASS' -and $sourceStatus.role -eq 'source' -and
     $sourceStatus.reportVersion -eq 2 -and $sourceCounters.txPeerAssociated -and $sourceWindowCounters.txDatagrams -gt 0 -and
-    $sourceWindowCounters.txRingDropped -eq 0 -and $sourceWindowCounters.txSourceUnderflow -eq 0 -and
+    $sourceWindowCounters.txRingDropped -eq 0 -and $sourceStartupUnderflow.disposition -in @('NOT-OBSERVED','ACCEPTED-STARTUP-EVENT') -and
     $sourceWindowCounters.txSendErrors -eq 0 -and $sourceWindowCounters.txSendWouldBlock -eq 0 -and
     $sourceWindowCounters.txSendNoBuffer -eq 0 -and $sourceWindowCounters.txSendOtherErrors -eq 0 -and
     $sourceWindowCounters.txPeerJoinEvents -eq 0 -and $sourceWindowCounters.txPeerLeaveEvents -eq 0
@@ -255,15 +385,18 @@ $sinkClean = $null -ne $sinkWindowCounters -and $sinkWindow.outcome -eq 'PASS' -
     $sinkStatus.outcome -eq 'PASS' -and $sinkStatus.role -eq 'sink' -and $sinkStatus.reportVersion -eq 2 -and
     $sinkWindowCounters.rxDatagrams -gt 0 -and $sinkWindowCounters.rxAccepted -gt 0 -and
     $sinkWindowCounters.rxBadDatagrams -eq 0 -and $sinkWindowCounters.rxMissingPackets -eq 0 -and
-    $sinkWindowCounters.rxUsbUnderflow -eq 0 -and $sinkWindowCounters.rxRingDropped -eq 0 -and
+    $sinkStartupUnderflow.disposition -in @('NOT-OBSERVED','ACCEPTED-STARTUP-EVENT') -and $sinkWindowCounters.rxRingDropped -eq 0 -and
     $sinkWindowCounters.rxFuturePackets -eq 0 -and $sinkWindowCounters.rxStalePackets -eq 0 -and
     $sinkWindowCounters.rxDuplicatePackets -eq 0 -and $sinkWindowCounters.rxFrameDiscontinuities -eq 0 -and
     $sinkWindowCounters.rxSequenceResyncs -eq 0 -and $sinkWindowCounters.rxSessionResets -eq 0
 $signalPass = if ($Signal -eq 'tone') { $toneExit -eq 0 } else {
-    $captureReport.strictOutcome -eq 'PASS' -and $captureReport.sequenceOracle.outcome -eq 'PASS'
+    $captureReport.sequenceOracle.outcome -eq 'PASS' -and
+        ($captureReport.strictOutcome -eq 'PASS' -or
+            $startupDiscontinuityDisposition -eq 'ACCEPTED-STARTUP-EVENT')
 }
-$sourceSteadyCounters = $sourceSteadyStateWindow.counterDeltas
-$sinkSteadyCounters = $sinkSteadyStateWindow.counterDeltas
+$captureAccepted = $captureExitCode -eq 0 -or
+    ($startupDiscontinuityDisposition -eq 'ACCEPTED-STARTUP-EVENT' -and
+        $captureReport.recordingDisposition -eq 'PASS' -and $signalPass)
 $sourceSteadyClean = $null -ne $sourceSteadyCounters -and $sourceSteadyStateWindow.outcome -eq 'PASS' -and
     $sourceStatus.outcome -eq 'PASS' -and $sourceStatus.role -eq 'source' -and
     $sourceSteadyCounters.txDatagrams -gt 0 -and $sourceSteadyCounters.txRingDropped -eq 0 -and
@@ -292,8 +425,12 @@ $steadyStateOutcome = if ($sourceSteadyClean -and $sinkSteadyClean -and $hostCon
 }
 $outcome = if ($null -eq $captureExitCode) {
     'INCONCLUSIVE'
-} elseif ($captureExitCode -ne 0 -or !$signalPass -or !$sourceClean -or !$sinkClean) {
+} elseif (!$captureAccepted -or !$signalPass -or !$sourceClean -or !$sinkClean) {
     'FAIL'
+} elseif ($wifiDiagnosticsOutcome -eq 'FAIL') {
+    'FAIL'
+} elseif ($wifiDiagnosticsOutcome -eq 'INCONCLUSIVE') {
+    'INCONCLUSIVE'
 } elseif ($resolvedCaptureImplementation -eq 'direct-client' -and $hostContinuityClean) {
     'PASS'
 } elseif ($CaptureMode -eq 'shared' -and $resolvedCaptureImplementation -eq 'direct-client') {
@@ -321,6 +458,12 @@ $receipt = [ordered]@{
     endpointIdsOmitted = $true
     sourceRoleVerifiedThroughPnpHid = [bool]$sourceRoleVerified
     sinkRoleVerifiedThroughPnpHid = [bool]$sinkRoleVerified
+    wifiDiagnosticsRequired = [bool]$RequireWifiDiagnostics
+    wifiDiagnosticsOutcome = $wifiDiagnosticsOutcome
+    sourceWifiDiagnosticsFeatureVerified = [bool]$sourceWifiFeatureVerified
+    sinkWifiDiagnosticsFeatureVerified = [bool]$sinkWifiFeatureVerified
+    sourceWifiDiagnosticsFeatureCandidateCount = $diagnosticSourceRoots.Count
+    sinkWifiDiagnosticsFeatureCandidateCount = $diagnosticSinkRoots.Count
     usbRootIdsOmitted = $true
     signal = $Signal
     sourceSignal = if ($Signal -eq 'tone') { "997 Hz, $([math]::Round($Amplitude * 100, 1))% peak, diagnostic signal; not for speaker monitoring" } else { 'Full-range PR28-compatible 24-bit frame index plus CRC-8 diagnostic; DO-NOT-MONITOR audibly' }
@@ -331,6 +474,12 @@ $receipt = [ordered]@{
     captureRecordingDisposition = $captureReport.recordingDisposition
     captureStrictOutcome = $captureReport.strictOutcome
     captureStrictOutcomeReasons = $captureReport.strictOutcomeReasons
+    captureAcceptancePolicy = [ordered]@{
+        startupDiscontinuityDisposition = $startupDiscontinuityDisposition
+        allowanceMilliseconds = $startupDiscontinuityAssessment.allowanceMilliseconds
+        acceptedEvent = $startupDiscontinuityAssessment.event
+        rule = 'A sole WASAPI DATA_DISCONTINUITY on packet 1 within the declared startup interval may be classified as startup only when frame count, signal/oracle, device positions, timestamps, silence, buffers and host servicing are otherwise clean. The raw strict recorder verdict and event remain in this receipt.'
+    }
     hostContinuityClean = $hostContinuityClean
     hostContinuityFailures = $hostContinuityFailures
     captureImplementation = $resolvedCaptureImplementation
@@ -339,16 +488,26 @@ $receipt = [ordered]@{
     toneAnalysis = $toneReport
     sourceHid = $sourceStatus
     sinkHid = $sinkStatus
+    sourceFeatureProbe = $sourceFeatureStatus
+    sourceFeatureProbeWindow = if ($RequireWifiDiagnostics) { 'Concurrent with playback and capture; uses the same ephemeral identifier-pseudonym salt as the Sink probe. GET_FEATURE telemetry is diagnostic only, not proof of audio continuity.' } else { 'NOT-RUN' }
+    sinkFeatureProbe = $sinkFeatureStatus
+    sinkFeatureProbeWindow = if ($RequireWifiDiagnostics) { 'Concurrent with playback and capture; includes startup and post-capture HID service time. Feature GET telemetry is diagnostic only, not proof of audio continuity.' } else { 'NOT-RUN' }
+    wifiPeerCorrelation = $wifiPeerCorrelation
     sourceHidCaptureWindow = $sourceWindow
     sinkHidCaptureWindow = $sinkWindow
     steadyStateAnalysis = [ordered]@{
         outcome = $steadyStateOutcome
         warmupMilliseconds = $steadyStateWarmupMs
-        interpretation = 'Separate post-startup diagnostic window. The full-window outcome above remains authoritative and is not replaced by this result.'
+        interpretation = 'Separate post-startup continuity window. Full-window counters and strict recorder details remain in the receipt; the only startup exceptions are explicit, bounded and reported separately.'
         sourceCountersClean = [bool]$sourceSteadyClean
         sinkCountersClean = [bool]$sinkSteadyClean
         sourceWindow = $sourceSteadyStateWindow
         sinkWindow = $sinkSteadyStateWindow
+    }
+    firmwareStartupEvents = [ordered]@{
+        sourceUnderflow = $sourceStartupUnderflow
+        sinkUsbUnderflow = $sinkStartupUnderflow
+        rule = 'At most one 480-frame callback underflow is accepted only when the full-window count is within allowance and the post-250-ms count is zero. Raw full and steady-state counts remain visible.'
     }
     sourceCountersClean = [bool]$sourceClean
     sinkCountersClean = [bool]$sinkClean

@@ -10,10 +10,42 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from package_physical_trial import copy_unless_same_file, hid_counter_changes  # noqa: E402
+from package_physical_trial import (  # noqa: E402
+    copy_unless_same_file,
+    hid_counter_changes,
+    trial_archive_file_names,
+)
 
 
 class PhysicalEvidencePackagingTests(unittest.TestCase):
+    def test_trial_archive_includes_optional_hid_feature_probe(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            run = Path(temporary)
+            files = trial_archive_file_names(
+                run, "source-tone.wav", "sink-capture.wav", "tone"
+            )
+            self.assertNotIn("source-feature.jsonl", files)
+            self.assertNotIn("source-feature.stdout.json", files)
+            self.assertNotIn("source-feature.stderr.txt", files)
+            self.assertNotIn("sink-feature.jsonl", files)
+            self.assertNotIn("sink-feature.stdout.json", files)
+            self.assertNotIn("sink-feature.stderr.txt", files)
+            (run / "source-feature.jsonl").write_text("{}\n", encoding="utf-8")
+            (run / "source-feature.stdout.json").write_text("{}\n", encoding="utf-8")
+            (run / "source-feature.stderr.txt").write_text("{}\n", encoding="utf-8")
+            (run / "sink-feature.jsonl").write_text("{}\n", encoding="utf-8")
+            (run / "sink-feature.stdout.json").write_text("{}\n", encoding="utf-8")
+            (run / "sink-feature.stderr.txt").write_text("{}\n", encoding="utf-8")
+            files = trial_archive_file_names(
+                run, "source-tone.wav", "sink-capture.wav", "tone"
+            )
+            self.assertIn("source-feature.jsonl", files)
+            self.assertIn("source-feature.stdout.json", files)
+            self.assertIn("source-feature.stderr.txt", files)
+            self.assertIn("sink-feature.jsonl", files)
+            self.assertIn("sink-feature.stdout.json", files)
+            self.assertIn("sink-feature.stderr.txt", files)
+
     def test_hid_timeout_events_do_not_break_counter_change_localisation(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             log = Path(temporary) / "sink-hid.jsonl"

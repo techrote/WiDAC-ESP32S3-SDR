@@ -14,7 +14,9 @@ $build=[IO.Path]::GetFullPath($OutputRoot)
 $env:IDF_TOOLS_PATH=[IO.Path]::GetFullPath($IdfToolsRoot)
 . (Join-Path $IdfRoot 'export.ps1')
 $idfPy=Join-Path $IdfRoot 'tools/idf.py'
-python $idfPy -C $PSScriptRoot -B $build -D IDF_TARGET=esp32s3 -D WIDAC_ROLE=$Role -D WIDAC_AP_CHANNEL=$ApChannel reconfigure build
+$configureArgs=@('-C',$PSScriptRoot,'-B',$build,'-D','IDF_TARGET=esp32s3','-D',"WIDAC_ROLE=$Role")
+if($Role -eq 'tx') { $configureArgs += @('-D',"WIDAC_AP_CHANNEL=$ApChannel") }
+python $idfPy @configureArgs reconfigure build
 if($LASTEXITCODE -ne 0) { throw "WiDAC $Role firmware build failed." }
 python (Join-Path $PSScriptRoot 'receipt.py') --build $build --sdk $IdfRoot --role $Role --ap-channel $ApChannel
 if($LASTEXITCODE -ne 0) { throw 'WiDAC build receipt generation failed.' }

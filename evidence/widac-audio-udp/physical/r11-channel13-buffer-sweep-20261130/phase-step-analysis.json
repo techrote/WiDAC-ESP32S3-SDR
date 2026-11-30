@@ -1,0 +1,106 @@
+{
+  "schema": "widac-tone-phase-step-analysis-v1",
+  "evidenceClass": "HOST-ANALYSIS",
+  "method": "For each PCM16 stereo WAV, fit one common sinusoid frequency to adjacent left-channel windows before and after the supplied sample frame, then compare their complex phase. The expected phase is the wrapped phase advance for gap-frames at the fitted frequency. This is a diagnostic cross-check, not a sample-exact continuity oracle.",
+  "numpyVersion": "2.5.5",
+  "pythonVersion": "3.13.16",
+  "parameters": {
+    "frequencyHzCenter": 997.0,
+    "searchHz": 2.0,
+    "frequencyStepHz": 0.002,
+    "windowMsEachSide": 100.0,
+    "eventSampleFrame": 1200000,
+    "candidateGapFrames": 480
+  },
+  "captures": [
+    {
+      "label": "40ms",
+      "waveFile": "sink-capture.wav",
+      "waveSha256": "5db388300fca03d19daa02d9c1b8d4b1ef9ed4c9e8decebb29be69b0459a4278",
+      "sampleRate": 48000,
+      "eventSampleFrame": 1200000,
+      "windowFrames": 4800,
+      "frequencyFitHz": 997.076,
+      "observedPhaseStepDegrees": 0.012,
+      "expectedPhaseStepForGapDegrees": -10.5264,
+      "differenceFromGapPredictionDegrees": 10.5384
+    },
+    {
+      "label": "20ms",
+      "waveFile": "sink-capture.wav",
+      "waveSha256": "8cc413b685aa132f1b43015cbeaa67ec8607c7066899b171dc559d3c59a64db9",
+      "sampleRate": 48000,
+      "eventSampleFrame": 1200000,
+      "windowFrames": 4800,
+      "frequencyFitHz": 997.016,
+      "observedPhaseStepDegrees": -0.1621,
+      "expectedPhaseStepForGapDegrees": -10.7424,
+      "differenceFromGapPredictionDegrees": 10.5803
+    },
+    {
+      "label": "10ms",
+      "waveFile": "sink-capture.wav",
+      "waveSha256": "e69297a3d19cef17ec0407beadb834885467a95be01558512b11a0b4137f144d",
+      "sampleRate": 48000,
+      "eventSampleFrame": 1200000,
+      "windowFrames": 4800,
+      "frequencyFitHz": 997.106,
+      "observedPhaseStepDegrees": 0.1736,
+      "expectedPhaseStepForGapDegrees": -10.4184,
+      "differenceFromGapPredictionDegrees": 10.592
+    },
+    {
+      "label": "5ms-first",
+      "waveFile": "sink-capture.wav",
+      "waveSha256": "a307a21721bd8e70b0cf7444d59875c8950780c2adf5511967a67cce10cb309e",
+      "sampleRate": 48000,
+      "eventSampleFrame": 1200000,
+      "windowFrames": 4800,
+      "frequencyFitHz": 996.928,
+      "observedPhaseStepDegrees": -11.202,
+      "expectedPhaseStepForGapDegrees": -11.0592,
+      "differenceFromGapPredictionDegrees": -0.1428
+    },
+    {
+      "label": "5ms-repeat",
+      "waveFile": "sink-capture.wav",
+      "waveSha256": "aae4942016da8a75d9c7eb782add6c3ec872a925179b3206a9b6b855a6f35d27",
+      "sampleRate": 48000,
+      "eventSampleFrame": 1200000,
+      "windowFrames": 4800,
+      "frequencyFitHz": 996.884,
+      "observedPhaseStepDegrees": -11.2915,
+      "expectedPhaseStepForGapDegrees": -11.2176,
+      "differenceFromGapPredictionDegrees": -0.0739
+    },
+    {
+      "label": "capture5-playback10",
+      "waveFile": "sink-capture.wav",
+      "waveSha256": "ffbe64ac27511be0eefd4b35b364ae429134b0b7ed33534bfefa362ce36e5077",
+      "sampleRate": 48000,
+      "eventSampleFrame": 1200000,
+      "windowFrames": 4800,
+      "frequencyFitHz": 996.664,
+      "observedPhaseStepDegrees": -13.0102,
+      "expectedPhaseStepForGapDegrees": -12.0096,
+      "differenceFromGapPredictionDegrees": -1.0006
+    },
+    {
+      "label": "capture10-playback5",
+      "waveFile": "sink-capture.wav",
+      "waveSha256": "96b91b74b4f78076b5ba0f0b389ddb1e2a3500584a421d25ff604117ebc850ec",
+      "sampleRate": 48000,
+      "eventSampleFrame": 1200000,
+      "windowFrames": 4800,
+      "frequencyFitHz": 996.6,
+      "observedPhaseStepDegrees": 0.2757,
+      "expectedPhaseStepForGapDegrees": -12.24,
+      "differenceFromGapPredictionDegrees": 12.5157
+    }
+  ],
+  "interpretationLimitations": [
+    "The tone is periodic; phase is corroborative evidence, not unique sample indexing.",
+    "ASRC and independent USB clocks can move phase gradually; the adjacent windows share one best-fit frequency.",
+    "A phase step matching the position gap supports a real PCM discontinuity but does not identify whether firmware, USB transport, or Windows capture caused it."
+  ]
+}

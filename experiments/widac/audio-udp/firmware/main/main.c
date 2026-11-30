@@ -11,6 +11,7 @@
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#include "esp_wifi_ap_get_sta_list.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/portmacro.h"
 #include "freertos/task.h"
@@ -41,6 +42,15 @@
 #define WIDAC_REPORT_BYTES 56u
 #define WIDAC_STATUS_VERSION 2u
 #define WIDAC_HID_DIAGNOSTICS_VERSION 1u
+#define WIDAC_WIFI_DIAGNOSTICS_VERSION 1u
+#define WIDAC_WIFI_DIAGNOSTICS_SAMPLE_MS 1000u
+
+#define WIDAC_WIFI_FLAG_LINK_UP       (1u << 0)
+#define WIDAC_WIFI_FLAG_LOCAL_IP       (1u << 1)
+#define WIDAC_WIFI_FLAG_SOCKET_READY  (1u << 2)
+#define WIDAC_WIFI_FLAG_BSSID_HASH    (1u << 3)
+#define WIDAC_WIFI_FLAG_STATION_HASH  (1u << 4)
+#define WIDAC_WIFI_FLAG_PEER_IPV4     (1u << 5)
 
 typedef struct {
     uint8_t version;
@@ -87,6 +97,32 @@ _Static_assert(sizeof(widac_hid_diagnostics_report_t) == WIDAC_REPORT_BYTES,
                "WiDAC HID diagnostics report size");
 
 typedef struct {
+    uint8_t version;
+    uint8_t role;
+    uint8_t mode;
+    uint8_t channel;
+    uint16_t flags;
+    uint16_t ap_client_count;
+    uint32_t local_ipv4;
+    uint16_t local_udp_port;
+    uint16_t peer_udp_port;
+    uint32_t peer_ipv4;
+    uint32_t ap_bssid_hash32;
+    uint32_t station_mac_hash32;
+    uint32_t last_udp_event_ms;
+    uint32_t udp_worker_heartbeat_ms;
+    uint32_t wifi_join_events;
+    uint32_t wifi_leave_events;
+    uint32_t socket_errors;
+    uint32_t last_socket_errno;
+    int16_t rssi_dbm;
+    uint16_t sample_period_ms;
+} __attribute__((packed)) widac_wifi_diagnostics_report_t;
+
+_Static_assert(sizeof(widac_wifi_diagnostics_report_t) == WIDAC_REPORT_BYTES,
+               "WiDAC Wi-Fi diagnostics report size");
+
+typedef struct {
     _Atomic uint32_t tx_usb_frames;
     _Atomic uint32_t tx_ring_dropped;
     _Atomic uint32_t tx_source_underflow;
@@ -123,6 +159,19 @@ static portMUX_TYPE s_rx_ring_lock = portMUX_INITIALIZER_UNLOCKED;
 #endif
 static _Atomic bool s_wifi_connected;
 static _Atomic uint32_t s_rx_reset_generation;
+static _Atomic bool s_udp_socket_ready;
+static _Atomic uint32_t s_udp_local_port;
+static _Atomic uint32_t s_udp_peer_ipv4;
+static _Atomic uint32_t s_udp_peer_port;
+static _Atomic uint32_t s_last_udp_event_ms;
+static _Atomic uint32_t s_udp_worker_heartbeat_ms;
+static _Atomic uint32_t s_wifi_join_events;
+static _Atomic uint32_t s_wifi_leave_events;
+static _Atomic uint32_t s_socket_errors;
+static _Atomic uint32_t s_last_socket_errno;
+static portMUX_TYPE s_wifi_diagnostics_lock = portMUX_INITIALIZER_UNLOCKED;
+static widac_wifi_diagnostics_report_t s_wifi_diagnostics;
+static esp_netif_t *s_wifi_netif;
 #if !WIDAC_ROLE_TX
 static _Atomic uint32_t s_rx_stream_generation;
 static _Atomic uint32_t s_rx_asrc_generation;
@@ -312,16 +361,20 @@ static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *d
 {
     (void)context;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        add_counter(&s_wifi_leave_events, 1);
         atomic_store_explicit(&s_wifi_connected, false, memory_order_release);
         atomic_fetch_add_explicit(&s_rx_reset_generation, 1, memory_order_acq_rel);
         ESP_LOGW(TAG, "Wi-Fi station disconnected; reconnecting");
         (void)esp_wifi_connect();
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
+        add_counter(&s_wifi_join_events, 1);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         const ip_event_got_ip_t *event = (const ip_event_got_ip_t *)data;
         atomic_store_explicit(&s_wifi_connected, true, memory_order_release);
         ESP_LOGI(TAG, "Wi-Fi station address " IPSTR, IP2STR(&event->ip_info.ip));
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STADISCONNECTED) {
 #if WIDAC_ROLE_TX
+        add_counter(&s_wifi_leave_events, 1);
         atomic_store_explicit(&s_wifi_connected, false, memory_order_release);
         atomic_fetch_add_explicit(&s_tx_session_generation, 1, memory_order_acq_rel);
         add_counter(&s_tx_ap_leave_events, 1);
@@ -329,6 +382,7 @@ static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *d
         ESP_LOGW(TAG, "Wi-Fi audio receiver left the source AP");
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
 #if WIDAC_ROLE_TX
+        add_counter(&s_wifi_join_events, 1);
         atomic_store_explicit(&s_wifi_connected, true, memory_order_release);
         atomic_fetch_add_explicit(&s_tx_session_generation, 1, memory_order_acq_rel);
         add_counter(&s_tx_ap_join_events, 1);
@@ -355,7 +409,8 @@ static void start_wifi(void)
     ESP_ERROR_CHECK(esp_wifi_set_country_code("GB", false));
     ESP_LOGI(TAG, "Channel-13 test uses GB Wi-Fi regulatory rules in RAM");
 #endif
-    esp_netif_create_default_wifi_ap();
+    s_wifi_netif = esp_netif_create_default_wifi_ap();
+    ESP_ERROR_CHECK(s_wifi_netif == NULL ? ESP_FAIL : ESP_OK);
     wifi_config_t config = {0};
     memcpy(config.ap.ssid, WIDAC_SSID, sizeof(WIDAC_SSID) - 1);
     memcpy(config.ap.password, WIDAC_PASSWORD, sizeof(WIDAC_PASSWORD) - 1);
@@ -369,14 +424,14 @@ static void start_wifi(void)
     ESP_ERROR_CHECK(esp_wifi_start());
     ESP_LOGI(TAG, "SoftAP %s started, waiting for a UDP audio receiver", WIDAC_SSID);
 #else
-    esp_netif_t *station = esp_netif_create_default_wifi_sta();
-    ESP_ERROR_CHECK(station == NULL ? ESP_FAIL : ESP_OK);
-    ESP_ERROR_CHECK(esp_netif_dhcpc_stop(station));
+    s_wifi_netif = esp_netif_create_default_wifi_sta();
+    ESP_ERROR_CHECK(s_wifi_netif == NULL ? ESP_FAIL : ESP_OK);
+    ESP_ERROR_CHECK(esp_netif_dhcpc_stop(s_wifi_netif));
     esp_netif_ip_info_t ip = {0};
     IP4_ADDR(&ip.ip, 192, 168, 4, 2);
     IP4_ADDR(&ip.gw, 192, 168, 4, 1);
     IP4_ADDR(&ip.netmask, 255, 255, 255, 0);
-    ESP_ERROR_CHECK(esp_netif_set_ip_info(station, &ip));
+    ESP_ERROR_CHECK(esp_netif_set_ip_info(s_wifi_netif, &ip));
     wifi_config_t config = {0};
     memcpy(config.sta.ssid, WIDAC_SSID, sizeof(WIDAC_SSID) - 1);
     memcpy(config.sta.password, WIDAC_PASSWORD, sizeof(WIDAC_PASSWORD) - 1);
@@ -391,6 +446,107 @@ static void start_wifi(void)
 #endif
 }
 
+static uint32_t mac_hash32(const uint8_t mac[6])
+{
+    uint32_t hash = UINT32_C(2166136261);
+    for (size_t i = 0; i < 6; ++i) {
+        hash ^= mac[i];
+        hash *= UINT32_C(16777619);
+    }
+    return hash;
+}
+
+static void wifi_diagnostics_task(void *context)
+{
+    (void)context;
+    for (;;) {
+        widac_wifi_diagnostics_report_t report = {0};
+        report.version = WIDAC_WIFI_DIAGNOSTICS_VERSION;
+        report.role = WIDAC_ROLE_TX ? 1u : 2u;
+        report.mode = WIDAC_ROLE_TX ? 1u : 2u;
+        report.sample_period_ms = WIDAC_WIFI_DIAGNOSTICS_SAMPLE_MS;
+
+        wifi_mode_t mode = WIFI_MODE_NULL;
+        if (esp_wifi_get_mode(&mode) == ESP_OK) {
+            report.mode = mode == WIFI_MODE_AP ? 1u : mode == WIFI_MODE_STA ? 2u : 0u;
+        }
+        uint8_t primary_channel = 0;
+        wifi_second_chan_t secondary_channel = WIFI_SECOND_CHAN_NONE;
+        if (esp_wifi_get_channel(&primary_channel, &secondary_channel) == ESP_OK) {
+            report.channel = primary_channel;
+        }
+
+        uint8_t mac[6] = {0};
+#if WIDAC_ROLE_TX
+        wifi_sta_list_t stations = {0};
+        if (esp_wifi_ap_get_sta_list(&stations) == ESP_OK) {
+            report.ap_client_count = stations.num;
+            if (stations.num > 0) {
+                report.flags |= WIDAC_WIFI_FLAG_LINK_UP;
+                wifi_sta_mac_ip_list_t stations_with_ip = {0};
+                if (esp_wifi_ap_get_sta_list_with_ip(&stations, &stations_with_ip) == ESP_OK) {
+                    const uint32_t intended_sink_ip = inet_addr("192.168.4.2");
+                    int count = stations_with_ip.num < stations.num ? stations_with_ip.num : stations.num;
+                    for (int i = 0; i < count; ++i) {
+                        if (stations_with_ip.sta[i].ip.addr == intended_sink_ip) {
+                            report.flags |= WIDAC_WIFI_FLAG_STATION_HASH;
+                            report.rssi_dbm = stations.sta[i].rssi;
+                            report.station_mac_hash32 = mac_hash32(stations_with_ip.sta[i].mac);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (esp_wifi_get_mac(WIFI_IF_AP, mac) == ESP_OK) {
+            report.ap_bssid_hash32 = mac_hash32(mac);
+            report.flags |= WIDAC_WIFI_FLAG_BSSID_HASH;
+        }
+        report.peer_ipv4 = ntohl(inet_addr("192.168.4.2"));
+        report.peer_udp_port = WIDAC_UDP_PORT;
+        report.flags |= WIDAC_WIFI_FLAG_PEER_IPV4;
+#else
+        wifi_ap_record_t ap = {0};
+        if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+            report.flags |= WIDAC_WIFI_FLAG_LINK_UP | WIDAC_WIFI_FLAG_BSSID_HASH;
+            report.channel = ap.primary;
+            report.rssi_dbm = ap.rssi;
+            report.ap_bssid_hash32 = mac_hash32(ap.bssid);
+        }
+        if (esp_wifi_get_mac(WIFI_IF_STA, mac) == ESP_OK) {
+            report.station_mac_hash32 = mac_hash32(mac);
+            report.flags |= WIDAC_WIFI_FLAG_STATION_HASH;
+        }
+        report.peer_ipv4 = atomic_load_explicit(&s_udp_peer_ipv4, memory_order_relaxed);
+        report.peer_udp_port = (uint16_t)atomic_load_explicit(&s_udp_peer_port, memory_order_relaxed);
+        if (report.peer_ipv4 != 0) report.flags |= WIDAC_WIFI_FLAG_PEER_IPV4;
+#endif
+
+        if (s_wifi_netif != NULL) {
+            esp_netif_ip_info_t ip_info = {0};
+            if (esp_netif_get_ip_info(s_wifi_netif, &ip_info) == ESP_OK && ip_info.ip.addr != 0) {
+                report.local_ipv4 = ntohl(ip_info.ip.addr);
+                report.flags |= WIDAC_WIFI_FLAG_LOCAL_IP;
+            }
+        }
+        if (atomic_load_explicit(&s_udp_socket_ready, memory_order_relaxed)) {
+            report.flags |= WIDAC_WIFI_FLAG_SOCKET_READY;
+        }
+        report.local_udp_port = (uint16_t)atomic_load_explicit(&s_udp_local_port, memory_order_relaxed);
+        report.last_udp_event_ms = atomic_load_explicit(&s_last_udp_event_ms, memory_order_relaxed);
+        report.udp_worker_heartbeat_ms = atomic_load_explicit(&s_udp_worker_heartbeat_ms, memory_order_relaxed);
+        report.wifi_join_events = atomic_load_explicit(&s_wifi_join_events, memory_order_relaxed);
+        report.wifi_leave_events = atomic_load_explicit(&s_wifi_leave_events, memory_order_relaxed);
+        report.socket_errors = atomic_load_explicit(&s_socket_errors, memory_order_relaxed);
+        report.last_socket_errno = atomic_load_explicit(&s_last_socket_errno, memory_order_relaxed);
+
+        portENTER_CRITICAL(&s_wifi_diagnostics_lock);
+        s_wifi_diagnostics = report;
+        portEXIT_CRITICAL(&s_wifi_diagnostics_lock);
+        vTaskDelay(pdMS_TO_TICKS(WIDAC_WIFI_DIAGNOSTICS_SAMPLE_MS));
+    }
+}
+
 #if WIDAC_ROLE_TX
 static void sender_task(void *context)
 {
@@ -403,10 +559,16 @@ static void sender_task(void *context)
     while (fd < 0) {
         fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         if (fd < 0) {
+            const uint32_t socket_errno = (uint32_t)errno;
+            add_counter(&s_socket_errors, 1);
+            atomic_store_explicit(&s_last_socket_errno, socket_errno, memory_order_relaxed);
             ESP_LOGE(TAG, "UDP source socket failed errno=%d", errno);
             vTaskDelay(pdMS_TO_TICKS(1000));
         }
     }
+    atomic_store_explicit(&s_udp_socket_ready, true, memory_order_release);
+    atomic_store_explicit(&s_udp_peer_ipv4, ntohl(destination.sin_addr.s_addr), memory_order_relaxed);
+    atomic_store_explicit(&s_udp_peer_port, WIDAC_UDP_PORT, memory_order_relaxed);
     struct timeval timeout = {.tv_sec = 0, .tv_usec = 5000};
     (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
 
@@ -420,6 +582,8 @@ static void sender_task(void *context)
     TickType_t wake = xTaskGetTickCount();
     for (;;) {
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(WIDAC_UDP_PERIOD_MS));
+        atomic_store_explicit(&s_udp_worker_heartbeat_ms,
+            (uint32_t)((uint64_t)esp_timer_get_time() / 1000u), memory_order_relaxed);
         uint32_t current_generation = atomic_load_explicit(&s_tx_session_generation, memory_order_acquire);
         if (current_generation != session_generation) {
             session_generation = current_generation;
@@ -468,10 +632,23 @@ static void sender_task(void *context)
                 (const struct sockaddr *)&destination, sizeof(destination));
             if (sent == (int)wire_bytes) {
                 add_counter(&s_stats.tx_datagrams, 1);
+                const uint32_t sent_at_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+                atomic_store_explicit(&s_last_udp_event_ms, sent_at_ms, memory_order_relaxed);
+                if (atomic_load_explicit(&s_udp_local_port, memory_order_relaxed) == 0) {
+                    struct sockaddr_in local = {0};
+                    socklen_t local_length = sizeof(local);
+                    if (getsockname(fd, (struct sockaddr *)&local, &local_length) == 0) {
+                        atomic_store_explicit(&s_udp_local_port, ntohs(local.sin_port),
+                                              memory_order_relaxed);
+                    }
+                }
             } else {
                 add_counter(&s_stats.tx_send_errors, 1);
                 const int send_errno = errno;
                 atomic_store_explicit(&s_tx_last_send_errno, (uint32_t)send_errno,
+                                      memory_order_relaxed);
+                add_counter(&s_socket_errors, 1);
+                atomic_store_explicit(&s_last_socket_errno, (uint32_t)send_errno,
                                       memory_order_relaxed);
                 if (send_errno == EAGAIN
 #if defined(EWOULDBLOCK) && EWOULDBLOCK != EAGAIN
@@ -504,6 +681,9 @@ static void receiver_task(void *context)
     while (fd < 0) {
         fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
         if (fd < 0) {
+            const uint32_t socket_errno = (uint32_t)errno;
+            add_counter(&s_socket_errors, 1);
+            atomic_store_explicit(&s_last_socket_errno, socket_errno, memory_order_relaxed);
             ESP_LOGE(TAG, "UDP receiver socket failed errno=%d", errno);
             vTaskDelay(pdMS_TO_TICKS(1000));
         }
@@ -511,15 +691,35 @@ static void receiver_task(void *context)
     struct timeval timeout = {.tv_sec = 0, .tv_usec = 100000};
     (void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
     if (bind(fd, (const struct sockaddr *)&local, sizeof(local)) != 0) {
+        const uint32_t socket_errno = (uint32_t)errno;
+        add_counter(&s_socket_errors, 1);
+        atomic_store_explicit(&s_last_socket_errno, socket_errno, memory_order_relaxed);
         ESP_LOGE(TAG, "UDP bind failed errno=%d", errno);
         vTaskDelete(NULL);
     }
+    atomic_store_explicit(&s_udp_socket_ready, true, memory_order_release);
+    atomic_store_explicit(&s_udp_local_port, WIDAC_UDP_PORT, memory_order_relaxed);
     static uint8_t wire[WIDAC_PACKET_BYTES + 1];
     for (;;) {
-        int received = recvfrom(fd, wire, sizeof(wire), 0, NULL, NULL);
+        struct sockaddr_in peer = {0};
+        socklen_t peer_length = sizeof(peer);
+        int received = recvfrom(fd, wire, sizeof(wire), 0,
+            (struct sockaddr *)&peer, &peer_length);
+        atomic_store_explicit(&s_udp_worker_heartbeat_ms,
+            (uint32_t)((uint64_t)esp_timer_get_time() / 1000u), memory_order_relaxed);
         if (received < 0) {
+            const int receive_errno = errno;
+            if (receive_errno != EAGAIN && receive_errno != EWOULDBLOCK) {
+                add_counter(&s_socket_errors, 1);
+                atomic_store_explicit(&s_last_socket_errno, (uint32_t)receive_errno,
+                                      memory_order_relaxed);
+            }
             continue;
         }
+        const uint32_t received_at_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+        atomic_store_explicit(&s_last_udp_event_ms, received_at_ms, memory_order_relaxed);
+        atomic_store_explicit(&s_udp_peer_ipv4, ntohl(peer.sin_addr.s_addr), memory_order_relaxed);
+        atomic_store_explicit(&s_udp_peer_port, ntohs(peer.sin_port), memory_order_relaxed);
         add_counter(&s_stats.rx_datagrams, 1);
         widac_packet_view_t packet;
         if (!widac_packet_decode(wire, (size_t)received, &packet)) {
@@ -700,6 +900,15 @@ static widac_hid_diagnostics_report_t make_hid_diagnostics_report(void)
     return report;
 }
 
+static widac_wifi_diagnostics_report_t make_wifi_diagnostics_report(void)
+{
+    widac_wifi_diagnostics_report_t report;
+    portENTER_CRITICAL(&s_wifi_diagnostics_lock);
+    report = s_wifi_diagnostics;
+    portEXIT_CRITICAL(&s_wifi_diagnostics_lock);
+    return report;
+}
+
 void tud_hid_report_complete_cb(uint8_t instance, const uint8_t *report, uint16_t length)
 {
     (void)instance;
@@ -727,6 +936,12 @@ uint16_t tud_hid_get_report_cb(uint8_t instance,uint8_t report_id,hid_report_typ
     (void)instance;
     if(report_id==3&&report_type==HID_REPORT_TYPE_FEATURE&&requested>0) {
         widac_hid_diagnostics_report_t report=make_hid_diagnostics_report();
+        uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
+        memcpy(buffer,&report,n);
+        return n;
+    }
+    if(report_id==4&&report_type==HID_REPORT_TYPE_FEATURE&&requested>0) {
+        widac_wifi_diagnostics_report_t report=make_wifi_diagnostics_report();
         uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
         memcpy(buffer,&report,n);
         return n;
@@ -797,6 +1012,8 @@ void app_main(void)
     BaseType_t play_ok = xTaskCreatePinnedToCore(playout_task,"widac_play",6144,NULL,6,NULL,1);
     ESP_ERROR_CHECK(rx_ok == pdPASS && play_ok == pdPASS ? ESP_OK : ESP_FAIL);
 #endif
+    BaseType_t wifi_diag_ok = xTaskCreatePinnedToCore(wifi_diagnostics_task,"widac_wifi_diag",4096,NULL,2,NULL,1);
+    ESP_ERROR_CHECK(wifi_diag_ok == pdPASS ? ESP_OK : ESP_FAIL);
     BaseType_t hid_ok = xTaskCreatePinnedToCore(status_task,"widac_status",3072,NULL,4,NULL,1);
     ESP_ERROR_CHECK(hid_ok == pdPASS ? ESP_OK : ESP_FAIL);
 

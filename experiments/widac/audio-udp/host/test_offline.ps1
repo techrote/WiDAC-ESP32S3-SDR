@@ -27,6 +27,46 @@ $trialErrors = $null
 if ($trialErrors.Count -ne 0) {
     throw "Physical trial utility has PowerShell parse errors: $($trialErrors -join '; ')"
 }
+$startupPolicy = Join-Path $PSScriptRoot 'TrialStartupPolicy.ps1'
+$startupTokens = $null
+$startupErrors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($startupPolicy, [ref]$startupTokens, [ref]$startupErrors) | Out-Null
+if ($startupErrors.Count -ne 0) {
+    throw "Trial startup policy has PowerShell parse errors: $($startupErrors -join '; ')"
+}
+. $startupPolicy
+
+function New-TestStartupCapture([int]$PacketNumber = 1, [int]$PacketCount = 1,
+    [int]$ElapsedMicroseconds = 14500, [int]$DevicePositionGapFrames = 0) {
+    [pscustomobject]@{
+        discontinuityPacketCount = $PacketCount
+        dataDiscontinuityEvents = @([pscustomobject]@{
+            packetNumber = $PacketNumber; flags = 'DataDiscontinuity'; elapsedMicroseconds = $ElapsedMicroseconds
+        })
+        strictOutcomeReasons = @('wasapi_data_discontinuity')
+        recordingDisposition = 'PASS'; enoughFrames = $true; error = $null
+        silentPacketCount = 0; timestampErrorPacketCount = 0
+        devicePositionDiscontinuityCount = if ($DevicePositionGapFrames -eq 0) { 0 } else { 1 }
+        devicePositionGapFrames = $DevicePositionGapFrames; devicePositionOverlapFrames = 0
+        bufferErrorCount = 0; eventTimeoutCount = 0; hostServiceDeadlineMissCount = 0
+    }
+}
+$startupFlag = Get-WasapiStartupDiscontinuityDisposition (New-TestStartupCapture)
+$laterFlag = Get-WasapiStartupDiscontinuityDisposition (New-TestStartupCapture -PacketNumber 2 -ElapsedMicroseconds 20000)
+$repeatedFlag = Get-WasapiStartupDiscontinuityDisposition (New-TestStartupCapture -PacketCount 2)
+$gappedFlag = Get-WasapiStartupDiscontinuityDisposition (New-TestStartupCapture -DevicePositionGapFrames 480)
+if ($startupFlag.disposition -ne 'ACCEPTED-STARTUP-EVENT' -or
+    $laterFlag.disposition -ne 'FAIL' -or $repeatedFlag.disposition -ne 'FAIL' -or
+    $gappedFlag.disposition -ne 'FAIL') {
+    throw 'Startup-only WASAPI discontinuity policy accepted a later, repeated or position-gapped event.'
+}
+$initialUnderflow = Get-FirmwareStartupUnderflowDisposition 480 0
+$tooManyStartupFrames = Get-FirmwareStartupUnderflowDisposition 481 0
+$steadyUnderflow = Get-FirmwareStartupUnderflowDisposition 480 48
+if ($initialUnderflow.disposition -ne 'ACCEPTED-STARTUP-EVENT' -or
+    $tooManyStartupFrames.disposition -ne 'FAIL' -or $steadyUnderflow.disposition -ne 'FAIL') {
+    throw 'Startup underflow policy accepted excess or steady-state missing frames.'
+}
 
 $scratch = Join-Path $env:TEMP ('widac-offline-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
@@ -132,17 +172,23 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     !$hidChecks.unsupportedVersionRejected -or !$hidChecks.wrongReportIdRejected -or
     !$hidChecks.missingReportsFail -or !$hidChecks.timeoutsFail -or
     !$hidChecks.timestampedTimeoutEventsChecked -or !$hidChecks.readRecoveryEventsChecked -or !$hidChecks.sequenceGapsFail -or
-    !$hidChecks.featureReportParserChecked -or
+    !$hidChecks.featureReportParserChecked -or !$hidChecks.featureCapabilitySelectionChecked -or !$hidChecks.pnpInstanceMatchingChecked -or
+    !$hidChecks.wifiDiagnosticsFeatureFieldsChecked -or !$hidChecks.wifiIdentifierPseudonymizationChecked -or
+    !$hidChecks.wifiFeatureReport4CapabilityChecked -or !$hidChecks.wifiFeatureOutcomeGatingChecked -or
     !$hidChecks.timestampedCounterWindowWraparoundChecked -or !$hidChecks.missingCounterWindowBoundaryInconclusive -or
     !$hidChecks.statusSequenceGapInWindowInconclusive) {
     throw 'HID v1/v2 report parsing self-check failed.'
 }
 
+$wifiTools = Join-Path $PSScriptRoot '..\tools'
+& python -m unittest discover -s $wifiTools -p 'test_wifi_feature_correlation.py' -v
+if ($LASTEXITCODE -ne 0) { throw 'The source/sink Wi-Fi telemetry correlation tests failed.' }
+
 @{
     schema = 'widac-offline-check-v1'
     outcome = 'PASS'
     hardwareAccessed = $false
-    checks = @('app-only installer, paired idle capture and physical trial PowerShell syntax', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'diagnostic HID Feature report parser', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
+    checks = @('app-only installer, paired idle capture, startup qualification policy and physical trial PowerShell syntax', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'single 480-frame firmware startup underflow allowance rejects excess and steady-state loss', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID v1/v2 framing and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     sequenceFrames = $sequence.result.validSequenceFrames
     gapWindowsRejected = $gap.attenuatedWindows
     scratchDirectory = $scratch
