@@ -58,6 +58,59 @@ jobs:
       - name: Test evidence packaging and hash validation
         run: python -m unittest discover -s experiments/widac/audio-udp/tools -p 'test_*.py' -v
 
+  firmware-rx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e
+      PROJECT: experiments/widac/audio-udp/firmware
+      BUILD: ${{ runner.temp }}/widac-rx-build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch exact ESP-IDF and submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/idf-tools"
+          sdk="$RUNNER_TEMP/esp-idf"
+          git init -q "$sdk"
+          git -C "$sdk" remote add origin https://github.com/espressif/esp-idf.git
+          git -C "$sdk" fetch --depth=1 origin "$IDF_SHA"
+          git -C "$sdk" checkout --detach FETCH_HEAD
+          test "$(git -C "$sdk" rev-parse HEAD)" = "$IDF_SHA"
+          git -C "$sdk" submodule update --init --recursive --depth 1 --jobs 8
+          "$sdk/install.sh" esp32s3
+      - name: Resolve pinned components, apply hash-checked TinyUSB instrumentation, build RX
+        shell: bash
+        run: |
+          set -euo pipefail
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/idf-tools"
+          sdk="$RUNNER_TEMP/esp-idf"
+          source "$sdk/export.sh"
+          idf.py -C "$PROJECT" -B "$BUILD" \
+            -D IDF_TARGET=esp32s3 -D WIDAC_ROLE=rx \
+            -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 reconfigure
+          python "$PROJECT/patch_tinyusb_hid_instrumentation.py" \
+            --component-root "$PROJECT/managed_components/espressif__tinyusb" \
+            --lock-path "$PROJECT/dependencies.lock"
+          idf.py -C "$PROJECT" -B "$BUILD" \
+            -D IDF_TARGET=esp32s3 -D WIDAC_ROLE=rx \
+            -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 build
+          python "$PROJECT/receipt.py" --build "$BUILD" --sdk "$sdk" \
+            --role rx --wifi-country-code GB --network-tag R18-CH13
+          mkdir -p "$RUNNER_TEMP/widac-rx-artifact"
+          cp "$BUILD/widac_udp_audio.bin" "$RUNNER_TEMP/widac-rx-artifact/"
+          cp "$BUILD/widac-rx-build-receipt.json" "$RUNNER_TEMP/widac-rx-artifact/"
+          cp "$BUILD/widac-hid-report-descriptor.bin" "$RUNNER_TEMP/widac-rx-artifact/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widac-r26-rx-firmware
+          path: ${{ runner.temp }}/widac-rx-artifact
+          if-no-files-found: error
+
   windows-host-tools:
     runs-on: windows-latest
     steps:

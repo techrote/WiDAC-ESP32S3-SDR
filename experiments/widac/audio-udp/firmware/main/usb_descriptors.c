@@ -51,6 +51,7 @@ enum {
 #define HID_REPORT_FEATURE_LEN 56
 #define HID_REPORT_WIFI_FEATURE_LEN 56
 #define HID_REPORT_AUDIO_STARTUP_FEATURE_LEN 56
+#define HID_REPORT_USB_TRANSPORT_FEATURE_LEN 56
 #define HID_REPORT_OUT_LEN  8
 
 static tusb_desc_device_t const desc_device = {
@@ -105,6 +106,10 @@ static uint8_t const hid_report_desc[] = {
     0x85, 0x06,                   // Report ID 6: ASRC prefill versus hard-underflow diagnostics
     0x09, 0x15,                   // Usage (audio startup diagnostics payload)
     0x95, HID_REPORT_AUDIO_STARTUP_FEATURE_LEN, // Report Count (56 bytes)
+    0xB1, 0x02,                   // Feature (Data, Variable, Absolute)
+    0x85, 0x07,                   // Report ID 7: TinyUSB/DWC2 HID-IN lifecycle diagnostics
+    0x09, 0x16,                   // Usage (USB transport diagnostics payload)
+    0x95, HID_REPORT_USB_TRANSPORT_FEATURE_LEN, // Report Count (56 bytes)
     0xB1, 0x02,                   // Feature (Data, Variable, Absolute)
     0xC0,                         // End Collection
 };

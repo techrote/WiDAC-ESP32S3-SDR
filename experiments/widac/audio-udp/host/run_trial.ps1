@@ -16,6 +16,7 @@ param(
     [ValidateRange(0, 2147483647)][int]$ExternalPlaybackProcessId = 0,
     [switch]$RequireWifiDiagnostics,
     [switch]$CaptureAudioDiagnostics,
+    [switch]$CaptureUsbTransportDiagnostics,
     [string]$EvidenceDirectory = (Join-Path 'C:\cyd-diviner\widac-evidence' (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 )
 
@@ -33,6 +34,9 @@ if ($CaptureMode -eq 'exclusive' -and $CaptureFormat -ne 'pcm16') {
 }
 if ($CaptureAudioDiagnostics -and !$RequireWifiDiagnostics) {
     throw 'CaptureAudioDiagnostics requires RequireWifiDiagnostics so the selected receiver HID is verified before probing.'
+}
+if ($CaptureUsbTransportDiagnostics -and !$RequireWifiDiagnostics) {
+    throw 'CaptureUsbTransportDiagnostics requires RequireWifiDiagnostics so the selected receiver HID is verified before probing.'
 }
 if ($AllowInitialSilenceFrames -gt 0 -and ($Signal -ne 'tone' -or $ToneAnalysisSkipSeconds -ne 0)) {
     throw 'A bounded startup-silence classification requires a tone signal and zero primary analysis skip.'
@@ -249,12 +253,21 @@ $sourceHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product
 $sinkHid = Start-DotnetProcess -arguments @($player,'--hid-capture','--product-contains','Sink','--pnp-instance-id',$sinkRoleInfo.pnpInstanceId,'--seconds',"$hidDuration",'--output',$sinkHidPath) -stdoutPath $sinkHidOut -stderrPath $sinkHidErr
 $sinkFeatureProbe = $null
 $sourceFeatureProbe = $null
+$audioStartupPreStartSample = $null
 if ($RequireWifiDiagnostics) {
     $featurePseudonymSalt = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     $sourceFeatureProbe = Start-DotnetProcess -arguments @($player,'--hid-feature-probe','--product-contains','Source','--pnp-instance-id',$sourceRoleInfo.pnpInstanceId,'--pseudonym-salt',$featurePseudonymSalt,'--seconds',"$hidDuration",'--interval-ms','500','--output',$sourceFeaturePath) -stdoutPath $sourceFeatureOut -stderrPath $sourceFeatureErr
     $sinkFeatureArguments = @($player,'--hid-feature-probe','--product-contains','Sink','--pnp-instance-id',$sinkRoleInfo.pnpInstanceId,'--pseudonym-salt',$featurePseudonymSalt,'--seconds',"$hidDuration",'--interval-ms','500','--output',$sinkFeaturePath)
     if ($CaptureAudioDiagnostics) { $sinkFeatureArguments += '--audio-diagnostics' }
+    if ($CaptureUsbTransportDiagnostics) { $sinkFeatureArguments += '--usb-transport-diagnostics' }
     $sinkFeatureProbe = Start-DotnetProcess -arguments $sinkFeatureArguments -stdoutPath $sinkFeatureOut -stderrPath $sinkFeatureErr
+    if ($CaptureAudioDiagnostics) {
+        # Report 6 is sampled every 500 ms; an already-running Source can reach WASAPI
+        # Start before the first pre-start sample unless the feature stream is ready.
+        # Missing telemetry remains INCONCLUSIVE and never suppresses the audio capture.
+        $audioStartupPreStartSample = Wait-ForHidFeatureEvent -Path $sinkFeaturePath `
+            -EventType 'audio_startup_diagnostics_state' -Process $sinkFeatureProbe -TimeoutMilliseconds 5000
+    }
 }
 $play = $null
 $externalPlaybackRunningAtCaptureStart = $null
@@ -435,6 +448,13 @@ $audioStartupDiagnosticsOutcome = if (!$CaptureAudioDiagnostics) {
 } else {
     [string]$sinkFeatureStatus.audioStartupDiagnosticsOutcome
 }
+$usbTransportDiagnosticsOutcome = if (!$CaptureUsbTransportDiagnostics) {
+    'NOT-RUN'
+} elseif ($null -eq $sinkFeatureStatus) {
+    'INCONCLUSIVE'
+} else {
+    [string]$sinkFeatureStatus.usbTransportDiagnosticsOutcome
+}
 $sourceCounters = $sourceStatus.counterDeltas
 $sinkCounters = $sinkStatus.counterDeltas
 $sourceWindow = $null
@@ -603,11 +623,30 @@ $receipt = [ordered]@{
     wifiDiagnosticsRequired = [bool]$RequireWifiDiagnostics
     audioDiagnosticsRequested = [bool]$CaptureAudioDiagnostics
     audioDiagnosticsOutcome = $audioDiagnosticsOutcome
-    audioDiagnosticsReportCount = $sinkFeatureStatus.audioDiagnosticsReportCount
-    audioDiagnosticsLastSample = $sinkFeatureStatus.audioDiagnosticsLastSample
+    audioDiagnosticsReportCount = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.audioDiagnosticsReportCount } else { $null }
+    audioDiagnosticsLastSample = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.audioDiagnosticsLastSample } else { $null }
     audioStartupDiagnosticsOutcome = $audioStartupDiagnosticsOutcome
-    audioStartupDiagnosticsFirstSample = $sinkFeatureStatus.audioStartupDiagnosticsFirstSample
-    audioStartupDiagnosticsLastSample = $sinkFeatureStatus.audioStartupDiagnosticsLastSample
+    usbTransportDiagnosticsRequested = [bool]$CaptureUsbTransportDiagnostics
+    usbTransportDiagnosticsOutcome = $usbTransportDiagnosticsOutcome
+    usbTransportDiagnosticsReportCount = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.usbTransportDiagnosticsReportCount } else { $null }
+    usbTransportDiagnosticsFirstSample = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.usbTransportDiagnosticsFirstSample } else { $null }
+    usbTransportDiagnosticsLastSample = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.usbTransportDiagnosticsLastSample } else { $null }
+    usbTransportDiagnosticsCounterDeltas = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.usbTransportDiagnosticsCounterDeltas } else { $null }
+    audioStartupPreStartBaseline = if ($null -ne $audioStartupPreStartSample) {
+        [ordered]@{
+            outcome = 'PASS'
+            observedUtc = $audioStartupPreStartSample.observedUtc
+            reportVersion = $audioStartupPreStartSample.reportVersion
+            role = $audioStartupPreStartSample.role
+            streamStartGeneration = $audioStartupPreStartSample.streamStartGeneration
+            streamActive = $audioStartupPreStartSample.streamActive
+            asrcPrimed = $audioStartupPreStartSample.asrcPrimed
+        }
+    } elseif ($CaptureAudioDiagnostics) {
+        [ordered]@{ outcome = 'INCONCLUSIVE'; reason = 'no_pre_start_report6_feature_sample' }
+    } else { [ordered]@{ outcome = 'NOT-RUN' } }
+    audioStartupDiagnosticsFirstSample = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.audioStartupDiagnosticsFirstSample } else { $null }
+    audioStartupDiagnosticsLastSample = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.audioStartupDiagnosticsLastSample } else { $null }
     audioStartupDiagnosticsWindow = $audioStartupDiagnosticsWindow
     wifiDiagnosticsOutcome = $wifiDiagnosticsOutcome
     sourceWifiDiagnosticsFeatureVerified = [bool]$sourceWifiFeatureVerified

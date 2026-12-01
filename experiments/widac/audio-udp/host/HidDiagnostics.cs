@@ -50,6 +50,12 @@ internal static class HidDiagnostics
         ushort StreamStartAvailableFrames, short StreamStartCorrectionPpm,
         uint StreamPrefillTrimmedFrames, ushort? StreamStartGeneration);
 
+    private sealed record UsbTransportDiagnosticsSample(
+        byte Version, string Role, ushort Flags, uint UptimeMs,
+        uint DcdCompleteCount, uint EventReceivedCount, uint EventQueuedCount,
+        uint EventQueueFailedCount, uint EventDispatchedCount, uint AppReportCompletedCount,
+        uint LastEventLength, uint LastEventResult);
+
     private sealed record ObservedAudioStartupDiagnosticsSample(
         DateTimeOffset ObservedUtc, double ElapsedSeconds, AudioStartupDiagnosticsSample Sample);
 
@@ -73,6 +79,8 @@ internal static class HidDiagnostics
     private const byte WifiDiagnosticsFeatureReportId = 4;
     private const byte AudioDiagnosticsFeatureReportId = 5;
     private const byte AudioStartupDiagnosticsFeatureReportId = 6;
+    private const byte UsbTransportDiagnosticsFeatureReportId = 7;
+    private const int UsbTransportDiagnosticsFeatureReportBytes = 56;
     private const int DiagnosticsFeatureReportBytes = 56;
     private const int DiagnosticsFeatureReportWireBytes = DiagnosticsFeatureReportBytes + 1;
 
@@ -245,6 +253,29 @@ internal static class HidDiagnostics
             version >= 4 ? (ushort)(flags >> 2) : null);
     }
 
+    private static UsbTransportDiagnosticsSample? ParseUsbTransportDiagnosticsFeatureReport(
+        ReadOnlySpan<byte> report)
+    {
+        if (report.Length < UsbTransportDiagnosticsFeatureReportBytes + 1 ||
+            report[0] != UsbTransportDiagnosticsFeatureReportId) return null;
+        var payload = report.Slice(1, UsbTransportDiagnosticsFeatureReportBytes);
+        var version = payload[0];
+        var roleCode = payload[1];
+        if (version != 1 || roleCode is not (1 or 2)) return null;
+        return new UsbTransportDiagnosticsSample(
+            version, roleCode == 1 ? "source" : "sink",
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[8..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[12..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[16..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[20..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[24..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[28..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[32..]),
+            BinaryPrimitives.ReadUInt32LittleEndian(payload[36..]));
+    }
+
     private static WifiFeatureProbeResult ProbeWifiFeatureReport(
         HidSharp.HidDevice device, int featureReportLength, string expectedRole)
     {
@@ -282,6 +313,18 @@ internal static class HidDiagnostics
     private static string CombineFeatureProbeOutcomes(string statusOutcome, string wifiOutcome) =>
         statusOutcome == "FAIL" || wifiOutcome == "FAIL" ? "FAIL" :
         statusOutcome == "INCONCLUSIVE" || wifiOutcome == "INCONCLUSIVE" ? "INCONCLUSIVE" : "PASS";
+
+    private static string GetOptionalUsbTransportDiagnosticsOutcome(bool requested,
+        int reportCount, int readErrors, int malformedReports)
+    {
+        if (!requested) return "NOT-RUN";
+        if (malformedReports > 0) return "FAIL";
+        if (readErrors > 0) return "INCONCLUSIVE";
+        if (reportCount == 0) return "NOT-SUPPORTED";
+        return reportCount >= 2 ? "PASS" : "INCONCLUSIVE";
+    }
+
+    private static uint GetUsbTransportCounterDelta(uint first, uint last) => unchecked(last - first);
 
     private static string FormatIpv4(uint address) =>
         $"{(address >> 24) & 0xFF}.{(address >> 16) & 0xFF}.{(address >> 8) & 0xFF}.{address & 0xFF}";
@@ -623,6 +666,40 @@ internal static class HidDiagnostics
             parsedGenerationAudio.StreamStartAvailableFrames != 960 ||
             parsedGenerationAudio.StreamPrefillTrimmedFrames != 1920)
             return SelfCheckFailure("Audio startup Feature report v4 lost its stream-start generation token.");
+
+        var transportReport = new byte[UsbTransportDiagnosticsFeatureReportBytes + 1];
+        transportReport[0] = UsbTransportDiagnosticsFeatureReportId;
+        transportReport[1] = 1;
+        transportReport[2] = 2;
+        BinaryPrimitives.WriteUInt16LittleEndian(transportReport.AsSpan(3), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(transportReport.AsSpan(5), 123456);
+        BinaryPrimitives.WriteUInt32LittleEndian(transportReport.AsSpan(9), 99);
+        BinaryPrimitives.WriteUInt32LittleEndian(transportReport.AsSpan(13), 98);
+        BinaryPrimitives.WriteUInt32LittleEndian(transportReport.AsSpan(17), 97);
+        BinaryPrimitives.WriteUInt32LittleEndian(transportReport.AsSpan(21), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(transportReport.AsSpan(25), 96);
+        BinaryPrimitives.WriteUInt32LittleEndian(transportReport.AsSpan(29), 96);
+        BinaryPrimitives.WriteUInt32LittleEndian(transportReport.AsSpan(33), 64);
+        BinaryPrimitives.WriteUInt32LittleEndian(transportReport.AsSpan(37), 0);
+        var parsedTransport = ParseUsbTransportDiagnosticsFeatureReport(transportReport);
+        var shortTransport = ParseUsbTransportDiagnosticsFeatureReport(transportReport.AsSpan(0, 56));
+        transportReport[0] = AudioStartupDiagnosticsFeatureReportId;
+        var wrongTransportId = ParseUsbTransportDiagnosticsFeatureReport(transportReport);
+        transportReport[0] = UsbTransportDiagnosticsFeatureReportId;
+        transportReport[1] = 2;
+        var unsupportedTransportVersion = ParseUsbTransportDiagnosticsFeatureReport(transportReport);
+        transportReport[1] = 1;
+        transportReport[2] = 9;
+        var invalidTransportRole = ParseUsbTransportDiagnosticsFeatureReport(transportReport);
+        if (parsedTransport is null || parsedTransport.Version != 1 || parsedTransport.Role != "sink" ||
+            parsedTransport.Flags != 3 || parsedTransport.UptimeMs != 123456 ||
+            parsedTransport.DcdCompleteCount != 99 || parsedTransport.EventReceivedCount != 98 ||
+            parsedTransport.EventQueuedCount != 97 || parsedTransport.EventQueueFailedCount != 1 ||
+            parsedTransport.EventDispatchedCount != 96 || parsedTransport.AppReportCompletedCount != 96 ||
+            parsedTransport.LastEventLength != 64 || parsedTransport.LastEventResult != 0 ||
+            shortTransport is not null || wrongTransportId is not null ||
+            unsupportedTransportVersion is not null || invalidTransportRole is not null)
+            return SelfCheckFailure("USB transport Feature report ID 7 parsing lost fields or accepted malformed data.");
         var pseudonymSalt = Enumerable.Range(0, 32).Select(value => (byte)value).ToArray();
         var apPseudonym = FormatIdentifierPseudonym(parsedWifi.ApBssidHash32, pseudonymSalt);
         var stationPseudonym = FormatIdentifierPseudonym(parsedWifi.StationMacHash32, pseudonymSalt);
@@ -635,6 +712,16 @@ internal static class HidDiagnostics
             CombineFeatureProbeOutcomes("PASS", "INCONCLUSIVE") != "INCONCLUSIVE" ||
             CombineFeatureProbeOutcomes("PASS", "PASS") != "PASS")
             return SelfCheckFailure("A failed or unavailable Wi-Fi Feature probe did not affect the overall diagnostic outcome.");
+        if (GetOptionalUsbTransportDiagnosticsOutcome(false, 0, 0, 0) != "NOT-RUN" ||
+            GetOptionalUsbTransportDiagnosticsOutcome(true, 0, 0, 0) != "NOT-SUPPORTED" ||
+            GetOptionalUsbTransportDiagnosticsOutcome(true, 0, 1, 0) != "INCONCLUSIVE" ||
+            GetOptionalUsbTransportDiagnosticsOutcome(true, 1, 0, 0) != "INCONCLUSIVE" ||
+            GetOptionalUsbTransportDiagnosticsOutcome(true, 2, 0, 1) != "FAIL" ||
+            GetOptionalUsbTransportDiagnosticsOutcome(true, 2, 0, 0) != "PASS")
+            return SelfCheckFailure("Optional USB transport Feature report availability or malformed-data verdicts are incorrect.");
+        if (GetUsbTransportCounterDelta(uint.MaxValue - 2, 3) != 6 ||
+            GetUsbTransportCounterDelta(99, 99) != 0)
+            return SelfCheckFailure("USB transport stage-counter wraparound accounting is incorrect.");
 
         if (CountDiagnosticsFeatureCandidates(new[] { 0, 1, 56 }) != 0 ||
             CountDiagnosticsFeatureCandidates(new[] { 0, 57 }) != 1 ||
@@ -732,6 +819,9 @@ internal static class HidDiagnostics
             audioDiagnosticsFeatureFieldsChecked = true,
             audioStartupClassificationFeatureFieldsChecked = true,
             audioStartupTrimV3FieldsChecked = true,
+            usbTransportDiagnosticsFeatureFieldsChecked = true,
+            usbTransportDiagnosticsOutcomeClassificationChecked = true,
+            usbTransportDiagnosticsCounterWraparoundChecked = true,
             wifiFeatureOutcomeGatingChecked = true,
             featureCapabilitySelectionChecked = true,
             pnpInstanceMatchingChecked = true,
@@ -797,7 +887,7 @@ internal static class HidDiagnostics
 
     public static int ProbeFeature(string productContains, int seconds, int intervalMilliseconds,
         string outputPath, string? pnpInstanceId = null, string? pseudonymSaltHex = null,
-        bool includeAudioDiagnostics = false)
+        bool includeAudioDiagnostics = false, bool includeUsbTransportDiagnostics = false)
     {
         if (string.IsNullOrWhiteSpace(productContains) || seconds is < 1 or > 3600 ||
             intervalMilliseconds is < 100 or > 60000) return 2;
@@ -923,6 +1013,9 @@ internal static class HidDiagnostics
             var audioStartupReportCount = 0;
             var audioStartupReadErrors = 0;
             var audioStartupMalformedReports = 0;
+            var usbTransportReportCount = 0;
+            var usbTransportReadErrors = 0;
+            var usbTransportMalformedReports = 0;
             FeatureProbeSample? firstSample = null;
             FeatureProbeSample? lastSample = null;
             WifiProbeSample? firstWifiSample = null;
@@ -931,6 +1024,8 @@ internal static class HidDiagnostics
             AudioDiagnosticsSample? lastAudioSample = null;
             ObservedAudioStartupDiagnosticsSample? firstAudioStartupSample = null;
             ObservedAudioStartupDiagnosticsSample? lastAudioStartupSample = null;
+            UsbTransportDiagnosticsSample? firstUsbTransportSample = null;
+            UsbTransportDiagnosticsSample? lastUsbTransportSample = null;
             while (watch.Elapsed < TimeSpan.FromSeconds(seconds))
             {
                 var sampleStarted = watch.Elapsed;
@@ -1231,6 +1326,70 @@ internal static class HidDiagnostics
                         }));
                     }
                 }
+
+                if (includeUsbTransportDiagnostics)
+                {
+                    Array.Clear(reportBuffer);
+                    reportBuffer[0] = UsbTransportDiagnosticsFeatureReportId;
+                    var transportSampleUtc = DateTimeOffset.UtcNow;
+                    var transportSampleElapsed = watch.Elapsed.TotalSeconds;
+                    try
+                    {
+                        stream.GetFeature(reportBuffer);
+                        var transportSample = ParseUsbTransportDiagnosticsFeatureReport(reportBuffer);
+                        if (transportSample is null || transportSample.Role != expectedRole)
+                        {
+                            usbTransportMalformedReports++;
+                            writer.WriteLine(JsonSerializer.Serialize(new
+                            {
+                                eventType = "usb_transport_diagnostics_malformed",
+                                observedUtc = transportSampleUtc,
+                                elapsedSeconds = transportSampleElapsed,
+                                reportId = UsbTransportDiagnosticsFeatureReportId,
+                            }));
+                        }
+                        else
+                        {
+                            usbTransportReportCount++;
+                            firstUsbTransportSample ??= transportSample;
+                            lastUsbTransportSample = transportSample;
+                            writer.WriteLine(JsonSerializer.Serialize(new
+                            {
+                                eventType = "usb_transport_diagnostics_state",
+                                observedUtc = transportSampleUtc,
+                                elapsedSeconds = transportSampleElapsed,
+                                reportId = UsbTransportDiagnosticsFeatureReportId,
+                                reportVersion = transportSample.Version,
+                                role = transportSample.Role,
+                                flags = transportSample.Flags,
+                                mounted = (transportSample.Flags & 1) != 0,
+                                hidReady = (transportSample.Flags & 2) != 0,
+                                uptimeMs = transportSample.UptimeMs,
+                                dcdCompleteCount = transportSample.DcdCompleteCount,
+                                eventReceivedCount = transportSample.EventReceivedCount,
+                                eventQueuedCount = transportSample.EventQueuedCount,
+                                eventQueueFailedCount = transportSample.EventQueueFailedCount,
+                                eventDispatchedCount = transportSample.EventDispatchedCount,
+                                appReportCompletedCount = transportSample.AppReportCompletedCount,
+                                lastEventLength = transportSample.LastEventLength,
+                                lastEventResult = transportSample.LastEventResult,
+                                counterSemantics = "Cumulative since MCU boot; 32-bit wrap possible. EP0 GET_FEATURE samples are not evidence of interrupt-IN host polling or USB ACK delivery.",
+                            }));
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        usbTransportReadErrors++;
+                        writer.WriteLine(JsonSerializer.Serialize(new
+                        {
+                            eventType = "usb_transport_diagnostics_read_error",
+                            observedUtc = transportSampleUtc,
+                            elapsedSeconds = transportSampleElapsed,
+                            exceptionType = exception.GetType().Name,
+                            hResult = $"0x{exception.HResult:X8}",
+                        }));
+                    }
+                }
                 writer.Flush();
                 var delay = intervalMilliseconds - (int)Math.Min(intervalMilliseconds,
                     (watch.Elapsed - sampleStarted).TotalMilliseconds);
@@ -1248,6 +1407,9 @@ internal static class HidDiagnostics
                 audioStartupReportCount >= 2 && audioStartupReadErrors == 0 &&
                     audioStartupMalformedReports == 0
                     ? "PASS" : audioStartupReportCount == 0 ? "NOT-SUPPORTED" : "FAIL";
+            var usbTransportDiagnosticsOutcome = GetOptionalUsbTransportDiagnosticsOutcome(
+                includeUsbTransportDiagnostics, usbTransportReportCount,
+                usbTransportReadErrors, usbTransportMalformedReports);
             var overallOutcome = CombineFeatureProbeOutcomes(controlReadOutcome, wifiProbeOutcome);
             uint CounterDelta(Func<FeatureProbeSample, uint> select) =>
                 firstSample is null || lastSample is null
@@ -1312,6 +1474,32 @@ internal static class HidDiagnostics
                 audioStartupDiagnosticsMalformedReports = audioStartupMalformedReports,
                 audioStartupDiagnosticsFirstSample = firstAudioStartupSample,
                 audioStartupDiagnosticsLastSample = lastAudioStartupSample,
+                usbTransportDiagnosticsRequested = includeUsbTransportDiagnostics,
+                usbTransportDiagnosticsOutcome,
+                usbTransportDiagnosticsReportId = includeUsbTransportDiagnostics
+                    ? UsbTransportDiagnosticsFeatureReportId : (byte?)null,
+                usbTransportDiagnosticsReportCount = usbTransportReportCount,
+                usbTransportDiagnosticsReadErrors = usbTransportReadErrors,
+                usbTransportDiagnosticsMalformedReports = usbTransportMalformedReports,
+                usbTransportDiagnosticsFirstSample = firstUsbTransportSample,
+                usbTransportDiagnosticsLastSample = lastUsbTransportSample,
+            usbTransportDiagnosticsCounterDeltas = firstUsbTransportSample is null || lastUsbTransportSample is null
+                ? null : new
+                {
+                    dcdComplete = GetUsbTransportCounterDelta(
+                        firstUsbTransportSample.DcdCompleteCount, lastUsbTransportSample.DcdCompleteCount),
+                    eventReceived = GetUsbTransportCounterDelta(
+                        firstUsbTransportSample.EventReceivedCount, lastUsbTransportSample.EventReceivedCount),
+                    eventQueued = GetUsbTransportCounterDelta(
+                        firstUsbTransportSample.EventQueuedCount, lastUsbTransportSample.EventQueuedCount),
+                    eventQueueFailed = GetUsbTransportCounterDelta(
+                        firstUsbTransportSample.EventQueueFailedCount, lastUsbTransportSample.EventQueueFailedCount),
+                    eventDispatched = GetUsbTransportCounterDelta(
+                        firstUsbTransportSample.EventDispatchedCount, lastUsbTransportSample.EventDispatchedCount),
+                    appReportCompleted = GetUsbTransportCounterDelta(
+                        firstUsbTransportSample.AppReportCompletedCount, lastUsbTransportSample.AppReportCompletedCount),
+                },
+                usbTransportDiagnosticsScope = "EP0 GET_FEATURE counters localize DWC2 completion, TinyUSB ingress/queue/dispatch, and app callback stages. They do not prove host interrupt-IN polling or on-wire ACK delivery.",
                 wifiLastSample = lastWifiSample is null ? null : new
                 {
                     role = lastWifiSample.Role,

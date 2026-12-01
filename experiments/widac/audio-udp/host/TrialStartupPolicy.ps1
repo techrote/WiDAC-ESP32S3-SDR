@@ -1,3 +1,42 @@
+function Wait-ForHidFeatureEvent {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$EventType,
+        [Parameter(Mandatory = $true)][System.Diagnostics.Process]$Process,
+        [int]$TimeoutMilliseconds = 5000
+    )
+
+    $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMilliseconds)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if (Test-Path -LiteralPath $Path -PathType Leaf) {
+            $stream = $null
+            $reader = $null
+            try {
+                # The Feature probe keeps its JSONL writer open with FileShare.Read.
+                # Open the polling reader with ReadWrite sharing so Windows permits
+                # the writer's active write handle while each flushed row is read.
+                $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open,
+                    [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                $reader = [System.IO.StreamReader]::new($stream)
+                while ($null -ne ($line = $reader.ReadLine())) {
+                    try { $row = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+                    if ($row.eventType -eq $EventType -and $row.role -eq 'sink' -and
+                        $row.reportVersion -eq 4 -and $row.observedUtc) {
+                        return $row
+                    }
+                }
+            } catch { }
+            finally {
+                if ($null -ne $reader) { $reader.Dispose() }
+                elseif ($null -ne $stream) { $stream.Dispose() }
+            }
+        }
+        if ($Process.HasExited) { return $null }
+        Start-Sleep -Milliseconds 25
+    }
+    return $null
+}
+
 function Get-WasapiStartupDiscontinuityDisposition {
     param(
         [Parameter(Mandatory = $false)]$CaptureReport,
@@ -169,13 +208,15 @@ function Get-AudioStartupDiagnosticsWindow {
         targetFrames = $null
         trimmedFramesDelta = $null
         trimmedFramesCumulative = $null
-        expectedStreamStartGeneration = $null
+        baselineStreamStartGeneration = $null
         streamStartGeneration = $null
+        generationAdvance = $null
         generationValidated = $false
     }
     $unexpectedGeneration = $false
     $missingGenerationAfterCommit = $false
-    $wrongGenerationSamples = @()
+    $unadvancedGenerationSamples = @()
+    $ambiguousGenerationSamples = @()
     if ($start.ReportVersion -in @(3, 4) -and $end.ReportVersion -eq $start.ReportVersion) {
         $trimmedFramesDelta = Get-WrapSafeUInt32Delta `
             $start.StreamPrefillTrimmedFrames $end.StreamPrefillTrimmedFrames
@@ -188,22 +229,30 @@ function Get-AudioStartupDiagnosticsWindow {
         if ($start.ReportVersion -eq 3) {
             if ($firstReadSamples.Count -gt 0) { $firstReadSample = $firstReadSamples[0] }
         } else {
-            $expectedGeneration = $null
-            if ($null -ne $start.StreamStartGeneration) {
-                $expectedGeneration = [UInt16](($start.StreamStartGeneration + 1) % 16384)
-                $streamStartTelemetry.expectedStreamStartGeneration = $expectedGeneration
+            $baselineGeneration = $start.StreamStartGeneration
+            if ($null -ne $baselineGeneration) {
+                $streamStartTelemetry.baselineStreamStartGeneration = $baselineGeneration
+                $advancedGenerationSamples = @($firstReadSamples | Where-Object {
+                    if ($null -eq $_.StreamStartGeneration) { return $false }
+                    $advance = ([int]$_.StreamStartGeneration - [int]$baselineGeneration + 16384) % 16384
+                    return $advance -gt 0 -and $advance -lt 8192
+                })
+                $unadvancedGenerationSamples = @($firstReadSamples | Where-Object {
+                    $null -ne $_.StreamStartGeneration -and
+                    $_.StreamStartGeneration -eq $baselineGeneration
+                })
+                $ambiguousGenerationSamples = @($firstReadSamples | Where-Object {
+                    if ($null -eq $_.StreamStartGeneration) { return $false }
+                    $advance = ([int]$_.StreamStartGeneration - [int]$baselineGeneration + 16384) % 16384
+                    return $advance -ge 8192
+                })
+                if ($advancedGenerationSamples.Count -gt 0) {
+                    $firstReadSample = $advancedGenerationSamples[0]
+                    $generationAdvance = ([int]$firstReadSample.StreamStartGeneration -
+                        [int]$baselineGeneration + 16384) % 16384
+                    $streamStartTelemetry.generationAdvance = $generationAdvance
+                }
             }
-            $generationSamples = @($firstReadSamples | Where-Object {
-                $null -ne $_.StreamStartGeneration -and
-                $null -ne $expectedGeneration -and
-                $_.StreamStartGeneration -eq $expectedGeneration
-            })
-            $wrongGenerationSamples = @($firstReadSamples | Where-Object {
-                $null -ne $_.StreamStartGeneration -and
-                $null -ne $expectedGeneration -and
-                $_.StreamStartGeneration -ne $expectedGeneration
-            })
-            if ($generationSamples.Count -gt 0) { $firstReadSample = $generationSamples[0] }
             $streamStartTelemetry.generationValidated = $null -ne $firstReadSample
             if ($null -ne $firstReadSample) {
                 $streamStartTelemetry.streamStartGeneration = $firstReadSample.StreamStartGeneration
@@ -212,7 +261,7 @@ function Get-AudioStartupDiagnosticsWindow {
                 })
                 $unexpectedGeneration = @($postCommitSamples | Where-Object {
                     $null -ne $_.StreamStartGeneration -and
-                    $_.StreamStartGeneration -ne $expectedGeneration
+                    $_.StreamStartGeneration -ne $firstReadSample.StreamStartGeneration
                 }).Count -gt 0
                 $missingGenerationAfterCommit = @($postCommitSamples | Where-Object {
                     $null -eq $_.StreamStartGeneration
@@ -223,7 +272,9 @@ function Get-AudioStartupDiagnosticsWindow {
             }
         }
         $streamStartTelemetry.outcome = if ($null -eq $firstReadSample) {
-            if ($start.ReportVersion -eq 4 -and $wrongGenerationSamples.Count -gt 0) { 'FAIL' } else { 'INCONCLUSIVE' }
+            if ($start.ReportVersion -eq 4 -and $ambiguousGenerationSamples.Count -gt 0) { 'FAIL' }
+            elseif ($start.ReportVersion -eq 4 -and $unadvancedGenerationSamples.Count -gt 0) { 'FAIL' }
+            else { 'INCONCLUSIVE' }
         } elseif ($start.ReportVersion -eq 4 -and $unexpectedGeneration) {
             'FAIL'
         } elseif ($start.ReportVersion -eq 4 -and $missingGenerationAfterCommit) {
@@ -234,7 +285,9 @@ function Get-AudioStartupDiagnosticsWindow {
             'PASS'
         }
         $streamStartTelemetry.reasons = if ($null -eq $firstReadSample) {
-            if ($start.ReportVersion -eq 4 -and $wrongGenerationSamples.Count -gt 0) {
+            if ($start.ReportVersion -eq 4 -and $ambiguousGenerationSamples.Count -gt 0) {
+                @('stream_start_generation_advance_ambiguous')
+            } elseif ($start.ReportVersion -eq 4 -and $unadvancedGenerationSamples.Count -gt 0) {
                 @('stream_start_generation_not_advanced')
             } elseif ($start.ReportVersion -eq 4) {
                 @('active_primed_v4_start_generation_or_baseline_not_observed')

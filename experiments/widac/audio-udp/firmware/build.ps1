@@ -27,7 +27,13 @@ $configureArgs=@(
     '-D',"WIDAC_NETWORK_TAG=$NetworkTag"
 )
 if($Role -eq 'tx') { $configureArgs += @('-D',"WIDAC_AP_CHANNEL=$ApChannel") }
-python $idfPy @configureArgs reconfigure build
+python $idfPy @configureArgs reconfigure
+if($LASTEXITCODE -ne 0) { throw "WiDAC $Role firmware build failed." }
+python (Join-Path $PSScriptRoot 'patch_tinyusb_hid_instrumentation.py') `
+    --component-root (Join-Path $PSScriptRoot 'managed_components/espressif__tinyusb') `
+    --lock-path (Join-Path $PSScriptRoot 'dependencies.lock')
+if($LASTEXITCODE -ne 0) { throw 'Pinned TinyUSB HID-IN instrumentation patch failed.' }
+python $idfPy @configureArgs build
 if($LASTEXITCODE -ne 0) { throw "WiDAC $Role firmware build failed." }
 python (Join-Path $PSScriptRoot 'receipt.py') `
     --build $build --sdk $IdfRoot --role $Role --ap-channel $ApChannel `

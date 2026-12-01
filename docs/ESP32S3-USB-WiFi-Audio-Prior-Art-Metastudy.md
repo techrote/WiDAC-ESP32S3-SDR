@@ -2,7 +2,7 @@
 
 **Review date:** 2026-11-30<br>
 **Scope:** ESP32-S3 as a native USB audio device, Wi-Fi-attached audio source/sink, or both while doing DSP.<br>
-**Disposition:** Architecture is plausible and has precedents; repeatable high-rate, low-jitter, sustained USB/Wi-Fi audio qualification was not found in the reviewed prior art. WiDAC’s current R16 end-to-end pairing is **FAIL** and its cause is not yet isolated.
+**Disposition:** Architecture is plausible and has precedents; repeatable high-rate, low-jitter, sustained USB/Wi-Fi audio qualification was not found in the reviewed prior art. WiDAC's R16/R11 result is historical **FAIL** evidence. The later matched R25 R18-CH13 receiver demonstrates repeated tone reception after startup, but its strict lifecycle series is still **FAIL** because startup and HID interrupt-IN diagnostics remain unresolved; exact sample continuity is **INCONCLUSIVE**. See the [R25 lifecycle receipt](../evidence/widac-audio-udp/physical/r25-r18ch13-persistent-source-10capture-20261130.json).
 
 ## Executive assessment
 
@@ -88,12 +88,13 @@ P4 examples can inform audio packet formats, clocking and AES67 design. The diff
 | S3 Wi-Fi raw throughput can exceed 1.536 Mbit/s | Espressif lab UDP figures | Plausible in tuned lab conditions; insufficient to predict continuity or tail latency |
 | USB + Wi-Fi can run simultaneously | One brief project report, plus WiDAC short physical trials | Exists as a short demonstration; sustained integrity is not established by prior art |
 | S3 can do USB + Wi-Fi + meaningful DSP continuously | No reviewed source met the evidence criteria | Open experimental question; must be measured on the actual firmware/board |
-| Current R16/R11 WiDAC pair works end-to-end | R16 physical 60 s receipt: silence, zero R16 UDP receive count | **FAIL** for this tested pairing; cause not isolated |
+| Historical R16/R11 WiDAC pair works end-to-end | R16 physical 60 s receipt: silence, zero R16 UDP receive count | **FAIL** for this tested pairing; cause not isolated |
+| Matched R25 R18-CH13 Sink supports repeated capture starts | Ten 10 s captures, persistent R18 Source, clean host positions, post-100 ms tone passes | Usable audio is demonstrated; strict lifecycle **FAIL** due startup exceptions and HID interrupt-IN diagnostic loss; sample continuity **INCONCLUSIVE** |
 | ESP32-S3 is inherently incapable of the WiDAC target | No evidence supports this | Not concluded; the present failure is consistent with a configuration or implementation fault |
 
-### WiDAC evidence boundary
+### Historical R16/R11 evidence boundary
 
-The local R16/R11 trial receipt and archived capture are the authoritative recent physical evidence:
+The local R16/R11 trial receipt and archived capture are authoritative for that historical test:
 
 - [R16 paired-tone receipt](../evidence/widac-audio-udp/physical/r16-paired-tone-60s-20261130/trial-receipt.json)
 - [R16 release archive](https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r16-paired-tone-60s-20261130.zip)
@@ -107,13 +108,24 @@ Earlier R10/R11 five-minute tone runs provide historical positive evidence for o
 
 The R16 Feature HID path proves that the selected diagnostic interface was responsive during the trial. It does not establish USB audio continuity or on-wire Wi-Fi delivery.
 
-### Current report-ID-4 firmware mismatch
+### Historical report-ID-4 firmware mismatch
 
 A later read-only Windows HID inventory found one Source and two Sink interfaces. The current host probe can read status Feature report ID 3 from the diagnostic Sink, but no current Source or Sink returns a valid Wi-Fi/socket report ID 4. One Sink reports a 57-byte maximum Feature report length, yet a direct report-ID-4 GET fails with `IOException` (`0x80131620`). The maximum-length capability was therefore a false positive: it reflects report ID 3, not proof that report 4 exists. The initial probe also exposed a host verdict defect because overall `PASS` ignored four failed report-ID-4 reads while status report ID 3 succeeded. The corrected utility probes and validates the actual report ID, and requires both Source and Sink report-4 telemetry for a diagnostic trial. See the [sanitized Windows receipt](../evidence/widac-audio-udp/physical/wifi-feature-report4-capability-check-20261130/receipt.json).
 
-Consequently, the Wi-Fi telemetry firmware has now been rebuilt for both roles at clean commit `60df66f365077452d7911fe572ce2c1cee559596`, but the currently enumerated Source/Sink pair still runs older apps with no valid report ID 4. The channel-13 TX image is 798,528 bytes (SHA-256 `590852ff9ea3309b9231ec435be1d622e09b1addf41c289ab810febdc5775a6d`); RX is 799,712 bytes (SHA-256 `72081f0ea069f2d1df56f25cbb14bbb7eb51ac76e08ed0a19ae247de796591de`). Both pass pinned-environment `esptool image_info`. The [app-only pair package](../evidence/widac-audio-udp/builds/wifi-report4-channel13-20261130/widac-report4-channel13-app-pair-20261130.zip) has SHA-256 `4829fe3ab99c400bec9af59d05462449d0da684aefc75862d67743e10116d4fc` and contains exact image hashes and build receipts. The next physical step is to install the apps on marked `Blankie` TX and `Sharpie` RX, verify report 4 on both roles, then retry a paired run. Do not interpret report-ID-3 success as evidence that the Wi-Fi diagnostic task exists. The host build, offline verdict tests, and 22 Python tests pass; none substitutes for physical Wi-Fi qualification.
+At that point the Wi-Fi telemetry firmware had been rebuilt for both roles at clean commit `60df66f365077452d7911fe572ce2c1cee559596`, while the then-enumerated Source/Sink pair still ran older apps without valid report ID 4. The channel-13 TX image was 798,528 bytes (SHA-256 `590852ff9ea3309b9231ec435be1d622e09b1addf41c289ab810febdc5775a6d`); RX was 799,712 bytes (SHA-256 `72081f0ea069f2d1df56f25cbb14bbb7eb51ac76e08ed0a19ae247de796591de`). Both passed pinned-environment `esptool image_info`. The [app-only pair package](../evidence/widac-audio-udp/builds/wifi-report4-channel13-20261130/widac-report4-channel13-app-pair-20261130.zip) has SHA-256 `4829fe3ab99c400bec9af59d05462449d0da684aefc75862d67743e10116d4fc`. This report-ID-4 mismatch was later corrected: the matched R25 pair returns Feature reports 3–6 and correlates on channel 13, as recorded in the [R25 lifecycle receipt](../evidence/widac-audio-udp/physical/r25-r18ch13-persistent-source-10capture-20261130.json). The remaining diagnostic issue is the separate HID interrupt-IN report stream described in the R25 receipt.
 
-## Prioritized test plan
+## Current next steps for the R25 profile
+
+1. Verify a real Sharpie MCU reset by observing the Sink uptime return near boot. Uptime remained monotonic after the reset that was reported, so that reset was not observed on the selected Sink interface.
+2. Retain the corrected pre-Start report-6 handshake: the 10 s physical retry now records a baseline before WASAPI Start. The retry still fails startup at 720/960 frames with two silent 10 ms slices; preserve the 960-frame target and existing startup limit.
+3. The HID reader produced zero reports both while held open across WASAPI Start/Stop (24 timeouts over 24.252 s) and after a separate idle close/reopen (five timeouts over 5.066 s). Feature reports remained readable. See the [HID lifecycle receipt](../evidence/widac-audio-udp/physical/r25-hid-in-lifecycle-diagnostic-20261130.json) and the [full short-trial archive](https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-c8ed292353fa67c827a3/r25-hid-open-across-capture-20261130-trial-evidence.zip).
+4. Add timestamped DWC2 EP0x83 IN-completion counters at the slave/DMA interrupt stages, TinyUSB event-queue and task-dispatch counters, and the existing HID completion callback count. The current report-3 accepted/completed gap does not reveal whether host polling/ACK or lower-layer completion is missing.
+5. After reset and instrumentation, repeat the persistent-reader and idle reopen tests while sampling report 3 before/during/after. Keep UAC alternate-setting lifecycle and HID endpoint lifecycle separate; a Feature GET over EP0 is not proof of interrupt-IN delivery.
+6. Build an ASRC-aware sequence oracle and validate detection of missing, duplicated, reordered, and corrupted source data before making sample-integrity claims. Then repeat sustained captures and add one representative DSP workload at a time.
+
+## Historical R16 troubleshooting plan (preserved)
+
+The following sequence records the earlier R16 investigation plan. The R16 failure remains valid for that tested pair, but these steps are not the current R25 action plan above.
 
 The sequence below resolves the R16 failure before changing channel, buffer size or firmware behavior. Each stage keeps raw signal/capture, timestamped status samples, exact app image hashes and the explicit outcome. Do not promote an earlier short positive to a sustained pass.
 

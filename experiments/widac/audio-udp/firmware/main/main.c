@@ -51,6 +51,14 @@
 #define WIDAC_WIFI_DIAGNOSTICS_VERSION 1u
 #define WIDAC_WIFI_DIAGNOSTICS_SAMPLE_MS 1000u
 
+extern void widac_tinyusb_hid_in_diag_snapshot(uint32_t *dcd_complete_count,
+                                                uint32_t *event_received_count,
+                                                uint32_t *event_queued_count,
+                                                uint32_t *event_queue_failed_count,
+                                                uint32_t *event_dispatched_count,
+                                                uint32_t *last_event_length,
+                                                uint32_t *last_event_result);
+
 #define WIDAC_WIFI_FLAG_LINK_UP       (1u << 0)
 #define WIDAC_WIFI_FLAG_LOCAL_IP       (1u << 1)
 #define WIDAC_WIFI_FLAG_SOCKET_READY  (1u << 2)
@@ -182,6 +190,25 @@ typedef struct {
 
 _Static_assert(sizeof(widac_audio_startup_diagnostics_report_t) == WIDAC_REPORT_BYTES,
                "WiDAC audio startup diagnostics report size");
+
+typedef struct {
+    uint8_t version;
+    uint8_t role;
+    uint16_t flags;
+    uint32_t uptime_ms;
+    uint32_t dcd_complete_count;
+    uint32_t event_received_count;
+    uint32_t event_queued_count;
+    uint32_t event_queue_failed_count;
+    uint32_t event_dispatched_count;
+    uint32_t app_report_completed_count;
+    uint32_t last_event_length;
+    uint32_t last_event_result;
+    uint8_t reserved[16];
+} __attribute__((packed)) widac_usb_transport_diagnostics_report_t;
+
+_Static_assert(sizeof(widac_usb_transport_diagnostics_report_t) == 56u,
+               "WiDAC USB transport diagnostics report size");
 
 typedef struct {
     _Atomic uint32_t tx_usb_frames;
@@ -1258,6 +1285,41 @@ static widac_audio_startup_diagnostics_report_t make_audio_startup_diagnostics_r
     return report;
 }
 
+static widac_usb_transport_diagnostics_report_t make_usb_transport_diagnostics_report(void)
+{
+    widac_usb_transport_diagnostics_report_t report = {0};
+    uint32_t dcd_complete_count = 0;
+    uint32_t event_received_count = 0;
+    uint32_t event_queued_count = 0;
+    uint32_t event_queue_failed_count = 0;
+    uint32_t event_dispatched_count = 0;
+    uint32_t last_event_length = 0;
+    uint32_t last_event_result = 0;
+    const bool mounted = tud_mounted();
+    const bool ready = mounted && tud_hid_ready();
+    report.version = 1;
+    report.role = WIDAC_ROLE_TX ? 1u : 2u;
+    report.flags = (uint16_t)((mounted ? 1u : 0u) | (ready ? 2u : 0u));
+    report.uptime_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
+    widac_tinyusb_hid_in_diag_snapshot(&dcd_complete_count,
+                                       &event_received_count,
+                                       &event_queued_count,
+                                       &event_queue_failed_count,
+                                       &event_dispatched_count,
+                                       &last_event_length,
+                                       &last_event_result);
+    report.dcd_complete_count = dcd_complete_count;
+    report.event_received_count = event_received_count;
+    report.event_queued_count = event_queued_count;
+    report.event_queue_failed_count = event_queue_failed_count;
+    report.event_dispatched_count = event_dispatched_count;
+    report.last_event_length = last_event_length;
+    report.last_event_result = last_event_result;
+    report.app_report_completed_count = atomic_load_explicit(
+        &s_hid_diagnostics.report_completed, memory_order_relaxed);
+    return report;
+}
+
 void tud_hid_report_complete_cb(uint8_t instance, const uint8_t *report, uint16_t length)
 {
     (void)instance;
@@ -1303,6 +1365,12 @@ uint16_t tud_hid_get_report_cb(uint8_t instance,uint8_t report_id,hid_report_typ
     }
     if(report_id==6&&report_type==HID_REPORT_TYPE_FEATURE&&requested>0) {
         widac_audio_startup_diagnostics_report_t report=make_audio_startup_diagnostics_report();
+        uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
+        memcpy(buffer,&report,n);
+        return n;
+    }
+    if(report_id==7&&report_type==HID_REPORT_TYPE_FEATURE&&requested>0) {
+        widac_usb_transport_diagnostics_report_t report=make_usb_transport_diagnostics_report();
         uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
         memcpy(buffer,&report,n);
         return n;

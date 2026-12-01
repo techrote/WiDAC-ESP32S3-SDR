@@ -6,6 +6,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+from elftools.elf.elffile import ELFFile
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--build", required=True)
@@ -58,6 +59,69 @@ if toolchain:
 def optional_sha(path):
     path = pathlib.Path(path)
     return sha(path) if path.is_file() else None
+
+def source_hid_report_descriptor(path):
+    source = path.read_text(encoding="utf-8")
+    defines = {
+        name: int(value)
+        for name, value in re.findall(
+            r"^\s*#define\s+(HID_REPORT_[A-Z_]+)\s+(\d+)\s*$",
+            source,
+            flags=re.MULTILINE,
+        )
+    }
+    match = re.search(
+        r"static\s+uint8_t\s+const\s+hid_report_desc\[\]\s*=\s*\{(.*?)\};",
+        source,
+        flags=re.DOTALL,
+    )
+    if match is None:
+        raise SystemExit("HID report descriptor array was not found in source.")
+    body = re.sub(r"//[^\r\n]*", "", match.group(1))
+    values = []
+    for token in (item.strip() for item in body.split(",") if item.strip()):
+        if token in defines:
+            value = defines[token]
+        elif re.fullmatch(r"0x[0-9A-Fa-f]+", token):
+            value = int(token, 16)
+        else:
+            raise SystemExit(f"Unsupported HID descriptor token in source: {token}")
+        if not 0 <= value <= 0xFF:
+            raise SystemExit(f"HID descriptor value is outside one byte: {token}")
+        values.append(value)
+    return bytes(values)
+
+def compiled_hid_report_descriptor(elf_path):
+    with elf_path.open("rb") as stream:
+        elf = ELFFile(stream)
+        symtab = elf.get_section_by_name(".symtab")
+        symbols = symtab.get_symbol_by_name("hid_report_desc") if symtab else None
+        if not symbols or len(symbols) != 1:
+            raise SystemExit("Compiled ELF does not contain exactly one hid_report_desc symbol.")
+        symbol = symbols[0]
+        section_index = symbol["st_shndx"]
+        if not isinstance(section_index, int):
+            raise SystemExit("Compiled hid_report_desc symbol is not in a file-backed ELF section.")
+        section = elf.get_section(section_index)
+        offset = int(symbol["st_value"]) - int(section["sh_addr"])
+        size = int(symbol["st_size"])
+        data = section.data()[offset : offset + size]
+        if len(data) != size or size == 0:
+            raise SystemExit("Compiled HID report descriptor has an invalid ELF extent.")
+        return data, int(symbol["st_value"]), section.name
+
+compiled_descriptor, descriptor_address, descriptor_section = compiled_hid_report_descriptor(
+    build / "widac_udp_audio.elf"
+)
+source_descriptor = source_hid_report_descriptor(specimen / "firmware/main/usb_descriptors.c")
+if compiled_descriptor != source_descriptor:
+    raise SystemExit("Compiled HID report descriptor differs from the source descriptor bytes.")
+descriptor_artifact = build / "widac-hid-report-descriptor.bin"
+descriptor_artifact.write_bytes(compiled_descriptor)
+tinyusb_manifest = specimen / "firmware/managed_components/espressif__tinyusb/idf_component.yml"
+tinyusb_root = tinyusb_manifest.parent
+tinyusb_manifest_text = tinyusb_manifest.read_text(encoding="utf-8") if tinyusb_manifest.is_file() else ""
+tinyusb_commit = re.search(r"commit_sha:\s*([0-9a-f]{40})", tinyusb_manifest_text)
 record = {
     "schema": "widac-audio-udp-build-receipt-v1",
     "role": args.role,
@@ -74,6 +138,24 @@ record = {
     "component_manifest_sha256": optional_sha(specimen / "firmware/main/idf_component.yml"),
     "component_lock_sha256": optional_sha(specimen / "firmware/dependencies.lock"),
     "uac_component_provenance_sha256": optional_sha(specimen / "firmware/components/usb_device_uac/PROVENANCE.md"),
+    "tinyusb_component_version": "0.19.0~3",
+    "tinyusb_component_commit": tinyusb_commit.group(1) if tinyusb_commit else None,
+    "tinyusb_hid_instrumentation_patch_sha256": optional_sha(
+        specimen / "firmware/patch_tinyusb_hid_instrumentation.py"
+    ),
+    "tinyusb_hid_instrumentation_source_sha256": {
+        "dcd_dwc2.c": optional_sha(tinyusb_root / "src/portable/synopsys/dwc2/dcd_dwc2.c"),
+        "usbd.c": optional_sha(tinyusb_root / "src/device/usbd.c"),
+    },
+    "compiled_hid_report_descriptor": {
+        "symbol": "hid_report_desc",
+        "section": descriptor_section,
+        "address": f"0x{descriptor_address:08x}",
+        "size_bytes": len(compiled_descriptor),
+        "sha256": hashlib.sha256(compiled_descriptor).hexdigest(),
+        "matches_source_descriptor": True,
+        "artifact": descriptor_artifact.name,
+    },
     "image": app.name,
     "image_size_bytes": app.stat().st_size,
     "image_sha256": sha(app),

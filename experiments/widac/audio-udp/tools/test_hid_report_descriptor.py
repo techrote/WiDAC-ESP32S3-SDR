@@ -71,9 +71,16 @@ def parse_hid_reports(source: str) -> list[tuple[int, str, int, int]]:
 
 
 class HidReportDescriptorTests(unittest.TestCase):
-    def test_reports_keep_existing_status_and_add_usb_wifi_and_audio_diagnostic_features(self) -> None:
+    def test_reports_keep_existing_status_and_add_usb_wifi_audio_and_transport_diagnostics(self) -> None:
         descriptor_path = Path(__file__).parents[1] / "firmware/main/usb_descriptors.c"
-        reports = parse_hid_reports(descriptor_path.read_text(encoding="utf-8"))
+        descriptor_source = descriptor_path.read_text(encoding="utf-8")
+        reports = parse_hid_reports(descriptor_source)
+        self.assertRegex(descriptor_source, r"#define\s+EPNUM_HID_IN\s+0x83\b")
+        instrumentation = (
+            Path(__file__).parents[1] / "firmware/patch_tinyusb_hid_instrumentation.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("event->xfer_complete.ep_addr == 0x83", instrumentation)
+        self.assertIn("if (epnum == 3)", instrumentation)
         self.assertEqual(
             reports,
             [
@@ -83,6 +90,7 @@ class HidReportDescriptorTests(unittest.TestCase):
                 (4, "feature", 8, 56),
                 (5, "feature", 8, 56),
                 (6, "feature", 8, 56),
+                (7, "feature", 8, 56),
             ],
         )
 
