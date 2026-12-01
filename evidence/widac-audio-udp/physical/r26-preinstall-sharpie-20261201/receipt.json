@@ -1,0 +1,20 @@
+{
+  "schema": "widac-r26-preinstall-physical-receipt-v1",
+  "boardLabel": "Sharpie",
+  "observedAtUtc": "2026-12-01T00:43:54.3599664+00:00",
+  "installedImage": "R25 RX",
+  "r26Report7Outcome": "INCONCLUSIVE",
+  "r26Report7Count": 0,
+  "r26Report7ReadErrors": 4,
+  "legacyFeatureOutcome": "PASS",
+  "statusAccepted": 8059,
+  "statusCompleted": 8058,
+  "hidReady": false,
+  "sinkUptimeMs": 6724630,
+  "wifiChannel": 13,
+  "audioEndpointPresent": true,
+  "romMode": false,
+  "notes": "Read-only EP0 probe after reported Sharpie reset. Report 7 is unsupported by installed R25. Uptime was monotonic relative to the earlier observation; physical reset was not independently observed.",
+  "rawLog": "feature.jsonl",
+  "summary": "feature-probe-summary.json"
+}
