@@ -64,6 +64,15 @@ menu "USB Device UAC"
         help
             MIC: The interval of writing data to UAC device, in ms. Batch fetching data helps reduce latency at the slave end. And make MIC FIFO to accommodate data of size n milliseconds.
 
+    config UAC_MIC_PREFILL_ON_START
+        bool "Prefill microphone IN FIFO with silence at stream start"
+        default y
+        help
+            Preload the microphone endpoint FIFO to its flow-control setpoint with
+            silence whenever the capture alternate setting is activated. Disable
+            only for controlled startup-latency experiments; the FIFO may take
+            longer to reach its normal operating occupancy.
+
     config UAC_SPK_NEW_PLAY_INTERVAL
         int "UAC SPK new play interval(ms)"
         default 100

@@ -49,7 +49,7 @@
     "sizeBytes": 16429040,
     "asset": "r25-initial-profile-mismatch-20261130.zip",
     "sha256": "9749b43dbfc269c3218a193a839ad6aca13826116e70de2ae1e2a7f9ad9f4921",
-    "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-c8ed292353fa67c827a3/r25-initial-profile-mismatch-20261130.zip"
+    "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r25-initial-profile-mismatch-20261130.zip"
   },
   "interpretation": "The failure diagnoses the profile mismatch. It does not qualify or disqualify R25 transport behavior."
 }

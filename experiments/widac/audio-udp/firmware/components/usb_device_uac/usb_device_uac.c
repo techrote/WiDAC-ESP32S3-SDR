@@ -425,6 +425,7 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
         s_uac_device->resume_mic_active = true;
         notify_stream_state(UAC_STREAM_CAPTURE, true);
         s_uac_device->mic_bytes_per_ms = s_uac_device->current_sample_rate / 1000 * MIC_CHANNEL_NUM * CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_TX;
+#if CONFIG_UAC_MIC_PREFILL_ON_START
         // Prefill to the flow-control setpoint (depth/2): the controller only
         // corrects ~0.4% per packet, so from an empty FIFO it climbs for
         // seconds, sending audible zero-length packets on the way. Mirrors
@@ -441,6 +442,7 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
                 want -= chunk;
             }
         }
+#endif
         xTaskNotifyGive(s_uac_device->mic_task_handle);
         TU_LOG1("Microphone interface %d-%d opened", itf, alt);
         printf("Microphone interface %d-%d opened\n", itf, alt);

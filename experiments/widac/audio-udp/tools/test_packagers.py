@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+import struct
 import sys
 import tempfile
 import unittest
@@ -11,13 +12,117 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_physical_trial import (  # noqa: E402
+    audio_underflow_changes,
     copy_unless_same_file,
     hid_counter_changes,
     trial_archive_file_names,
 )
+from package_capture_lifecycle_series import create_archive  # noqa: E402
 
 
 class PhysicalEvidencePackagingTests(unittest.TestCase):
+    def test_capture_lifecycle_archive_verifies_and_omits_redundant_pcm(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            run = Path(temporary) / "series"
+            cycle = run / "capture-01"
+            cycle.mkdir(parents=True)
+            pcm = struct.pack("<hh", 100, -100)
+
+            def write_wav(path: Path, data: bytes) -> None:
+                fmt = struct.pack("<HHIIHH", 1, 2, 48000, 192000, 4, 16)
+                body = b"WAVE" + b"fmt " + struct.pack("<I", len(fmt)) + fmt
+                body += b"data" + struct.pack("<I", len(data)) + data
+                path.write_bytes(b"RIFF" + struct.pack("<I", len(body)) + body)
+
+            for name, content in (
+                ("persistent-source-tone.raw", pcm),
+                ("source-generation.json", b"{}\n"),
+                ("persistent-source-playing.json", b"{}\n"),
+                ("persistent-source-player.stdout.json", b"{}\n"),
+                ("persistent-source-player.stderr.txt", b""),
+            ):
+                (run / name).write_bytes(content)
+            write_wav(run / "persistent-source-tone.wav", pcm)
+            (run / "series-summary.json").write_text(json.dumps({
+                "schema": "widac-persistent-source-capture-lifecycle-v1",
+                "outcome": "PASS",
+                "cyclesCompleted": 1,
+                "sourceFirmwareSha256": "a" * 64,
+                "sinkFirmwareSha256": "b" * 64,
+                "trials": [{"cycle": 1, "evidenceDirectory": "capture-01"}],
+            }), encoding="utf-8")
+            for name, content in (
+                ("trial-receipt.json", b"{}\n"),
+                ("sink-capture.receipt.json", b"{}\n"),
+                ("sink-capture.raw", pcm),
+            ):
+                (cycle / name).write_bytes(content)
+            write_wav(cycle / "sink-capture.wav", pcm)
+
+            receipt = create_archive(run)
+
+            self.assertEqual(receipt["cyclesCompleted"], 1)
+            with zipfile.ZipFile(run / "trial-evidence.zip") as archive:
+                names = set(archive.namelist())
+                self.assertIn("capture-01/sink-capture.wav", names)
+                self.assertIn("persistent-source-tone.wav", names)
+                self.assertIn("archive-manifest.json", names)
+                self.assertNotIn("capture-01/sink-capture.raw", names)
+                self.assertNotIn("persistent-source-tone.raw", names)
+
+    def test_underflow_event_is_bounded_and_correlated_with_audio_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            log = Path(temporary) / "sink-feature.jsonl"
+            rows = [
+                {
+                    "eventType": "audio_startup_diagnostics_state",
+                    "observedUtc": "2026-12-01T01:00:01.000Z",
+                    "hardUnderflowEvents": 0,
+                    "hardUnderflowFrames": 0,
+                    "lastHardUnderflowUptimeMs": 0,
+                },
+                {
+                    "eventType": "audio_diagnostics_state",
+                    "observedUtc": "2026-12-01T01:00:01.490Z",
+                    "uptimeMs": 1001490,
+                    "lastUnderflowUptimeMs": 1001490,
+                    "lastUnderflowReason": "ring-underflow",
+                    "lastUnderflowAvailableFrames": 240,
+                    "lastUnderflowCallbackFrames": 480,
+                    "lastUnderflowMissingFrames": 240,
+                    "ringCurrentFrames": 496,
+                    "jitterCurrentPackets": 8,
+                    "packetLastInterarrivalUs": 5167,
+                    "packetMaxInterarrivalUs": 9000,
+                },
+                {
+                    "eventType": "audio_startup_diagnostics_state",
+                    "observedUtc": "2026-12-01T01:00:01.500Z",
+                    "hardUnderflowEvents": 1,
+                    "hardUnderflowFrames": 240,
+                    "lastHardUnderflowUptimeMs": 1001490,
+                },
+            ]
+            log.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+
+            events = audio_underflow_changes(
+                log,
+                "2026-12-01T01:00:00.000Z",
+                "2026-12-01T01:01:00.000Z",
+            )
+
+            self.assertEqual(len(events), 1)
+            event = events[0]
+            self.assertEqual(event["phaseByReportInterval"], "within_stream")
+            self.assertEqual(event["counterChanges"]["hardUnderflowFrames"]["delta"], 240)
+            self.assertEqual(event["elapsedFromStreamStartSecondsLowerBound"], 1.0)
+            self.assertEqual(event["elapsedFromStreamStartSecondsUpperBound"], 1.5)
+            snapshot = event["matchingAudioSnapshot"]
+            self.assertEqual(snapshot["lastUnderflowReason"], "ring-underflow")
+            self.assertEqual(snapshot["lastUnderflowAvailableFrames"], 240)
+            self.assertEqual(snapshot["ringCurrentFrames"], 496)
+            self.assertEqual(snapshot["jitterCurrentPackets"], 8)
+
     def test_trial_archive_includes_optional_hid_feature_probe(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             run = Path(temporary)

@@ -7,7 +7,8 @@ param(
     [ValidateRange(1, 50)][int]$Cycles = 10,
     [ValidateRange(10, 600)][int]$Seconds = 10,
     [ValidateRange(3, 250)][int]$BufferMs = 40,
-    [ValidateRange(100, 6000)][int]$ToneFrequency = 997
+    [ValidateRange(100, 6000)][int]$ToneFrequency = 997,
+    [switch]$CaptureUsbTransportDiagnostics
 )
 
 $ErrorActionPreference = 'Stop'
@@ -91,6 +92,7 @@ try {
             '-RequireWifiDiagnostics', '-CaptureAudioDiagnostics',
             '-EvidenceDirectory', ('"{0}"' -f $cycleDirectory)
         )
+        if ($CaptureUsbTransportDiagnostics) { $childArgs += '-CaptureUsbTransportDiagnostics' }
         $childProcess = Start-Process -FilePath $shell -ArgumentList ($childArgs -join ' ') -PassThru -Wait -WindowStyle Hidden `
             -RedirectStandardOutput $childStdout -RedirectStandardError $childStderr
 
@@ -140,6 +142,14 @@ try {
             sinkRxMissingPackets = if ($null -ne $receipt) { $receipt.sinkHidCaptureWindow.counterDeltas.rxMissingPackets } else { $null }
             sinkRxDrops = if ($null -ne $receipt) { $receipt.sinkHidCaptureWindow.counterDeltas.rxRingDropped } else { $null }
             sinkUsbUnderflowFrames = if ($null -ne $receipt) { $receipt.sinkHidCaptureWindow.counterDeltas.rxUsbUnderflow } else { $null }
+            sinkSteadyUsbUnderflowFrames = if ($null -ne $receipt) { $receipt.steadyStateAnalysis.sinkWindow.counterDeltas.rxUsbUnderflow } else { $null }
+            sinkHardUnderflowFrames = if ($null -ne $receipt) { $receipt.audioStartupDiagnosticsWindow.hardUnderflowFrames } else { $null }
+            sinkSessionResetSilenceFrames = if ($null -ne $receipt) { $receipt.audioStartupDiagnosticsWindow.sessionResetSilenceFrames } else { $null }
+            sinkFirstReadAvailableFrames = if ($null -ne $receipt) { $receipt.audioStartupDiagnosticsWindow.streamStartTelemetry.firstReadAvailableFrames } else { $null }
+            sinkInputReports = if ($null -ne $receipt) { $receipt.sinkHidCaptureWindow.statusReportsInBoundedInterval } else { $null }
+            sinkInputTimeouts = if ($null -ne $receipt) { $receipt.sinkHidCaptureWindow.inputTimeouts } else { $null }
+            usbTransportDiagnosticsOutcome = if ($null -ne $receipt) { $receipt.usbTransportDiagnosticsOutcome } else { $null }
+            usbTransportCounterDeltas = if ($null -ne $receipt) { $receipt.usbTransportDiagnosticsCounterDeltas } else { $null }
             sinkStartupDisposition = if ($null -ne $receipt) { $receipt.firmwareStartupEvents.sinkUsbUnderflow.disposition } else { $null }
             persistentSourceRunningAfterCycle = if ($null -ne $receipt) { $receipt.externalPlaybackStillRunningAfterCapture } else { $false }
             evidenceDirectory = $cycleName
@@ -175,6 +185,7 @@ $summary = [ordered]@{
     captureSeconds = $Seconds
     captureBufferMs = $BufferMs
     captureMode = 'WASAPI exclusive PCM16 stereo 48 kHz'
+    usbTransportDiagnosticsRequested = [bool]$CaptureUsbTransportDiagnostics
     persistentPlaybackFrequencyHz = $ToneFrequency
     persistentPlaybackAmplitudePeak = 0.1
     persistentPlaybackDurationSeconds = $playbackSeconds

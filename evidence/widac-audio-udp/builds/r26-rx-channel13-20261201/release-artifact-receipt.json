@@ -10,7 +10,7 @@
   "bundle": "widac-r26-rx-channel13-20261201-app-only.zip",
   "bundleSizeBytes": 524794,
   "bundleSha256": "cbde6a7775eb23973dccd7c196e7f03f1eec3e479a1038480b1d929151d13ec0",
-  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-c8ed292353fa67c827a3/widac-r26-rx-channel13-20261201-app-only.zip",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/widac-r26-rx-channel13-20261201-app-only.zip",
   "releaseIsDraft": true,
   "installation": "APP-WRITE-PASS; boot verification pending"
 }

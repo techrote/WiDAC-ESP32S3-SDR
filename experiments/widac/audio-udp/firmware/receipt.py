@@ -60,6 +60,18 @@ def optional_sha(path):
     path = pathlib.Path(path)
     return sha(path) if path.is_file() else None
 
+def sdkconfig_value(path, name):
+    path = pathlib.Path(path)
+    if not path.is_file():
+        return None
+    text = path.read_text(encoding="utf-8", errors="replace")
+    match = re.search(rf"^CONFIG_{re.escape(name)}=(.*)$", text, flags=re.MULTILINE)
+    if match:
+        return match.group(1)
+    if re.search(rf"^# CONFIG_{re.escape(name)} is not set$", text, flags=re.MULTILINE):
+        return "n"
+    return None
+
 def source_hid_report_descriptor(path):
     source = path.read_text(encoding="utf-8")
     defines = {
@@ -159,6 +171,8 @@ record = {
     "image": app.name,
     "image_size_bytes": app.stat().st_size,
     "image_sha256": sha(app),
+    "sdkconfig_sha256": optional_sha(build / "sdkconfig"),
+    "uac_mic_prefill_on_start": sdkconfig_value(build / "sdkconfig", "UAC_MIC_PREFILL_ON_START"),
 }
 out = build / f"widac-{args.role}-build-receipt.json"
 out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

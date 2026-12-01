@@ -129,6 +129,87 @@ def hid_counter_changes(path: Path, keys: list[str], stream_start: str, stream_s
     return changes
 
 
+def audio_underflow_changes(path: Path, stream_start: str, stream_stop: str) -> list[dict]:
+    """Correlate report-6 underflow deltas with nearby report-5 ring snapshots."""
+    start = datetime.fromisoformat(stream_start.replace("Z", "+00:00"))
+    stop = datetime.fromisoformat(stream_stop.replace("Z", "+00:00"))
+    startup_rows: list[dict] = []
+    audio_rows: list[dict] = []
+    with path.open("r", encoding="utf-8-sig") as stream:
+        for line in stream:
+            current = json.loads(line)
+            observed_text = current.get("observedUtc")
+            if not observed_text:
+                continue
+            if current.get("eventType") == "audio_startup_diagnostics_state":
+                startup_rows.append(current)
+            elif current.get("eventType") == "audio_diagnostics_state":
+                audio_rows.append(current)
+
+    changes = []
+    previous = None
+    for current in startup_rows:
+        observed = datetime.fromisoformat(current["observedUtc"].replace("Z", "+00:00"))
+        if previous is not None:
+            before_events = int(previous.get("hardUnderflowEvents", 0))
+            after_events = int(current.get("hardUnderflowEvents", 0))
+            before_frames = int(previous.get("hardUnderflowFrames", 0))
+            after_frames = int(current.get("hardUnderflowFrames", 0))
+            event_delta = after_events - before_events
+            frame_delta = after_frames - before_frames
+            if event_delta > 0 or frame_delta > 0:
+                interval_start = datetime.fromisoformat(previous["observedUtc"].replace("Z", "+00:00"))
+                if observed < start:
+                    phase = "before_stream"
+                elif interval_start > stop:
+                    phase = "after_stream"
+                elif interval_start >= start and observed <= stop:
+                    phase = "within_stream"
+                else:
+                    phase = "boundary_interval_overlaps_stream_edge"
+
+                snapshot = None
+                snapshot_delta_ms = None
+                if audio_rows:
+                    nearest = min(
+                        audio_rows,
+                        key=lambda row: abs((datetime.fromisoformat(
+                            row["observedUtc"].replace("Z", "+00:00")
+                        ) - observed).total_seconds()),
+                    )
+                    nearest_time = datetime.fromisoformat(nearest["observedUtc"].replace("Z", "+00:00"))
+                    snapshot_delta_ms = round(abs((nearest_time - observed).total_seconds()) * 1000, 3)
+                    snapshot = {
+                        key: nearest.get(key)
+                        for key in (
+                            "observedUtc", "uptimeMs", "lastUnderflowUptimeMs",
+                            "lastUnderflowReason", "lastUnderflowAvailableFrames",
+                            "lastUnderflowCallbackFrames", "lastUnderflowMissingFrames",
+                            "ringCurrentFrames", "jitterCurrentPackets",
+                            "packetLastInterarrivalUs", "packetMaxInterarrivalUs",
+                        )
+                    }
+
+                changes.append({
+                    "phaseByReportInterval": phase,
+                    "observationIntervalStartUtc": interval_start.isoformat(),
+                    "observationUtc": observed.isoformat(),
+                    "observationIntervalMs": round((observed - interval_start).total_seconds() * 1000, 3),
+                    "elapsedFromStreamStartSecondsLowerBound": round((interval_start - start).total_seconds(), 3),
+                    "elapsedFromStreamStartSecondsUpperBound": round((observed - start).total_seconds(), 3),
+                    "counterChanges": {
+                        "hardUnderflowEvents": {"before": before_events, "after": after_events, "delta": event_delta},
+                        "hardUnderflowFrames": {"before": before_frames, "after": after_frames, "delta": frame_delta},
+                    },
+                    "lastHardUnderflowUptimeMs": current.get("lastHardUnderflowUptimeMs"),
+                    "matchingAudioSnapshotDifferenceMs": snapshot_delta_ms,
+                    "matchingAudioSnapshot": snapshot,
+                    "interpretation": "Firmware report-counter change bounded by adjacent Feature-report samples; ring snapshot is nearest report 5, not an exact event-time measurement.",
+                })
+        previous = current
+    return changes
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", type=Path, required=True)
@@ -222,6 +303,9 @@ def main() -> int:
                 "sink": hid_counter_changes(run / "sink-hid.jsonl",
                     ["rxMissingPackets", "rxFuturePackets", "rxSequenceResyncs", "rxUsbUnderflow", "rxRingDropped"], stream_start, stream_stop),
             },
+            "sinkAudioUnderflowEventTimeline": audio_underflow_changes(
+                run / "sink-feature.jsonl", stream_start, stream_stop
+            ) if (run / "sink-feature.jsonl").is_file() else [],
             "sourceFirmwareSha256": source_build["image_sha256"],
             "sinkFirmwareSha256": sink_build["image_sha256"],
             "usbAudioStreamStartUtc": stream_start,

@@ -1,0 +1,38 @@
+{
+  "schema": "widac-audio-udp-build-receipt-v1",
+  "role": "rx",
+  "ap_channel": null,
+  "wifi_country_code": "GB",
+  "network_tag": "R27-NOPREFILL",
+  "source_revision": "2a226c17a291473909ff699a7c35d270247223c2",
+  "source_dirty": true,
+  "source_tree_sha256": "02ae6b58ac862d4801c929ea73e7a6784361a5a0f8ef8b26db572aa49ffe0c96",
+  "idf_revision": "880a203ae603d08a94d06aa01e0d6761958e5e9e",
+  "idf_version": "5.5.6",
+  "toolchain": "xtensa-esp-elf-gcc.EXE (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+  "target": "esp32s3",
+  "component_manifest_sha256": "907a9f2f1b1af96137e31a7cf3abd2b136e8b6173944dfa8914998311ed5acf3",
+  "component_lock_sha256": "f4c000061dfd380799200aea1ae2e894a70fc4da029fa3eba475e3f7ab521eae",
+  "uac_component_provenance_sha256": "5373c90ef011fb267d44520f4950559c823e2250e84a518e853c7ba3df2a822c",
+  "tinyusb_component_version": "0.19.0~3",
+  "tinyusb_component_commit": "ab4a1817907ed865b10a712b5e03e5e0a9902df5",
+  "tinyusb_hid_instrumentation_patch_sha256": "c37a2a9d31538f0cff390a47da1665d62bdea837510b8b66440e4435adfafeeb",
+  "tinyusb_hid_instrumentation_source_sha256": {
+    "dcd_dwc2.c": "29f669e62171e600261c8425253519fea42e4bb5897d2e7f8d623e9d4ece074f",
+    "usbd.c": "7d13b9e4c5f03b976d7fc6f8efb0c4fd5a372cb798ce7f26089afc7b1da0cfe2"
+  },
+  "compiled_hid_report_descriptor": {
+    "symbol": "hid_report_desc",
+    "section": ".flash.rodata",
+    "address": "0x3c0a0634",
+    "size_bytes": 71,
+    "sha256": "d2d0c23ed478380cd7b3bf97411c8402cfdec91a82f26a8d2ecd56b2b7272acc",
+    "matches_source_descriptor": true,
+    "artifact": "widac-hid-report-descriptor.bin"
+  },
+  "image": "widac_udp_audio.bin",
+  "image_size_bytes": 803744,
+  "image_sha256": "115c33f8fe08e962c5efc47031f7cfa433760733b966fbdcc78bf235a8e593ac",
+  "sdkconfig_sha256": "afa9af5a94b24a3ea56cfa45524a27e4a7191179f6faea4bad6c40209dd908ac",
+  "uac_mic_prefill_on_start": "n"
+}

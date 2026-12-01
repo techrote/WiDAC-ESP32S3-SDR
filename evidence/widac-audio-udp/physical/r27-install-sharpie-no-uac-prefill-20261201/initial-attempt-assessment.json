@@ -1,0 +1,14 @@
+{
+  "schema": "widac-r27-install-attempt-assessment-v1",
+  "attempt": 1,
+  "profile": "R27-EXPERIMENTAL-NO-UAC-MIC-PREFILL",
+  "imageSha256": "115c33f8fe08e962c5efc47031f7cfa433760733b966fbdcc78bf235a8e593ac",
+  "imageSizeBytes": 803744,
+  "receiverNetworkTag": "R27-NOPREFILL",
+  "sourceNetworkTag": "R18-CH13",
+  "sourceCodeObservation": "The compiled RX station SSID is WIDAC-R27-NOPREFILL, while the running source profile advertises WIDAC-R18-CH13.",
+  "applicationOnlyWriteAndReadback": "PASS",
+  "endpointBoot": "PASS",
+  "streamQualification": "NOT-RUN",
+  "disposition": "Configuration mismatch discovered before audio testing. Rebuild the same no-prefill experiment using the source network tag and replace this application."
+}

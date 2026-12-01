@@ -89,18 +89,37 @@ jobs:
           export IDF_TOOLS_PATH="$RUNNER_TEMP/idf-tools"
           sdk="$RUNNER_TEMP/esp-idf"
           build="$RUNNER_TEMP/widac-rx-build"
+          sdkconfig="$build/sdkconfig"
           source "$sdk/export.sh"
           idf.py -C "$PROJECT" -B "$build" \
-            -D IDF_TARGET=esp32s3 -D WIDAC_ROLE=rx \
+            -D IDF_TARGET=esp32s3 -D SDKCONFIG="$sdkconfig" -D WIDAC_ROLE=rx \
             -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 reconfigure
           python "$PROJECT/patch_tinyusb_hid_instrumentation.py" \
             --component-root "$PROJECT/managed_components/espressif__tinyusb" \
             --lock-path "$PROJECT/dependencies.lock"
           idf.py -C "$PROJECT" -B "$build" \
-            -D IDF_TARGET=esp32s3 -D WIDAC_ROLE=rx \
+            -D IDF_TARGET=esp32s3 -D SDKCONFIG="$sdkconfig" -D WIDAC_ROLE=rx \
             -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 build
           python "$PROJECT/receipt.py" --build "$build" --sdk "$sdk" \
             --role rx --wifi-country-code GB --network-tag R18-CH13
+          python - "$build/widac-rx-build-receipt.json" "$sdkconfig" <<'PY'
+          import json
+          import pathlib
+          import sys
+          receipt = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert receipt["uac_mic_prefill_on_start"] == "y", receipt
+          assert receipt["sdkconfig_sha256"], receipt
+          text = pathlib.Path(sys.argv[2]).read_text()
+          assert "CONFIG_UAC_MIC_PREFILL_ON_START=y" in text
+          PY
+          profile_build="$RUNNER_TEMP/widac-r27-profile-check"
+          profile_sdkconfig="$profile_build/sdkconfig"
+          profile_defaults="$PROJECT/sdkconfig.defaults;$PROJECT/profiles/r27-no-uac-mic-prefill/sdkconfig.defaults"
+          idf.py -C "$PROJECT" -B "$profile_build" \
+            -D IDF_TARGET=esp32s3 -D SDKCONFIG="$profile_sdkconfig" \
+            -D SDKCONFIG_DEFAULTS="$profile_defaults" -D WIDAC_ROLE=rx \
+            -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R27-NOPREFILL reconfigure
+          grep -qx '# CONFIG_UAC_MIC_PREFILL_ON_START is not set' "$profile_sdkconfig"
           mkdir -p "$RUNNER_TEMP/widac-rx-artifact"
           cp "$build/widac_udp_audio.bin" "$RUNNER_TEMP/widac-rx-artifact/"
           cp "$build/widac-rx-build-receipt.json" "$RUNNER_TEMP/widac-rx-artifact/"
