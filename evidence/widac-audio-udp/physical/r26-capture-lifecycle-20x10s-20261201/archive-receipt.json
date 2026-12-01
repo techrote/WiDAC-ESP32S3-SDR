@@ -1,0 +1,11 @@
+{
+  "schema": "widac-capture-lifecycle-archive-receipt-v1",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 52760729,
+  "archiveSha256": "5e2b6794b6485240ec093374f2580738f02e45271261d868409ada9857103d25",
+  "seriesOutcome": "FAIL",
+  "cyclesCompleted": 20,
+  "sourceFirmwareSha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+  "sinkFirmwareSha256": "a379ef5a85547c00a3e03b20e88e8a7e9d39d2cde38dd976f4c64ad53c1944f9",
+  "manifest": "archive-manifest.json"
+}

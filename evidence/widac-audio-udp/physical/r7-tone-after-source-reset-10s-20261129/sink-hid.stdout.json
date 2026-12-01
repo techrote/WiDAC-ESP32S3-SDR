@@ -1,0 +1,30 @@
+{
+  "schema": "widac-hid-status-capture-v1",
+  "outcome": "PASS",
+  "product": "WiDAC UDP Sink status",
+  "role": "sink",
+  "serialOmitted": true,
+  "devicePathOmitted": true,
+  "startedUtc": "2026-11-29T19:13:34.3520522+00:00",
+  "durationSeconds": 24.08981,
+  "statusReports": 241,
+  "reportVersion": 2,
+  "inputTimeouts": 0,
+  "malformedReports": 0,
+  "statusSequenceGaps": 0,
+  "counterDeltas": {
+    "rxFrameDiscontinuities": 0,
+    "rxDuplicatePackets": 0,
+    "rxFuturePackets": 15,
+    "rxStalePackets": 0,
+    "rxSequenceResyncs": 2,
+    "rxDatagrams": 4766,
+    "rxBadDatagrams": 0,
+    "rxAccepted": 4751,
+    "rxMissingPackets": 60,
+    "rxUsbUnderflow": 480,
+    "rxRingDropped": 1187,
+    "rxSessionResets": 0
+  },
+  "rawReportsPath": "sink-hid.jsonl"
+}

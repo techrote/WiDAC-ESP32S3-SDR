@@ -1,0 +1,81 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r5-tone-repeat3-60s-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 10602367,
+  "archiveSha256": "754205452f8533bac52e464ca32ea51f521790130f1b1638ab2b90722e233ea3",
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "91d71da84e0e93c7e52496bb56843d6c549654b9cd23974ca68a66b8892f4112",
+  "trialOutcome": "FAIL",
+  "signalAssessment": "FAIL",
+  "files": [
+    {
+      "name": "source-tone.wav",
+      "sizeBytes": 13440046,
+      "sha256": "7609fb06f3289cefc51ad9f6a8ff7845c0d91fca1a82667bf0af9e055d37d114"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 11527726,
+      "sha256": "37df4685ae871c4ae9e14a4d30cad93dcba199632b70d5b467c0ab0f7c2327eb"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 441,
+      "sha256": "7948f5b83ff031f1300171ca22aa63480656cec439b64e369d7cec892cda1715"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3372,
+      "sha256": "f3eb16dcd6db9deb9574bcc7690f1b9d56bf5517d03250be2a54bddda8816c9b"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 6143,
+      "sha256": "0d7aa7f7c7710f2d85c379217bcaba36b7f9f1f5fccf7b1e1890a8423f70076c"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 424480,
+      "sha256": "5044c7bd46b778f55357768312bbd5b4d66a0b9ab90ce8b111f1efa288b65f0b"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 418415,
+      "sha256": "9808c05c1d4bd513cf88730c548bcb407ae3de90881427b3740ad3a22d17ce43"
+    },
+    {
+      "name": "source-hid.stdout.json",
+      "sizeBytes": 806,
+      "sha256": "e510267ddf206523626179f9685e037352ff9a6bed5f9a4bf383f2805f61f1af"
+    },
+    {
+      "name": "sink-hid.stdout.json",
+      "sizeBytes": 799,
+      "sha256": "139350582f9e0142ddb3b5d2908b04eef875e59ddcb0694c0081f7fd99636895"
+    },
+    {
+      "name": "player.stdout.json",
+      "sizeBytes": 442,
+      "sha256": "f293f4e02f5c62d52c5ff6c166783dda2f4dde5e8f75a12d48f939a5683031bc"
+    },
+    {
+      "name": "capture.stdout.json",
+      "sizeBytes": 3374,
+      "sha256": "b4fde0180684910e4d41dfe8c9b7d4959d5b30da57f68a065854ddb956fa3568"
+    },
+    {
+      "name": "tone-stream-assessment.json",
+      "sizeBytes": 20507,
+      "sha256": "bde7530785d0848579b1d526a5d0060bbebeb6ee70a7e58c7ace2f8f11b753e6"
+    }
+  ],
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-42782c772e617817ea34",
+  "archiveUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-42782c772e617817ea34/r5-tone-repeat3-60s-20261129.zip",
+  "releaseAssetName": "r5-tone-repeat3-60s-20261129.zip"
+}

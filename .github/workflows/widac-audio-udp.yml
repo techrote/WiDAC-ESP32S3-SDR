@@ -1,0 +1,179 @@
+name: WiDAC UDP audio
+
+on:
+  push:
+    branches:
+      - codex/widac-s3-audio-udp
+    paths:
+      - '.github/workflows/widac-audio-udp.yml'
+      - 'experiments/widac/audio-udp/**'
+      - 'docs/WIDAC-AUDIO-UDP-BUILD.md'
+      - 'evidence/widac-audio-udp/**'
+  pull_request:
+    paths:
+      - '.github/workflows/widac-audio-udp.yml'
+      - 'experiments/widac/audio-udp/**'
+      - 'docs/WIDAC-AUDIO-UDP-BUILD.md'
+      - 'evidence/widac-audio-udp/**'
+
+permissions:
+  contents: read
+
+jobs:
+  protocol-sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build portable transport tests with ASan and UBSan
+        run: >-
+          gcc -std=c11 -O2 -Wall -Wextra -Werror
+          -fsanitize=address,undefined
+          experiments/widac/audio-udp/protocol/widac_wire.c
+          experiments/widac/audio-udp/protocol/widac_jitter.c
+          experiments/widac/audio-udp/protocol/widac_frame_ring.c
+          experiments/widac/audio-udp/protocol/test_transport.c
+          -o "$RUNNER_TEMP/widac-test"
+      - name: Exercise framing, jitter, ring and clock-drift cases
+        run: "$RUNNER_TEMP/widac-test"
+      - name: Build bounded PCM transient trace tests with ASan and UBSan
+        run: >-
+          gcc -std=c11 -O2 -Wall -Wextra -Werror
+          -fsanitize=address,undefined
+          experiments/widac/audio-udp/protocol/widac_transient_trace.c
+          experiments/widac/audio-udp/protocol/test_transient_trace.c
+          -lm
+          -o "$RUNNER_TEMP/widac-transient-trace-test"
+      - name: Exercise PCM transient capture boundaries and bounded event storage
+        run: "$RUNNER_TEMP/widac-transient-trace-test"
+      - name: Build HID underflow trace codec tests with ASan and UBSan
+        run: >-
+          gcc -std=c11 -O2 -Wall -Wextra -Werror
+          -fsanitize=address,undefined
+          experiments/widac/audio-udp/protocol/widac_underflow_trace.c
+          experiments/widac/audio-udp/protocol/test_underflow_trace.c
+          -o "$RUNNER_TEMP/widac-underflow-trace-test"
+      - name: Exercise HID underflow trace packing, saturation and uptime conversion
+        run: "$RUNNER_TEMP/widac-underflow-trace-test"
+
+  python-evidence-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned audio analysis dependency
+        run: python -m pip install -r experiments/widac/audio-udp/tools/requirements-audio-analysis.txt
+      - name: Test evidence packaging and hash validation
+        run: python -m unittest discover -s experiments/widac/audio-udp/tools -p 'test_*.py' -v
+
+  firmware-rx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e
+      PROJECT: experiments/widac/audio-udp/firmware
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch exact ESP-IDF and submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/idf-tools"
+          sdk="$RUNNER_TEMP/esp-idf"
+          git init -q "$sdk"
+          git -C "$sdk" remote add origin https://github.com/espressif/esp-idf.git
+          git -C "$sdk" fetch --depth=1 origin "$IDF_SHA"
+          git -C "$sdk" checkout --detach FETCH_HEAD
+          test "$(git -C "$sdk" rev-parse HEAD)" = "$IDF_SHA"
+          git -C "$sdk" submodule update --init --recursive --depth 1 --jobs 8
+          "$sdk/install.sh" esp32s3
+      - name: Resolve pinned components, apply hash-checked TinyUSB instrumentation, build RX
+        shell: bash
+        run: |
+          set -euo pipefail
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/idf-tools"
+          sdk="$RUNNER_TEMP/esp-idf"
+          build="$RUNNER_TEMP/widac-rx-build"
+          sdkconfig="$build/sdkconfig"
+          source "$sdk/export.sh"
+          idf.py -C "$PROJECT" -B "$build" \
+            -D IDF_TARGET=esp32s3 -D SDKCONFIG="$sdkconfig" -D WIDAC_ROLE=rx \
+            -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 reconfigure
+          python "$PROJECT/patch_tinyusb_hid_instrumentation.py" \
+            --component-root "$PROJECT/managed_components/espressif__tinyusb" \
+            --lock-path "$PROJECT/dependencies.lock"
+          idf.py -C "$PROJECT" -B "$build" \
+            -D IDF_TARGET=esp32s3 -D SDKCONFIG="$sdkconfig" -D WIDAC_ROLE=rx \
+            -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 build
+          python "$PROJECT/receipt.py" --build "$build" --sdk "$sdk" \
+            --role rx --wifi-country-code GB --network-tag R18-CH13
+          python - "$build/widac-rx-build-receipt.json" "$sdkconfig" <<'PY'
+          import json
+          import pathlib
+          import sys
+          receipt = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert receipt["uac_mic_prefill_on_start"] == "y", receipt
+          assert receipt["sdkconfig_sha256"], receipt
+          text = pathlib.Path(sys.argv[2]).read_text()
+          assert "CONFIG_UAC_MIC_PREFILL_ON_START=y" in text
+          PY
+          profile_build="$RUNNER_TEMP/widac-r27-profile-check"
+          profile_sdkconfig="$profile_build/sdkconfig"
+          profile_defaults="$GITHUB_WORKSPACE/$PROJECT/sdkconfig.defaults;$GITHUB_WORKSPACE/$PROJECT/profiles/r27-no-uac-mic-prefill/sdkconfig.defaults"
+          idf.py -C "$PROJECT" -B "$profile_build" \
+            -D IDF_TARGET=esp32s3 -D SDKCONFIG="$profile_sdkconfig" \
+            -D SDKCONFIG_DEFAULTS="$profile_defaults" -D WIDAC_ROLE=rx \
+            -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R27-NOPREFILL reconfigure
+          grep -qx '# CONFIG_UAC_MIC_PREFILL_ON_START is not set' "$profile_sdkconfig"
+          mkdir -p "$RUNNER_TEMP/widac-rx-artifact"
+          cp "$build/widac_udp_audio.bin" "$RUNNER_TEMP/widac-rx-artifact/"
+          cp "$build/widac-rx-build-receipt.json" "$RUNNER_TEMP/widac-rx-artifact/"
+          cp "$build/widac-hid-report-descriptor.bin" "$RUNNER_TEMP/widac-rx-artifact/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widac-r26-rx-firmware
+          path: ${{ runner.temp }}/widac-rx-artifact
+          if-no-files-found: error
+
+  windows-host-tools:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned audio analysis dependency
+        run: python -m pip install -r experiments/widac/audio-udp/tools/requirements-audio-analysis.txt
+      - name: Restore locked WiDAC host dependencies
+        shell: pwsh
+        run: |
+          dotnet restore --locked-mode experiments/widac/audio-udp/host/WiDACHost.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore --locked-mode experiments/widac/audio-udp/host-capture/UsbAudioCapture.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build playback, diagnostics and WASAPI capture tools
+        shell: pwsh
+        run: |
+          dotnet build --no-restore --configuration Release experiments/widac/audio-udp/host/WiDACHost.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build --no-restore --configuration Release experiments/widac/audio-udp/host-capture/UsbAudioCapture.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run offline evaluator and negative cases
+        shell: pwsh
+        run: |
+          $resultPath = Join-Path $env:RUNNER_TEMP 'widac-offline-check.json'
+          & ./experiments/widac/audio-udp/host/test_offline.ps1 | Tee-Object -FilePath $resultPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widac-offline-check
+          path: ${{ runner.temp }}/widac-offline-check.json
+          if-no-files-found: ignore

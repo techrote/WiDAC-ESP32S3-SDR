@@ -1,0 +1,152 @@
+{
+  "schema": "widac-startup-steady-state-assessment-v1",
+  "evidenceClass": "PHYSICAL-HOST-AND-SOURCE-ANALYSIS",
+  "strictFullWindowOutcome": "FAIL",
+  "steadyStateOutcome": "PASS",
+  "evidenceArchive": {
+    "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r10-matched-duplex-ch11-300s-20261130.zip",
+    "sha256": "e8a5e02cc97434af2080473368f93019d8f49d48f6067f06f158d0d0abc7a155",
+    "archiveReceipt": "archive-receipt.json"
+  },
+  "firmware": {
+    "channel": 11,
+    "sourceRole": "R10 TX",
+    "sourceImageSha256": "0eac7432994c8dfae39ec796ec656b594954ebd6e757c57b698836d7ae92cd36",
+    "sinkRole": "R10 RX",
+    "sinkImageSha256": "0395957e782979127604c1c6f75e38df8fc7db94c7a6fc33708a6234bcbf39d9"
+  },
+  "stream": {
+    "startedUtc": "2026-11-30T03:09:15.8513943+00:00",
+    "stoppedUtc": "2026-11-30T03:14:15.8731349+00:00",
+    "requestedSeconds": 300,
+    "hostElapsedSeconds": 300.0759879,
+    "captureFrames": 14401920,
+    "captureDurationSeconds": 300.04,
+    "format": "48 kHz stereo PCM16",
+    "wasapiMode": "exclusive event-driven",
+    "requestedAndNegotiatedBufferMs": 40
+  },
+  "hostContinuity": {
+    "outcome": "PASS",
+    "silentPackets": 0,
+    "discontinuityPackets": 0,
+    "timestampErrorPackets": 0,
+    "devicePositionGaps": 0,
+    "devicePositionOverlaps": 0,
+    "bufferErrors": 0,
+    "eventTimeouts": 0,
+    "serviceDeadlineMisses": 0,
+    "maximumPacketServiceMicroseconds": 678,
+    "p99PacketServiceMicrosecondsUpperBound": 50
+  },
+  "signalAnalysis": {
+    "outcome": "PASS",
+    "signal": "997 Hz sine at 10 percent peak",
+    "medianToneRms": 2311.7078570053964,
+    "minimumToneWindowRms": 2306.750624295945,
+    "median20msWindowRms": 2310.873340499936,
+    "minimum20msWindowRms": 2302.8030408160544,
+    "attenuatedWindows": 0,
+    "clippedSamples": 0,
+    "first30msCaptureRms": 0,
+    "toneAnalyzerStartupExclusionMs": 100
+  },
+  "fullActiveWindowFirmwareCounters": {
+    "sourceWindowSeconds": 300.0851264,
+    "source": {
+      "txDatagrams": 60021,
+      "txUsbFrames": 14404128,
+      "txSourceUnderflow": 0,
+      "txRingDropped": 0,
+      "txSendErrors": 0,
+      "txPeerJoinEvents": 0,
+      "txPeerLeaveEvents": 0
+    },
+    "sinkWindowSeconds": 300.1011368,
+    "sink": {
+      "rxDatagrams": 60023,
+      "rxAccepted": 60023,
+      "rxBadDatagrams": 0,
+      "rxMissingPackets": 0,
+      "rxDuplicatePackets": 0,
+      "rxFuturePackets": 0,
+      "rxStalePackets": 0,
+      "rxSequenceResyncs": 0,
+      "rxFrameDiscontinuities": 0,
+      "rxUsbUnderflow": 960,
+      "rxRingDropped": 0,
+      "rxSessionResets": 0
+    }
+  },
+  "startupEvent": {
+    "outcome": "OBSERVED",
+    "rxUsbUnderflowFrames": 960,
+    "reportIntervalStartUtc": "2026-11-30T03:09:15.826008+00:00",
+    "reportIntervalEndUtc": "2026-11-30T03:09:15.9301515+00:00",
+    "reportIntervalOverlapsStreamStart": true,
+    "reportTelemetryResolutionMs": 100,
+    "interpretedCause": "The capture callback resets its ASRC generation on stream activation, outputs a zero block, then read_asrc() outputs silence while the ring is below its 960-frame priming target. The two counted 480-frame unprimed blocks plus the reset block are consistent with the first 30 ms of captured silence. The counter increment is localized only to a 104 ms HID report interval that overlaps stream start, so its exact callback timing is unknown. This is a real startup boundary event and remains in the strict full-window FAIL."
+  },
+  "postStartupWindow": {
+    "warmupMs": 250,
+    "sourceWindowOutcome": "PASS",
+    "sinkWindowOutcome": "PASS",
+    "sourceMeasuredSeconds": 299.7889931,
+    "sinkMeasuredSeconds": 299.9010042,
+    "sourceTxSourceUnderflow": 0,
+    "sourceTxRingDropped": 0,
+    "sourceTxSendErrors": 0,
+    "sinkRxUsbUnderflow": 0,
+    "sinkRxRingDropped": 0,
+    "sinkRxMissingPackets": 0,
+    "sinkRxBadDatagrams": 0,
+    "sinkRxSequenceResyncs": 0,
+    "sinkRxFrameDiscontinuities": 0,
+    "sinkRxSessionResets": 0
+  },
+  "bufferAndAsrcTelemetry": {
+    "evidenceScope": "Post-startup HID samples. ASRC corrections are controller telemetry, not independent physical clock calibration.",
+    "source": {
+      "samples": 2997,
+      "ringTargetFrames": 720,
+      "ringOccupancyFrames": {
+        "min": 475,
+        "p50": 611,
+        "p95": 729,
+        "max": 762
+      },
+      "asrcCorrectionPpm": {
+        "min": -453,
+        "p05": -381,
+        "p50": -22,
+        "p95": 186,
+        "max": 438
+      }
+    },
+    "sink": {
+      "samples": 2997,
+      "ringTargetFrames": 960,
+      "ringOccupancyFrames": {
+        "min": 719,
+        "p50": 959,
+        "p95": 963,
+        "p99": 1090,
+        "max": 1215
+      },
+      "asrcCorrectionPpm": {
+        "min": -158,
+        "p05": -29,
+        "p50": -13,
+        "p95": 67,
+        "p99": 693,
+        "max": 921
+      }
+    }
+  },
+  "qualificationLimits": [
+    "The strict full-window trial remains FAIL because the Sink counted 960 startup underflow frames.",
+    "The separate post-startup PASS does not replace or weaken the full-window disposition.",
+    "Source and Sink HID counter windows are independently bounded by reports and differ slightly in duration; the two-datagram count difference is not loss evidence because the Sink's missing-packet counter stayed zero.",
+    "Tone presence and WASAPI position continuity do not establish exact PCM sample identity; the WiDAC path uses asynchronous sample-rate conversion."
+  ]
+}

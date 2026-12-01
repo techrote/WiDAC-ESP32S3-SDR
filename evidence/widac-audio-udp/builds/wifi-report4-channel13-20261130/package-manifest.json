@@ -1,0 +1,75 @@
+{
+  "schema": "widac-app-pair-package-v1",
+  "sourceRevision": "60df66f365077452d7911fe572ce2c1cee559596",
+  "sourceTreeSha256": "737ea26b88163d274f65b9ec8371fb4ce55e0c7556e2c318fa18c996384d10be",
+  "sourceDirty": false,
+  "idfRevision": "880a203ae603d08a94d06aa01e0d6761958e5e9e",
+  "idfVersion": "5.5.6",
+  "toolchain": "xtensa-esp-elf-gcc.EXE (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+  "installScope": "Application partition at 0x10000 only",
+  "bootloaderPartitionAndEfuseWrites": 0,
+  "imageValidation": {
+    "tx": {
+      "outcome": "PASS",
+      "sizeBytes": 798528,
+      "checksumValid": true,
+      "validationHashValid": true
+    },
+    "rx": {
+      "outcome": "PASS",
+      "sizeBytes": 799712,
+      "checksumValid": true,
+      "validationHashValid": true
+    }
+  },
+  "images": [
+    {
+      "file": "widac-tx-channel13.bin",
+      "sha256": "590852ff9ea3309b9231ec435be1d622e09b1addf41c289ab810febdc5775a6d",
+      "bytes": 798528
+    },
+    {
+      "file": "widac-rx.bin",
+      "sha256": "72081f0ea069f2d1df56f25cbb14bbb7eb51ac76e08ed0a19ae247de796591de",
+      "bytes": 799712
+    }
+  ],
+  "buildReceipts": [
+    {
+      "schema": "widac-audio-udp-build-receipt-v1",
+      "role": "tx",
+      "ap_channel": 13,
+      "source_revision": "60df66f365077452d7911fe572ce2c1cee559596",
+      "source_dirty": false,
+      "source_tree_sha256": "737ea26b88163d274f65b9ec8371fb4ce55e0c7556e2c318fa18c996384d10be",
+      "idf_revision": "880a203ae603d08a94d06aa01e0d6761958e5e9e",
+      "idf_version": "5.5.6",
+      "toolchain": "xtensa-esp-elf-gcc.EXE (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+      "target": "esp32s3",
+      "component_manifest_sha256": "907a9f2f1b1af96137e31a7cf3abd2b136e8b6173944dfa8914998311ed5acf3",
+      "component_lock_sha256": "f4c000061dfd380799200aea1ae2e894a70fc4da029fa3eba475e3f7ab521eae",
+      "uac_component_provenance_sha256": "5373c90ef011fb267d44520f4950559c823e2250e84a518e853c7ba3df2a822c",
+      "image": "widac_udp_audio.bin",
+      "image_size_bytes": 798528,
+      "image_sha256": "590852ff9ea3309b9231ec435be1d622e09b1addf41c289ab810febdc5775a6d"
+    },
+    {
+      "schema": "widac-audio-udp-build-receipt-v1",
+      "role": "rx",
+      "ap_channel": null,
+      "source_revision": "60df66f365077452d7911fe572ce2c1cee559596",
+      "source_dirty": false,
+      "source_tree_sha256": "737ea26b88163d274f65b9ec8371fb4ce55e0c7556e2c318fa18c996384d10be",
+      "idf_revision": "880a203ae603d08a94d06aa01e0d6761958e5e9e",
+      "idf_version": "5.5.6",
+      "toolchain": "xtensa-esp-elf-gcc.EXE (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+      "target": "esp32s3",
+      "component_manifest_sha256": "907a9f2f1b1af96137e31a7cf3abd2b136e8b6173944dfa8914998311ed5acf3",
+      "component_lock_sha256": "f4c000061dfd380799200aea1ae2e894a70fc4da029fa3eba475e3f7ab521eae",
+      "uac_component_provenance_sha256": "5373c90ef011fb267d44520f4950559c823e2250e84a518e853c7ba3df2a822c",
+      "image": "widac_udp_audio.bin",
+      "image_size_bytes": 799712,
+      "image_sha256": "72081f0ea069f2d1df56f25cbb14bbb7eb51ac76e08ed0a19ae247de796591de"
+    }
+  ]
+}

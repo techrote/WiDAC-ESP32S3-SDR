@@ -1,0 +1,120 @@
+{
+  "schema": "widac-r25-hid-in-lifecycle-diagnostic-v1",
+  "evidenceClass": "PHYSICAL-HOST-AND-FIRMWARE",
+  "outcome": "FAIL-HID-IN-AND-STARTUP",
+  "disposition": "Draft/HOLD; EP0 diagnostics and audio after startup work, but the HID interrupt-IN status transfer remains stalled and first-read audio occupancy remains below target.",
+  "firmware": {
+    "sourceProfile": "R18-CH13",
+    "sourceAppSha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+    "sinkProfile": "R25 RX built for R18-CH13",
+    "sinkAppSha256": "d19996ab1aef4bc953c0d8878e8b59a0f88e6ec4bd3917408d866e4eb6c8df9e"
+  },
+  "resetObservation": {
+    "outcome": "NO-RESET-OBSERVED",
+    "interpretation": "A reset was reported, but subsequent Sink Feature-report uptime remained monotonic. This does not prove what physical control was pressed; it means a firmware boot-time reset was not observed on the selected Sink interface.",
+    "samples": [
+      {
+        "observedUtc": "2026-11-30T23:36:37.1523151+00:00",
+        "uptimeMs": 2685616,
+        "reportAccepted": 8059,
+        "reportCompleted": 8058
+      },
+      {
+        "observedUtc": "2026-11-30T23:43:54.826258+00:00",
+        "uptimeMs": 3123320,
+        "reportAccepted": 8059,
+        "reportCompleted": 8058
+      },
+      {
+        "observedUtc": "2026-11-30T23:46:33.0790619+00:00",
+        "uptimeMs": 3281584,
+        "reportAccepted": 8059,
+        "reportCompleted": 8058
+      }
+    ]
+  },
+  "hidInterruptIn": {
+    "endpointAddress": "0x83",
+    "idleCloseReopen": {
+      "startedUtc": "2026-11-30T23:43:54.7481111+00:00",
+      "stoppedUtc": "2026-11-30T23:43:59.8145273+00:00",
+      "durationSeconds": 5.066,
+      "outcome": "FAIL",
+      "reports": 0,
+      "inputTimeouts": 5,
+      "featureProbeOutcome": "PASS",
+      "featureReports": 20,
+      "statusTaskCycleDelta": 49,
+      "reportAcceptedDelta": 0,
+      "reportCompletionDelta": 0,
+      "lastSampleFlags": 1
+    },
+    "readerHeldAcrossCapture": {
+      "startedUtc": "2026-11-30T23:46:32.9536355+00:00",
+      "stoppedUtc": "2026-11-30T23:46:57.2057572+00:00",
+      "durationSeconds": 24.252,
+      "outcome": "FAIL",
+      "reports": 0,
+      "inputTimeouts": 24,
+      "continuousAcrossWasapiStartStop": true,
+      "featureProbeOutcome": "PASS",
+      "featureReports3And4And5And6Readable": true,
+      "statusTaskCycleDelta": 240,
+      "reportAcceptedDelta": 0,
+      "reportCompletionDelta": 0,
+      "lastSampleFlags": 1
+    }
+  },
+  "audioTrial": {
+    "archiveReceipt": "r25-hid-open-across-capture-20261130/archive-receipt.json",
+    "archiveUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r25-hid-open-across-capture-20261130-trial-evidence.zip",
+    "outcome": "FAIL",
+    "format": "WASAPI exclusive PCM16 stereo 48 kHz",
+    "requestedBufferMilliseconds": 40,
+    "capturedFrames": 481920,
+    "devicePositionGapFrames": 0,
+    "devicePositionOverlapFrames": 0,
+    "bufferErrors": 0,
+    "eventTimeouts": 0,
+    "serviceDeadlineMisses": 0,
+    "wifiPeerCorrelation": "PASS",
+    "sourceCountersClean": true,
+    "preStartReport6Baseline": {
+      "outcome": "PASS",
+      "observedUtc": "2026-11-30T23:46:33.0790619+00:00",
+      "streamStartGeneration": 32
+    },
+    "streamStart": {
+      "outcome": "FAIL",
+      "baselineGeneration": 32,
+      "observedGeneration": 34,
+      "forwardGenerationDelta": 2,
+      "availableFrames": 720,
+      "targetFrames": 960,
+      "startupSilentSlices": 2,
+      "sliceLengthFrames": 480
+    },
+    "toneAnalysis": {
+      "outcome": "FAIL-STARTUP",
+      "medianEstimatedFrequencyHz": 997.4,
+      "medianToneRms": 2309.355852530762,
+      "attenuatedWindows": 1,
+      "attenuatedWindowRunSeconds": [0.01, 0.03],
+      "clippingSamples": 0,
+      "failureReason": "The first two 10 ms capture slices were silent, exceeding the declared one-slice startup allowance."
+    },
+    "sampleExactContinuity": "INCONCLUSIVE; ASRC-aware sequence oracle not enabled"
+  },
+  "interpretation": [
+    "Reopening the HID reader while audio was idle did not complete the accepted-but-uncompleted report.",
+    "Keeping the HID reader open continuously across WASAPI capture start and stop also produced no reports; the UAC capture did not recover the HID IN endpoint.",
+    "Feature GET_REPORT requests and the status task remained responsive, but Feature reports use EP0 and do not prove interrupt-IN polling or DCD completion.",
+    "The observations weaken a reader-close-only explanation but do not distinguish absent host IN polling/ACK from a DWC2 or TinyUSB completion-event loss. No USBPcap or hardware protocol trace was collected."
+  ],
+  "nextInstrumentation": [
+    "Count and timestamp DWC2 endpoint 0x83 IN completions at both slave and DMA interrupt paths.",
+    "Count the matching TinyUSB DCD_EVENT_XFER_COMPLETE before queueing and after task dispatch.",
+    "Expose the existing HID class/app completion callback counter alongside those lower-layer counters in versioned Feature telemetry.",
+    "Repeat after a verified MCU reset, then compare one persistent HID reader across audio Stop/Start with one isolated idle reader close/reopen."
+  ]
+}

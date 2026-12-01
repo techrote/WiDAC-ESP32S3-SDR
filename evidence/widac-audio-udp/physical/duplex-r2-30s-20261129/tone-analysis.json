@@ -1,0 +1,23 @@
+{
+  "schema": "widac-tone-analysis-v1",
+  "evidenceClass": "HOST-ANALYSIS",
+  "outcome": "FAIL",
+  "sampleRate": 48000,
+  "channels": 2,
+  "capturedFrames": 1441920,
+  "analyzedFrames": 1437120,
+  "skippedFrames": 4800,
+  "durationSeconds": 30.04,
+  "analyzedDurationSeconds": 29.94,
+  "frequencyHz": 997,
+  "totalRms": 0,
+  "toneRms": 0,
+  "toneToTotalRmsRatio": 0,
+  "medianWindowRms": 0,
+  "minimumWindowRms": 0,
+  "windowMs": 20,
+  "attenuatedWindows": 0,
+  "clippingSamples": 0,
+  "recordingSha256": "29587fbc4e4402ebf3bd34282c12e4092275f77138dc56fa2eb28f0800f1539f",
+  "criteria": "After the declared startup exclusion: at least one second, clear requested tone, no clipped samples, and no window below 92% of the median window RMS. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+}

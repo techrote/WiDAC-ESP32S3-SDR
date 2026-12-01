@@ -1,0 +1,115 @@
+{
+  "schema": "widac-startup-steady-state-assessment-v1",
+  "evidenceClass": "PHYSICAL-HOST-AND-FIRMWARE",
+  "evidenceId": "r11-channel13-r10-rx-tone-300s-20ms-20261130",
+  "fullWindowOutcome": "FAIL",
+  "hostRecorderStrictOutcome": "INCONCLUSIVE",
+  "hostRecorderStrictReason": "The exact-sample sequence oracle was disabled for this ASRC tone trial.",
+  "hostContinuityOutcome": "PASS",
+  "signalOutcome": "PASS",
+  "firmware": {
+    "sourceProfile": "R11 TX, channel 13, installed on Blankie",
+    "sourceImageSha256": "d3555362652ca4c0e1af17e0f60c2c356e7b33e74f60b3a3bebda400e3fd8496",
+    "sinkProfile": "R10 RX, installed on Sharpie",
+    "sinkImageSha256": "0395957e782979127604c1c6f75e38df8fc7db94c7a6fc33708a6234bcbf39d9"
+  },
+  "stream": {
+    "requestedSeconds": 300,
+    "hostElapsedSeconds": 300.0827016,
+    "capturedFrames": 14401920,
+    "captureDurationSeconds": 300.04,
+    "format": "48 kHz stereo PCM16",
+    "mode": "WASAPI exclusive event-driven",
+    "requestedAndNegotiatedBufferMs": 20,
+    "bufferFrames": 960,
+    "startedUtc": "2026-11-30T03:36:40.1161834+00:00",
+    "stoppedUtc": "2026-11-30T03:41:40.1374007+00:00"
+  },
+  "hostContinuity": {
+    "outcome": "PASS",
+    "silentPackets": 0,
+    "discontinuityPackets": 0,
+    "timestampErrorPackets": 0,
+    "devicePositionGaps": 0,
+    "devicePositionOverlaps": 0,
+    "bufferErrors": 0,
+    "eventTimeouts": 0,
+    "serviceDeadlineMisses": 0,
+    "packetServiceTimeMaxUs": 1133,
+    "packetServiceTimeP99UpperBoundUs": 100
+  },
+  "toneAnalysis": {
+    "outcome": "PASS",
+    "signal": "997 Hz at 10 percent peak",
+    "medianToneWindowRms": 2309.023712511137,
+    "minimumToneWindowRms": 2306.1513465950525,
+    "attenuatedWindows": 0,
+    "clippedSamples": 0,
+    "captureSha256": "8cc413b685aa132f1b43015cbeaa67ec8607c7066899b171dc559d3c59a64db9"
+  },
+  "fullActiveWindowFirmwareCounters": {
+    "source": {
+      "windowSeconds": 300.0771365,
+      "txUsbFrames": 14403984,
+      "txDatagrams": 60020,
+      "txSourceUnderflow": 0,
+      "txRingDropped": 0,
+      "txSendErrors": 0
+    },
+    "sink": {
+      "windowSeconds": 300.1090865,
+      "rxDatagrams": 60025,
+      "rxAccepted": 60025,
+      "rxMissingPackets": 0,
+      "rxBadDatagrams": 0,
+      "rxDuplicatePackets": 0,
+      "rxFuturePackets": 0,
+      "rxStalePackets": 0,
+      "rxSequenceResyncs": 0,
+      "rxFrameDiscontinuities": 0,
+      "rxUsbUnderflowFrames": 480,
+      "rxRingDropped": 0,
+      "rxSessionResets": 0
+    }
+  },
+  "startupEvent": {
+    "outcome": "OBSERVED",
+    "rxUsbUnderflowFrames": 480,
+    "counterBefore": 2880,
+    "counterAfter": 3360,
+    "hidReportIntervalStartUtc": "2026-11-30T03:36:40.106372+00:00",
+    "hidReportIntervalEndUtc": "2026-11-30T03:36:40.210498+00:00",
+    "intervalMilliseconds": 104.126,
+    "intervalOverlapsStreamStart": true,
+    "interpretation": "The sink underflow counter increased in the report interval overlapping stream activation. Exact callback timing is unavailable. The 250 ms post-startup window was clean."
+  },
+  "postStartupWindow": {
+    "warmupMilliseconds": 250,
+    "outcome": "PASS",
+    "sourceWindowSeconds": 299.8770044,
+    "sinkWindowSeconds": 299.9089725,
+    "sourceUnderflow": 0,
+    "sourceRingDropped": 0,
+    "sourceSendErrors": 0,
+    "sinkUnderflow": 0,
+    "sinkRingDropped": 0,
+    "sinkMissingPackets": 0,
+    "sinkBadPackets": 0,
+    "sinkSequenceResyncs": 0,
+    "sinkFrameDiscontinuities": 0,
+    "sinkSessionResets": 0
+  },
+  "qualificationLimits": [
+    "The full-window FAIL remains authoritative; the post-startup PASS does not replace it.",
+    "The host recorder's INCONCLUSIVE strict outcome is separate from the firmware-counter FAIL and means no exact-sample oracle was applied.",
+    "The ASRC path changes PCM samples, so this tone test does not establish bit-exact identity.",
+    "HID counter observations are bounded by approximately 100 ms reports and are application-level evidence, not proof of every on-wire USB transfer.",
+    "The negotiated 20 ms WASAPI buffers are not a measured end-to-end roundtrip latency."
+  ],
+  "archive": {
+    "name": "r11-channel13-r10-rx-tone-300s-20ms-20261130.zip",
+    "sha256": "1297ba76ffef187f35fcb596ed4a0e4570ed712a8148b5645bbb25f0b61d330d",
+    "sizeBytes": 49995825,
+    "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r11-channel13-r10-rx-tone-300s-20ms-20261130.zip"
+  }
+}

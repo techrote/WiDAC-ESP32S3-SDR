@@ -1,0 +1,308 @@
+{
+  "schema": "widac-tone-analysis-v2",
+  "evidenceClass": "HOST-ANALYSIS",
+  "outcome": "FAIL",
+  "sampleRate": 48000,
+  "channels": 2,
+  "capturedFrames": 2881920,
+  "analyzedFrames": 2877120,
+  "skippedFrames": 4800,
+  "durationSeconds": 60.04,
+  "analyzedDurationSeconds": 59.94,
+  "frequencyHz": 997,
+  "totalRms": 2222.3867308324157,
+  "toneRms": 2185.6356139519635,
+  "toneToTotalRmsRatio": 0.9834632216028906,
+  "toneWindowMs": 250,
+  "medianToneWindowRms": 2309.207776276055,
+  "minimumToneWindowRms": 89.13483423933559,
+  "attenuatedToneWindows": 32,
+  "frequencySearchHalfWidthHz": 2,
+  "frequencySearchStepHz": 0.1,
+  "minimumEstimatedFrequencyHz": 995,
+  "medianEstimatedFrequencyHz": 996.4,
+  "maximumEstimatedFrequencyHz": 999,
+  "medianFrequencyOffsetHz": 0.6000000000000227,
+  "maximumMedianFrequencyOffsetHz": 1.5,
+  "medianWindowRms": 2308.871597140762,
+  "minimumWindowRms": 0,
+  "windowMs": 20,
+  "attenuatedWindows": 261,
+  "attenuatedWindowRuns": [
+    {
+      "startFrame": 387840,
+      "endFrameExclusive": 390720,
+      "startSeconds": 8.08,
+      "endSeconds": 8.14,
+      "windowCount": 3,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 391680,
+      "endFrameExclusive": 395520,
+      "startSeconds": 8.16,
+      "endSeconds": 8.24,
+      "windowCount": 4,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 396480,
+      "endFrameExclusive": 397440,
+      "startSeconds": 8.26,
+      "endSeconds": 8.28,
+      "windowCount": 1,
+      "minimumRms": 1164.7486155819204
+    },
+    {
+      "startFrame": 435840,
+      "endFrameExclusive": 447360,
+      "startSeconds": 9.08,
+      "endSeconds": 9.32,
+      "windowCount": 12,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 448320,
+      "endFrameExclusive": 456000,
+      "startSeconds": 9.34,
+      "endSeconds": 9.5,
+      "windowCount": 8,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 456960,
+      "endFrameExclusive": 464640,
+      "startSeconds": 9.52,
+      "endSeconds": 9.68,
+      "windowCount": 8,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 465600,
+      "endFrameExclusive": 478080,
+      "startSeconds": 9.7,
+      "endSeconds": 9.96,
+      "windowCount": 13,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 480000,
+      "endFrameExclusive": 492480,
+      "startSeconds": 10,
+      "endSeconds": 10.26,
+      "windowCount": 13,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 493440,
+      "endFrameExclusive": 505920,
+      "startSeconds": 10.28,
+      "endSeconds": 10.54,
+      "windowCount": 13,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 512640,
+      "endFrameExclusive": 525120,
+      "startSeconds": 10.68,
+      "endSeconds": 10.94,
+      "windowCount": 13,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 527040,
+      "endFrameExclusive": 538560,
+      "startSeconds": 10.98,
+      "endSeconds": 11.22,
+      "windowCount": 12,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 539520,
+      "endFrameExclusive": 554880,
+      "startSeconds": 11.24,
+      "endSeconds": 11.56,
+      "windowCount": 16,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 931200,
+      "endFrameExclusive": 942720,
+      "startSeconds": 19.4,
+      "endSeconds": 19.64,
+      "windowCount": 12,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 977280,
+      "endFrameExclusive": 987840,
+      "startSeconds": 20.36,
+      "endSeconds": 20.58,
+      "windowCount": 11,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 988800,
+      "endFrameExclusive": 991680,
+      "startSeconds": 20.6,
+      "endSeconds": 20.66,
+      "windowCount": 3,
+      "minimumRms": 1652.0828328078267
+    },
+    {
+      "startFrame": 992640,
+      "endFrameExclusive": 1006080,
+      "startSeconds": 20.68,
+      "endSeconds": 20.96,
+      "windowCount": 14,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 1007040,
+      "endFrameExclusive": 1008960,
+      "startSeconds": 20.98,
+      "endSeconds": 21.02,
+      "windowCount": 2,
+      "minimumRms": 191.7683444071692
+    },
+    {
+      "startFrame": 1030080,
+      "endFrameExclusive": 1031040,
+      "startSeconds": 21.46,
+      "endSeconds": 21.48,
+      "windowCount": 1,
+      "minimumRms": 2044.4495390467168
+    },
+    {
+      "startFrame": 1035840,
+      "endFrameExclusive": 1049280,
+      "startSeconds": 21.58,
+      "endSeconds": 21.86,
+      "windowCount": 14,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 1051200,
+      "endFrameExclusive": 1052160,
+      "startSeconds": 21.9,
+      "endSeconds": 21.92,
+      "windowCount": 1,
+      "minimumRms": 2004.8049928546668
+    },
+    {
+      "startFrame": 1439040,
+      "endFrameExclusive": 1450560,
+      "startSeconds": 29.98,
+      "endSeconds": 30.22,
+      "windowCount": 12,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 1451520,
+      "endFrameExclusive": 1452480,
+      "startSeconds": 30.24,
+      "endSeconds": 30.26,
+      "windowCount": 1,
+      "minimumRms": 1199.4131759600887
+    },
+    {
+      "startFrame": 2574720,
+      "endFrameExclusive": 2589120,
+      "startSeconds": 53.64,
+      "endSeconds": 53.94,
+      "windowCount": 15,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 2618880,
+      "endFrameExclusive": 2631360,
+      "startSeconds": 54.56,
+      "endSeconds": 54.82,
+      "windowCount": 13,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 2667840,
+      "endFrameExclusive": 2675520,
+      "startSeconds": 55.58,
+      "endSeconds": 55.74,
+      "windowCount": 8,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 2702400,
+      "endFrameExclusive": 2705280,
+      "startSeconds": 56.3,
+      "endSeconds": 56.36,
+      "windowCount": 3,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 2706240,
+      "endFrameExclusive": 2713920,
+      "startSeconds": 56.38,
+      "endSeconds": 56.54,
+      "windowCount": 8,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 2716800,
+      "endFrameExclusive": 2726400,
+      "startSeconds": 56.6,
+      "endSeconds": 56.8,
+      "windowCount": 10,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 2760000,
+      "endFrameExclusive": 2760960,
+      "startSeconds": 57.5,
+      "endSeconds": 57.52,
+      "windowCount": 1,
+      "minimumRms": 2085.0968687529444
+    },
+    {
+      "startFrame": 2776320,
+      "endFrameExclusive": 2777280,
+      "startSeconds": 57.84,
+      "endSeconds": 57.86,
+      "windowCount": 1,
+      "minimumRms": 1676.0191703482988
+    },
+    {
+      "startFrame": 2779200,
+      "endFrameExclusive": 2780160,
+      "startSeconds": 57.9,
+      "endSeconds": 57.92,
+      "windowCount": 1,
+      "minimumRms": 1998.1279118423158
+    },
+    {
+      "startFrame": 2794560,
+      "endFrameExclusive": 2805120,
+      "startSeconds": 58.22,
+      "endSeconds": 58.44,
+      "windowCount": 11,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 2807040,
+      "endFrameExclusive": 2808960,
+      "startSeconds": 58.48,
+      "endSeconds": 58.52,
+      "windowCount": 2,
+      "minimumRms": 1656.5880343721549
+    },
+    {
+      "startFrame": 2833920,
+      "endFrameExclusive": 2834880,
+      "startSeconds": 59.04,
+      "endSeconds": 59.06,
+      "windowCount": 1,
+      "minimumRms": 2052.1101832422805
+    }
+  ],
+  "clippingSamples": 0,
+  "recordingSha256": "758a27bc2d582dbaf9bdc53a56855467edf9f8013cce412af3bee831e0b8c716",
+  "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+}

@@ -1,0 +1,50 @@
+{
+  "schema": "widac-shared-tone-analysis-v2",
+  "evidenceClass": "HOST-ANALYSIS",
+  "outcome": "FAIL",
+  "input": "sink-capture.wav",
+  "inputSha256": "d414afb88f976d224a758c38e65422a40980d9f4d33125570acf309c9f002548",
+  "encoding": "IEEE_FLOAT32",
+  "bitsPerSample": 32,
+  "sampleRate": 48000,
+  "channels": 2,
+  "capturedFrames": 2880960,
+  "analyzedFrames": 2876160,
+  "skippedFrames": 4800,
+  "durationSeconds": 60.02,
+  "frequencyHz": 997.0,
+  "channelsAnalysis": [
+    {
+      "channel": 1,
+      "outcome": "FAIL",
+      "toneRmsNormalized": 0.00026466219713789334,
+      "totalRmsNormalized": 0.0006343504085002357,
+      "toneToTotalRmsRatio": 0.4172176664371061,
+      "medianEstimatedFrequencyHz": 997.0,
+      "minimumToneRmsNormalized": 4.396460334272991e-12,
+      "median20msRmsNormalized": 4.155852089692885e-08,
+      "minimum20msRmsNormalized": 8.59944251598017e-09,
+      "attenuated20msWindows": 1296,
+      "peakNormalized": 0.06847705692052841,
+      "clippingSamples": 0
+    },
+    {
+      "channel": 2,
+      "outcome": "FAIL",
+      "toneRmsNormalized": 0.00026466219713789334,
+      "totalRmsNormalized": 0.0006343504085002357,
+      "toneToTotalRmsRatio": 0.4172176664371061,
+      "medianEstimatedFrequencyHz": 997.0,
+      "minimumToneRmsNormalized": 4.396460334272991e-12,
+      "median20msRmsNormalized": 4.155852089692885e-08,
+      "minimum20msRmsNormalized": 8.59944251598017e-09,
+      "attenuated20msWindows": 1296,
+      "peakNormalized": 0.06847705692052841,
+      "clippingSamples": 0
+    }
+  ],
+  "leftRightCorrelation": 1.0,
+  "peakNormalized": 0.06847705692052841,
+  "clippingSamples": 0,
+  "criteria": "For each channel after fixed startup exclusion: requested-tone projection RMS >= 50/32768 full scale, tone-to-total RMS >= 0.8, no 20 ms RMS window below 92% of that channel's median, no clipped samples, and median estimated tone within 1.5 Hz. For this identical-stereo diagnostic, left/right correlation must be >= 0.95. This is not a continuity or sample-identity oracle."
+}

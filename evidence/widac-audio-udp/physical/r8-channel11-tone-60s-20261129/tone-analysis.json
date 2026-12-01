@@ -1,0 +1,60 @@
+{
+  "schema": "widac-tone-analysis-v2",
+  "evidenceClass": "HOST-ANALYSIS",
+  "outcome": "FAIL",
+  "sampleRate": 48000,
+  "channels": 2,
+  "capturedFrames": 2881920,
+  "analyzedFrames": 2877120,
+  "skippedFrames": 4800,
+  "durationSeconds": 60.04,
+  "analyzedDurationSeconds": 59.94,
+  "frequencyHz": 997,
+  "totalRms": 2296.4929418895385,
+  "toneRms": 2293.023632634056,
+  "toneToTotalRmsRatio": 0.9984893011460213,
+  "toneWindowMs": 250,
+  "medianToneWindowRms": 2309.315098434527,
+  "minimumToneWindowRms": 211.39321350827169,
+  "attenuatedToneWindows": 4,
+  "frequencySearchHalfWidthHz": 2,
+  "frequencySearchStepHz": 0.1,
+  "minimumEstimatedFrequencyHz": 995.5,
+  "medianEstimatedFrequencyHz": 997,
+  "maximumEstimatedFrequencyHz": 999,
+  "medianFrequencyOffsetHz": 0,
+  "maximumMedianFrequencyOffsetHz": 1.5,
+  "medianWindowRms": 2309.6627279035065,
+  "minimumWindowRms": 0,
+  "windowMs": 20,
+  "attenuatedWindows": 39,
+  "attenuatedWindowRuns": [
+    {
+      "startFrame": 504000,
+      "endFrameExclusive": 510720,
+      "startSeconds": 10.5,
+      "endSeconds": 10.64,
+      "windowCount": 7,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 511680,
+      "endFrameExclusive": 540480,
+      "startSeconds": 10.66,
+      "endSeconds": 11.26,
+      "windowCount": 30,
+      "minimumRms": 0
+    },
+    {
+      "startFrame": 541440,
+      "endFrameExclusive": 543360,
+      "startSeconds": 11.28,
+      "endSeconds": 11.32,
+      "windowCount": 2,
+      "minimumRms": 1664.7082962063755
+    }
+  ],
+  "clippingSamples": 0,
+  "recordingSha256": "3053dff1a286e83ed064211c77324deea742ebbb17039896f716a69495f1d598",
+  "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+}

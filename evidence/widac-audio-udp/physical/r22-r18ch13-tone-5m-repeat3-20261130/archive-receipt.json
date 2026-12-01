@@ -1,0 +1,113 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r22-r18ch13-tone-5m-repeat3-20261130",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 49787642,
+  "archiveSha256": "976abe396a4e1736883175e967785a4189ca7ccab73a19e4b132a9c0db85bb0f",
+  "sourceFirmwareSha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+  "sinkFirmwareSha256": "ad04189aed5bf7fdd2ff6af9021cd1d623fc53df80e8d723e24a90a281deefdd",
+  "trialOutcome": "FAIL",
+  "signalAssessment": "FAIL",
+  "files": [
+    {
+      "name": "source-tone.wav",
+      "sizeBytes": 59520046,
+      "sha256": "73c3b3ef1962eb6ca9b20b1f1cd8369ab39bc3634cf568c879db9f7d7407268e"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 57607726,
+      "sha256": "57e49161d59a4fae685202f5aa3c28560df8ac3e45da8073d98237f8caa62803"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 464,
+      "sha256": "f59001903329f2d9cf045516ecb8bce66783cc63edd8e342358214dc40dcf6d9"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3621,
+      "sha256": "7a9c9b34f17f3a3e08aebf326e74b030a5315d273ff47332e71e4d9140c86f65"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 27841,
+      "sha256": "07cfe34a8ecfa06f0891ab29e83556ae81ce8c7fb94f58adf49d3ecff5543822"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 1805635,
+      "sha256": "2daf7b28fa00b8775a6a77d37fa3139a956085a7099e49bc32d3d2a7ace1ab1f"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 1772156,
+      "sha256": "4e288bd551d914e19b634a7239071e0f2767162710f6d654250a5c326f9b3e33"
+    },
+    {
+      "name": "source-hid.stdout.json",
+      "sizeBytes": 1286,
+      "sha256": "058e88da4e633a9968ffa0be486c0ffcba710102fda02810b143f3a5c888c8c2"
+    },
+    {
+      "name": "sink-hid.stdout.json",
+      "sizeBytes": 1283,
+      "sha256": "6cff33e11f5efdd78fc984fd4e54dc32045318872dcbd34809c436bcd6c30b08"
+    },
+    {
+      "name": "player.stdout.json",
+      "sizeBytes": 443,
+      "sha256": "6ae6e9c390c0e2b38f780309fea00ab86fd43031b6af377194982cba2206c490"
+    },
+    {
+      "name": "capture.stdout.json",
+      "sizeBytes": 3623,
+      "sha256": "84f8cb24bccf1dcb37256154d2c2357bd1bd3e1520df5846fb8c5b786d8eca96"
+    },
+    {
+      "name": "tone-analysis.json",
+      "sizeBytes": 4720,
+      "sha256": "72afe0144a8fd323e3d6eea0474f8fe480702796907847fcafe3865c2194daaa"
+    },
+    {
+      "name": "tone-stream-assessment.json",
+      "sizeBytes": 22687,
+      "sha256": "f7117b9c16c1c358f3fccbb64dcc689ece69048b71b8caf6b6a54d195e6a09ad"
+    },
+    {
+      "name": "source-feature.jsonl",
+      "sizeBytes": 827471,
+      "sha256": "6529ff6ce46924e6c63b99ec3d2df058423306fe9973a1512cc3126dced642f2"
+    },
+    {
+      "name": "source-feature.stdout.json",
+      "sizeBytes": 2535,
+      "sha256": "e07ae396ecf77bbbec2215abc469f5e265c13691c51bf4940b5cf6d364abc495"
+    },
+    {
+      "name": "source-feature.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "sink-feature.jsonl",
+      "sizeBytes": 1671119,
+      "sha256": "8ca1abc567e6913a79e72af69d062148db99c1bc9619211055604c6a74c3c99a"
+    },
+    {
+      "name": "sink-feature.stdout.json",
+      "sizeBytes": 4629,
+      "sha256": "45475d318dc28d4a8b8de5050ced569586226d3d4200b49de420ba7b480ef21e"
+    },
+    {
+      "name": "sink-feature.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

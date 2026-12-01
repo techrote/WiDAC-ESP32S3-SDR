@@ -1,0 +1,87 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r7-tone-60s-after-hid-reset-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 10577029,
+  "archiveSha256": "77507490c1ad3df9cc8201b0fd7bef294ec54d85af1fa7072f618c85276344c1",
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "trialOutcome": "FAIL",
+  "signalAssessment": "FAIL",
+  "files": [
+    {
+      "name": "source-tone.wav",
+      "sizeBytes": 13440046,
+      "sha256": "7609fb06f3289cefc51ad9f6a8ff7845c0d91fca1a82667bf0af9e055d37d114"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 11527726,
+      "sha256": "ea9acea2c58c827807bd0990cdc3e7d269d6e9cc359b7b8d8cb1bc0a2b146978"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 462,
+      "sha256": "6edca0d5ad4d0048e1be0f1dd964aca42240310088c5d91c9c4b218b654c797a"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3372,
+      "sha256": "8a5481d87525b7095bac47dffb2bb74f1c7a27f6c725f9ef8315c4276f41130b"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 6642,
+      "sha256": "dbee408bbc95f4e3ffda7d0936a17cde41036bd8b3b3fa83c326ea1c92b4dd82"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 385469,
+      "sha256": "48050ff85e03cae7eb31d2583148d3eb476bc2ea4abe6e564d541b32374fc584"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 416312,
+      "sha256": "08b1c5197e77a5374bb1ae39f64e07a51b85f901e49b4e4677f92cd67170395e"
+    },
+    {
+      "name": "source-hid.stdout.json",
+      "sizeBytes": 805,
+      "sha256": "04f212db8eea36001fb0feeebeaa21ecb6cc8df9c117cc31e5135f5a2596cfc8"
+    },
+    {
+      "name": "sink-hid.stdout.json",
+      "sizeBytes": 805,
+      "sha256": "0bebe7ede270057460d5889b44dae0e9fb7927d62ea8f316956db16aa42a7430"
+    },
+    {
+      "name": "player.stdout.json",
+      "sizeBytes": 442,
+      "sha256": "f5ddd247f5c19b5fd7ad164c5ac6290831585208558d34c04ed2ab4e493ca1df"
+    },
+    {
+      "name": "capture.stdout.json",
+      "sizeBytes": 3374,
+      "sha256": "4a7577c722152d59df63f9262f030f6fef5689cf86078c55472506e49c3f214c"
+    },
+    {
+      "name": "tone-analysis.json",
+      "sizeBytes": 6122,
+      "sha256": "5ab36dd2b10922baff2a7d96b5142fefc187d6827ca262790e5d4473db81659e"
+    },
+    {
+      "name": "tone-stream-assessment.json",
+      "sizeBytes": 32559,
+      "sha256": "6194c1acc67472819823b5c8a8c29648a7c49aa579ec1c0df0c36fc6d328a236"
+    }
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r7-tone-60s-after-hid-reset-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r7-tone-60s-after-hid-reset-20261129.zip"
+}

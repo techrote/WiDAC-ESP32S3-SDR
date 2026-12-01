@@ -1,0 +1,642 @@
+{
+  "schema": "widac-tone-stream-assessment-v1",
+  "evidenceId": "r5-tone-repeat3-60s-20261129",
+  "trialOutcome": "FAIL",
+  "toneAnalysis": {
+    "schema": "widac-tone-analysis-v1",
+    "evidenceClass": "HOST-ANALYSIS",
+    "outcome": "FAIL",
+    "sampleRate": 48000,
+    "channels": 2,
+    "capturedFrames": 2881920,
+    "analyzedFrames": 2877120,
+    "skippedFrames": 4800,
+    "durationSeconds": 60.04,
+    "analyzedDurationSeconds": 59.94,
+    "frequencyHz": 997,
+    "totalRms": 2309.567447825175,
+    "toneRms": 2284.0560787267195,
+    "toneToTotalRmsRatio": 0.9889540488966978,
+    "toneWindowMs": 250,
+    "medianToneWindowRms": 2301.780621302922,
+    "minimumToneWindowRms": 1935.415979929408,
+    "attenuatedToneWindows": 4,
+    "medianWindowRms": 2309.6252938337566,
+    "minimumWindowRms": 2293.7468991804653,
+    "windowMs": 20,
+    "attenuatedWindows": 0,
+    "clippingSamples": 0,
+    "recordingSha256": "37df4685ae871c4ae9e14a4d30cad93dcba199632b70d5b467c0ab0f7c2327eb",
+    "criteria": "After the declared startup exclusion: at least one second, requested-tone energy measured in independent 250 ms windows to tolerate slow clock-rate drift, no clipped samples, and no 20 ms RMS or tone window below 92% of its median. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+  },
+  "hostWasapiContinuity": {
+    "outcome": "PASS",
+    "failures": [],
+    "devicePositionGapFrames": 0,
+    "devicePositionOverlapFrames": 0
+  },
+  "firmwareCountersDuringWASAPIStream": {
+    "source": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "source",
+      "requestedStartUtc": "2026-11-29T17:20:54.4929121+00:00",
+      "requestedEndUtc": "2026-11-29T17:21:54.5318304+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 57.2136,
+      "endBoundaryAgeMilliseconds": 103.3956,
+      "sampledStartUtc": "2026-11-29T17:20:54.4356985+00:00",
+      "sampledEndUtc": "2026-11-29T17:21:54.635226+00:00",
+      "sampledIntervalSeconds": 60.1995275,
+      "statusReportsInBoundedInterval": 603,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "txUsbFrames": 2889408,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 12039,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "reasons": []
+    },
+    "sink": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "sink",
+      "requestedStartUtc": "2026-11-29T17:20:54.4929121+00:00",
+      "requestedEndUtc": "2026-11-29T17:21:54.5318304+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 26.2173,
+      "endBoundaryAgeMilliseconds": 6.2877,
+      "sampledStartUtc": "2026-11-29T17:20:54.4666948+00:00",
+      "sampledEndUtc": "2026-11-29T17:21:54.5381181+00:00",
+      "sampledIntervalSeconds": 60.0714233,
+      "statusReportsInBoundedInterval": 601,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 12015,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 12015,
+        "rxMissingPackets": 0,
+        "rxUsbUnderflow": 601,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "reasons": []
+    }
+  },
+  "observedFirmwareCounterChanges": {
+    "source": [
+      {
+        "previousReportUtc": "2026-11-29T17:22:02.22704+00:00",
+        "observationUtc": "2026-11-29T17:22:02.330896+00:00",
+        "observationIntervalMs": 103.856,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSourceUnderflow": {
+            "before": 29380,
+            "after": 29692
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:22:02.330896+00:00",
+        "observationUtc": "2026-11-29T17:22:02.435381+00:00",
+        "observationIntervalMs": 104.485,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSourceUnderflow": {
+            "before": 29692,
+            "after": 33532
+          }
+        }
+      }
+    ],
+    "sink": [
+      {
+        "previousReportUtc": "2026-11-29T17:20:54.466694+00:00",
+        "observationUtc": "2026-11-29T17:20:54.570823+00:00",
+        "observationIntervalMs": 104.129,
+        "phaseByReportInterval": "boundary_interval_overlaps_stream_edge",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 3504,
+            "after": 3984
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:03.77873+00:00",
+        "observationUtc": "2026-11-29T17:21:03.882732+00:00",
+        "observationIntervalMs": 104.002,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 3984,
+            "after": 3989
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:03.978727+00:00",
+        "observationUtc": "2026-11-29T17:21:04.08273+00:00",
+        "observationIntervalMs": 104.003,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 3989,
+            "after": 3991
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:04.282731+00:00",
+        "observationUtc": "2026-11-29T17:21:04.378723+00:00",
+        "observationIntervalMs": 95.992,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 3991,
+            "after": 3995
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:04.778724+00:00",
+        "observationUtc": "2026-11-29T17:21:04.882726+00:00",
+        "observationIntervalMs": 104.002,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 3995,
+            "after": 4000
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:05.578721+00:00",
+        "observationUtc": "2026-11-29T17:21:05.682728+00:00",
+        "observationIntervalMs": 104.007,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4000,
+            "after": 4010
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:05.682728+00:00",
+        "observationUtc": "2026-11-29T17:21:05.778715+00:00",
+        "observationIntervalMs": 95.987,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4010,
+            "after": 4011
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:06.482727+00:00",
+        "observationUtc": "2026-11-29T17:21:06.578708+00:00",
+        "observationIntervalMs": 95.981,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4011,
+            "after": 4020
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:06.882708+00:00",
+        "observationUtc": "2026-11-29T17:21:06.978713+00:00",
+        "observationIntervalMs": 96.005,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4020,
+            "after": 4023
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:07.178714+00:00",
+        "observationUtc": "2026-11-29T17:21:07.282697+00:00",
+        "observationIntervalMs": 103.983,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4023,
+            "after": 4026
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:07.386701+00:00",
+        "observationUtc": "2026-11-29T17:21:07.482699+00:00",
+        "observationIntervalMs": 95.998,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4026,
+            "after": 4028
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:07.586694+00:00",
+        "observationUtc": "2026-11-29T17:21:07.682704+00:00",
+        "observationIntervalMs": 96.01,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4028,
+            "after": 4029
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:07.98669+00:00",
+        "observationUtc": "2026-11-29T17:21:08.082698+00:00",
+        "observationIntervalMs": 96.008,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4029,
+            "after": 4032
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:09.186683+00:00",
+        "observationUtc": "2026-11-29T17:21:09.282707+00:00",
+        "observationIntervalMs": 96.024,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4032,
+            "after": 4043
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:09.786673+00:00",
+        "observationUtc": "2026-11-29T17:21:09.882674+00:00",
+        "observationIntervalMs": 96.001,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4043,
+            "after": 4047
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:10.986685+00:00",
+        "observationUtc": "2026-11-29T17:21:11.09067+00:00",
+        "observationIntervalMs": 103.985,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4047,
+            "after": 4057
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:11.386655+00:00",
+        "observationUtc": "2026-11-29T17:21:11.490757+00:00",
+        "observationIntervalMs": 104.102,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4057,
+            "after": 4060
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:11.586662+00:00",
+        "observationUtc": "2026-11-29T17:21:11.690655+00:00",
+        "observationIntervalMs": 103.993,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4060,
+            "after": 4061
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:11.890656+00:00",
+        "observationUtc": "2026-11-29T17:21:11.98667+00:00",
+        "observationIntervalMs": 96.014,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4061,
+            "after": 4063
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:13.490642+00:00",
+        "observationUtc": "2026-11-29T17:21:13.58674+00:00",
+        "observationIntervalMs": 96.098,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4063,
+            "after": 4074
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:13.994635+00:00",
+        "observationUtc": "2026-11-29T17:21:14.090639+00:00",
+        "observationIntervalMs": 96.004,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4074,
+            "after": 4076
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:14.090639+00:00",
+        "observationUtc": "2026-11-29T17:21:14.194635+00:00",
+        "observationIntervalMs": 103.996,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4076,
+            "after": 4077
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:14.794633+00:00",
+        "observationUtc": "2026-11-29T17:21:14.89063+00:00",
+        "observationIntervalMs": 95.997,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4077,
+            "after": 4081
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:15.290622+00:00",
+        "observationUtc": "2026-11-29T17:21:15.394627+00:00",
+        "observationIntervalMs": 104.005,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4081,
+            "after": 4083
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:15.690681+00:00",
+        "observationUtc": "2026-11-29T17:21:15.79463+00:00",
+        "observationIntervalMs": 103.949,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4083,
+            "after": 4085
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:15.994616+00:00",
+        "observationUtc": "2026-11-29T17:21:16.090832+00:00",
+        "observationIntervalMs": 96.216,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4085,
+            "after": 4086
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:16.194613+00:00",
+        "observationUtc": "2026-11-29T17:21:16.290621+00:00",
+        "observationIntervalMs": 96.008,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4086,
+            "after": 4087
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:16.490602+00:00",
+        "observationUtc": "2026-11-29T17:21:16.594761+00:00",
+        "observationIntervalMs": 104.159,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4087,
+            "after": 4088
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:16.690617+00:00",
+        "observationUtc": "2026-11-29T17:21:16.794602+00:00",
+        "observationIntervalMs": 103.985,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4088,
+            "after": 4089
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:18.898589+00:00",
+        "observationUtc": "2026-11-29T17:21:18.994582+00:00",
+        "observationIntervalMs": 95.993,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4089,
+            "after": 4093
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:20.002576+00:00",
+        "observationUtc": "2026-11-29T17:21:20.098587+00:00",
+        "observationIntervalMs": 96.011,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4093,
+            "after": 4096
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:20.802586+00:00",
+        "observationUtc": "2026-11-29T17:21:20.898573+00:00",
+        "observationIntervalMs": 95.987,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4096,
+            "after": 4098
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:21.802559+00:00",
+        "observationUtc": "2026-11-29T17:21:21.898558+00:00",
+        "observationIntervalMs": 95.999,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4098,
+            "after": 4100
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:22.498554+00:00",
+        "observationUtc": "2026-11-29T17:21:22.602607+00:00",
+        "observationIntervalMs": 104.053,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4100,
+            "after": 4101
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:23.299074+00:00",
+        "observationUtc": "2026-11-29T17:21:23.402545+00:00",
+        "observationIntervalMs": 103.471,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4101,
+            "after": 4102
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:23.80254+00:00",
+        "observationUtc": "2026-11-29T17:21:23.906539+00:00",
+        "observationIntervalMs": 103.999,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4102,
+            "after": 4103
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:24.706547+00:00",
+        "observationUtc": "2026-11-29T17:21:24.802534+00:00",
+        "observationIntervalMs": 95.987,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4103,
+            "after": 4104
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:25.602535+00:00",
+        "observationUtc": "2026-11-29T17:21:25.706524+00:00",
+        "observationIntervalMs": 103.989,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 4104,
+            "after": 4105
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:21:54.538118+00:00",
+        "observationUtc": "2026-11-29T17:21:54.642119+00:00",
+        "observationIntervalMs": 104.001,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxRingDropped": {
+            "before": 4635,
+            "after": 5585
+          }
+        }
+      }
+    ]
+  },
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "91d71da84e0e93c7e52496bb56843d6c549654b9cd23974ca68a66b8892f4112",
+  "usbAudioStreamStartUtc": "2026-11-29T17:20:54.4929121+00:00",
+  "usbAudioStreamStopUtc": "2026-11-29T17:21:54.5318304+00:00",
+  "interpretation": "Preserve the trial FAIL outcome. The original v1 tone analyzer over-penalized frequency movement; corrected v2 local-frequency analysis of the same retained WAV reports stable 20 ms RMS, tone present and no clipping. This correction does not alter the physical verdict: sink telemetry recorded 480 startup underflow frames and 121 additional USB-underflow frames during the active WASAPI interval. Host-position continuity and tone presence are reported independently; the full capture is retained.",
+  "measurementLimitations": [
+    "Counter changes are localized only to the interval between adjacent HID reports; observation time is not the exact event time.",
+    "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
+    "Tone presence and WASAPI position continuity do not prove exact PCM sample identity."
+  ],
+  "correctedToneAnalysis": {
+    "schema": "widac-tone-analysis-v2",
+    "evidenceClass": "HOST-ANALYSIS",
+    "outcome": "PASS",
+    "sampleRate": 48000,
+    "channels": 2,
+    "capturedFrames": 2881920,
+    "analyzedFrames": 2877120,
+    "skippedFrames": 4800,
+    "durationSeconds": 60.04,
+    "analyzedDurationSeconds": 59.94,
+    "frequencyHz": 997,
+    "totalRms": 2309.567447825175,
+    "toneRms": 2305.1957812737605,
+    "toneToTotalRmsRatio": 0.9981071492172567,
+    "toneWindowMs": 250,
+    "medianToneWindowRms": 2308.914246650753,
+    "minimumToneWindowRms": 2114.1089519855286,
+    "attenuatedToneWindows": 1,
+    "frequencySearchHalfWidthHz": 2,
+    "frequencySearchStepHz": 0.1,
+    "minimumEstimatedFrequencyHz": 996,
+    "medianEstimatedFrequencyHz": 997,
+    "maximumEstimatedFrequencyHz": 997.9,
+    "medianFrequencyOffsetHz": 0,
+    "maximumMedianFrequencyOffsetHz": 1.5,
+    "medianWindowRms": 2309.6252938337566,
+    "minimumWindowRms": 2293.7468991804653,
+    "windowMs": 20,
+    "attenuatedWindows": 0,
+    "clippingSamples": 0,
+    "recordingSha256": "37df4685ae871c4ae9e14a4d30cad93dcba199632b70d5b467c0ab0f7c2327eb",
+    "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+  }
+}

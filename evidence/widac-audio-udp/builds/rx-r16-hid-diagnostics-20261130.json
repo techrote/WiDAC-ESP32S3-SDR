@@ -1,0 +1,18 @@
+{
+  "schema": "widac-audio-udp-build-receipt-v1",
+  "role": "rx",
+  "ap_channel": null,
+  "source_revision": "4ed327f18c421465bdc74640fad7a711ed98942a",
+  "source_dirty": false,
+  "source_tree_sha256": "3d73477b6feee101eb795e15a3eb0ed92b6487ea25df490d6271cdb78b21badb",
+  "idf_revision": "880a203ae603d08a94d06aa01e0d6761958e5e9e",
+  "idf_version": "5.5.6",
+  "toolchain": "xtensa-esp-elf-gcc.EXE (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+  "target": "esp32s3",
+  "component_manifest_sha256": "907a9f2f1b1af96137e31a7cf3abd2b136e8b6173944dfa8914998311ed5acf3",
+  "component_lock_sha256": "f4c000061dfd380799200aea1ae2e894a70fc4da029fa3eba475e3f7ab521eae",
+  "uac_component_provenance_sha256": "5373c90ef011fb267d44520f4950559c823e2250e84a518e853c7ba3df2a822c",
+  "image": "widac_udp_audio.bin",
+  "image_size_bytes": 797952,
+  "image_sha256": "1c719c291e38cd120cec540888357ccca2d7ad6c97e9c8d6a1a2ef87afcaaef5"
+}

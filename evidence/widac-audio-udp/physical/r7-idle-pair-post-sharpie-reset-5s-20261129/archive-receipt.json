@@ -1,0 +1,51 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r7-idle-pair-post-sharpie-reset-5s-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 5192,
+  "archiveSha256": "39cd21bdf57e25335317e3238b921585dd686a3dcb010b9859450cfb9ec1a07d",
+  "trialOutcome": "FAIL",
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "files": [
+    {
+      "name": "paired-idle-receipt.json",
+      "sizeBytes": 2500,
+      "sha256": "bbbc63fc2f7cbcb84760b6a19ed906aa822a571d0cf4ae971cfaf7118aeef2a9"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 29798,
+      "sha256": "30c75542936a79ebf428a25f0f84ff4419f4d29ab24699b69053e1bdca169e4a"
+    },
+    {
+      "name": "sink-summary.json",
+      "sizeBytes": 790,
+      "sha256": "0c46ffc4049561c5d3be1846f8c5ab29f61a15a3937b65a12d99666a5fdc5a92"
+    },
+    {
+      "name": "sink.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 618,
+      "sha256": "019112022aa34f1e956edb682ce0e92e2d6eebfc81784d0f3d5d9d18cb5244cf"
+    },
+    {
+      "name": "source-summary.json",
+      "sizeBytes": 771,
+      "sha256": "0485d921867db8939364f1926046c24805b5a861fd8cf1931b6c80091e2f426c"
+    },
+    {
+      "name": "source.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r7-idle-pair-post-sharpie-reset-5s-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r7-idle-pair-post-sharpie-reset-5s-20261129.zip"
+}

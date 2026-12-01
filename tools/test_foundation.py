@@ -100,6 +100,15 @@ class Foundation(unittest.TestCase):
             self.verify("index")
         self.assertEqual(self.verify("ref", self.baseline)["files_checked"], 2)
 
+    def test_worktree_normalizes_platform_line_endings_through_git(self):
+        self.git(self.root, "config", "core.autocrlf", "true")
+        self.write(self.root, ".gitattributes", "provenance/*.json text eol=lf\n")
+        self.git(self.root, "add", ".gitattributes")
+        self.git(self.root, "commit", "-qm", "configure manifest line endings")
+        manifest = self.root / "provenance/evidence-snapshot.json"
+        manifest.write_bytes(manifest.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(self.verify()["status"], "PASS")
+
     def test_append_and_idempotence(self):
         names = ["new.csv", "new.json", "report.md"]
         self.assertEqual(self.append(names)["status"], "APPENDED")

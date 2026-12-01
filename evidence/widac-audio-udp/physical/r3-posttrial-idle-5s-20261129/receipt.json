@@ -1,0 +1,26 @@
+{
+  "schema": "widac-post-duplex-idle-v1",
+  "outcome": "FAIL",
+  "evidenceClass": "PHYSICAL-USB-HID",
+  "playbackActive": false,
+  "source": {
+    "outcome": "INCONCLUSIVE",
+    "statusReports": 0,
+    "inputTimeouts": 5,
+    "malformedReports": 0
+  },
+  "sink": {
+    "outcome": "PASS",
+    "statusReports": 51,
+    "inputTimeouts": 0,
+    "rxDatagrams": 356,
+    "rxAccepted": 288,
+    "rxSequenceResyncs": 29,
+    "rxMissingPackets": 753
+  },
+  "note": "After the full-duplex failure, the Source HID interface remained present in PnP but returned no reports in 5 seconds (five 1-second timeouts). Sharpie Sink continued reporting v2 telemetry. This points to a persistent Source USB/HID service stall until device reset or power cycle.",
+  "rawRecords": [
+    "source-hid-v2.jsonl",
+    "sink-hid-v2.jsonl"
+  ]
+}

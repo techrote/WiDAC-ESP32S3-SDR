@@ -1,0 +1,34 @@
+{
+  "schema": "widac-r10-boot-observation-v1",
+  "recordedUtc": "2026-11-30T01:56:45.5658883+00:00",
+  "boardLabel": "Sharpie",
+  "role": "rx",
+  "installedImageSha256": "0395957e782979127604c1c6f75e38df8fc7db94c7a6fc33708a6234bcbf39d9",
+  "installedImageSizeBytes": 796960,
+  "imageAddress": "0x10000",
+  "writeScope": "application-only",
+  "installReceipt": "install-receipt.json",
+  "applicationReadbackVerificationPassed": true,
+  "automaticResetObservation": "After app-only write, esptool hard reset left COM23 present and the Sink UAC/HID roles absent.",
+  "esptoolRunAttempt": {
+    "command": "esptool --chip esp32s3 --port COM23 --before no_reset --after hard_reset run",
+    "exitCode": 0,
+    "result": "COM23 and ROM-mode USB Serial/JTAG remain present; Sink UAC/HID roles are not enumerated."
+  },
+  "manualResetObserved": true,
+  "applicationBootOutcome": "PASS",
+  "windowsEnumeration": {
+    "renderEndpoint": "Speakers (WiDAC UDP Sink)",
+    "captureEndpoint": "Microphone (WiDAC UDP Sink)",
+    "sampleRateHz": 48000,
+    "channels": 2,
+    "hidProduct": "WiDAC UDP Sink status",
+    "hidInputReportBytes": 57,
+    "observation": "WiDACHost --list and --hid-list showed the Sink UAC and role-specific HID interfaces after the owner's plain RESET."
+  },
+  "qualificationEvidence": "../r10-rx-tone-with-r8-tx-ch11-300s-20261130/trial-receipt.json",
+  "bootloaderWritten": false,
+  "partitionTableWritten": false,
+  "eFusesWritten": false,
+  "privateChipIdentifiersRecorded": false
+}

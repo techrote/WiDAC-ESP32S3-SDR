@@ -1,0 +1,22 @@
+{
+  "schema": "widac-physical-trial-metadata-correction-v1",
+  "evidenceId": "r5-sequence-10s-20261129",
+  "originalTrialReceiptPreserved": "trial-receipt.json",
+  "corrections": [
+    {
+      "field": "sourceTone",
+      "originalValue": null,
+      "correction": "This run used the PR28-compatible frame-index plus CRC sequence generator, not a 997 Hz tone."
+    },
+    {
+      "field": "toneExitCode",
+      "originalValue": null,
+      "correction": "The tone analyzer was not run for sequence mode; the runner left its default value in the receipt. It is not a tone-analysis result."
+    }
+  ],
+  "recordingDisposition": "PASS",
+  "hostStrictOutcome": "FAIL",
+  "hostStrictReasons": [
+    "sequence_oracle_failure"
+  ]
+}

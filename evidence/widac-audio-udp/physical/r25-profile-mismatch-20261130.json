@@ -1,0 +1,55 @@
+{
+  "schema": "widac-r25-profile-mismatch-physical-v1",
+  "classification": "INVALID-TEST-PAIR",
+  "seriesOutcome": "FAIL",
+  "dateUtc": "2026-11-30",
+  "source": {
+    "observedChannel": 13,
+    "observedMode": "AP",
+    "networkTag": "R18-CH13",
+    "role": "source",
+    "appSha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+    "profile": "R18-CH13"
+  },
+  "sink": {
+    "observedMode": "station",
+    "networkTag": "R25-CH13",
+    "startupDiagnosticsReportVersion": 4,
+    "role": "sink",
+    "appSha256": "df6e557d781bc0c15057571a6466c32559a5cc7f8701b262bf8ae7278c91d134",
+    "unassociatedChannel": 6,
+    "profile": "R25-CH13"
+  },
+  "reason": "SSID mismatch: receiver firmware generated WIDAC-R25-CH13 while Blankie advertised WIDAC-R18-CH13.",
+  "completedCycles": 7,
+  "requestedCycles": 10,
+  "cycle8": "INTERRUPTED",
+  "audioContinuityInference": "NONE: incompatible Wi-Fi profiles prevented an audio path.",
+  "cycle1": {
+    "sinkDatagrams": 0,
+    "toneQualificationOutcome": "FAIL",
+    "hostContinuityClean": true,
+    "sourceDatagrams": 6,
+    "linksUp": false,
+    "sourcePeerLeaveEvents": 1,
+    "sameChannel": false,
+    "wifiDiagnosticsOutcome": "FAIL",
+    "wifiPeerCorrelationOutcome": "FAIL",
+    "sourceSendErrors": 1510,
+    "sinkUsbUnderflowFrames": 482880
+  },
+  "sourceAndSinkHidDiagnosticsReadable": true,
+  "matchingProfileRebuild": {
+    "wifiCountryCode": "GB",
+    "bundleAsset": "rx-r25-r18ch13-generation-lock-20261130.zip",
+    "imageSha256": "d19996ab1aef4bc953c0d8878e8b59a0f88e6ec4bd3917408d866e4eb6c8df9e",
+    "networkTag": "R18-CH13"
+  },
+  "archive": {
+    "sizeBytes": 16429040,
+    "asset": "r25-initial-profile-mismatch-20261130.zip",
+    "sha256": "9749b43dbfc269c3218a193a839ad6aca13826116e70de2ae1e2a7f9ad9f4921",
+    "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r25-initial-profile-mismatch-20261130.zip"
+  },
+  "interpretation": "The failure diagnoses the profile mismatch. It does not qualify or disqualify R25 transport behavior."
+}

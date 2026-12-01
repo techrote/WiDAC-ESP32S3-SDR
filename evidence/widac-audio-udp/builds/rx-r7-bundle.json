@@ -1,0 +1,13 @@
+{
+  "schema": "widac-firmware-bundle-receipt-v1",
+  "archive": "rx-r7-firmware.zip",
+  "archiveSizeBytes": 519563,
+  "archiveSha256": "9e5b7dd4ea656a9a1c2b121928dfe0a28cffab08291f27fc30bb8d62b99f65ec",
+  "imageSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "imageSizeBytes": 796128,
+  "sourceRevision": "e7b1885e4df342e22899b7dbda179ea93e878883",
+  "sourceDirty": false,
+  "role": "rx",
+  "target": "esp32s3",
+  "writeScope": "App only at 0x10000"
+}

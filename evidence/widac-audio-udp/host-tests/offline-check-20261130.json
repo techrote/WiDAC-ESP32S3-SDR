@@ -1,0 +1,25 @@
+{
+  "schema": "widac-offline-check-v1",
+  "recordedDate": "2026-11-30",
+  "sourceRevision": "752240fe5f41c5365110ad7cbcb58a615f065016",
+  "outcome": "PASS",
+  "hardwareAccessed": false,
+  "checks": [
+    "app-only installer, paired idle capture and physical trial PowerShell syntax",
+    "sequence generator and exact UAC oracle",
+    "frequency-tracking windowed tone analyzer",
+    "wrong-frequency rejection",
+    "slow clock-rate drift acceptance",
+    "slow frequency sweep tracking",
+    "declared startup-tone exclusion",
+    "silence rejection",
+    "synthetic 5 ms gap rejection and attenuation interval",
+    "WASAPI recorder qualification self-check",
+    "HID v1/v2 framing and missing/timeout/sequence-gap verdicts",
+    "timestamped in-window counter deltas with wraparound",
+    "missing counter-window boundaries produce INCONCLUSIVE",
+    "HID report gaps inside a counter window produce INCONCLUSIVE"
+  ],
+  "sequenceFrames": 144000,
+  "gapWindowsRejected": 1
+}

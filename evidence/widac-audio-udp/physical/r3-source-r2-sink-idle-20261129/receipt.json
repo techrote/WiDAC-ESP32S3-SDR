@@ -1,0 +1,30 @@
+{
+  "schema": "widac-mixed-r3-r2-idle-v1",
+  "outcome": "FAIL",
+  "evidenceClass": "PHYSICAL-USB-HID",
+  "pair": "unmarked TX r3 / Sharpie RX r2",
+  "playbackActive": false,
+  "note": "The status captures were sequential and therefore are not a packet-loss comparison. The source delivered 1000 successful sends with zero send errors in its window; in the subsequent sink window the R2 receiver saw 1000 valid datagrams but accepted zero. The R2 receiver remains unable to prime its jitter path. Source last-send errno 12 is retained historical telemetry; txSendErrors delta was zero in this capture.",
+  "source": {
+    "durationSeconds": 5.0204019,
+    "statusReports": 51,
+    "reportVersion": 2,
+    "txDatagrams": 1000,
+    "txSendErrors": 0,
+    "txPeerAssociated": true,
+    "txLastSendErrno": 12
+  },
+  "sink": {
+    "durationSeconds": 5.0230642,
+    "statusReports": 51,
+    "reportVersion": 1,
+    "rxDatagrams": 1000,
+    "rxBadDatagrams": 0,
+    "rxAccepted": 0
+  },
+  "rawRecords": [
+    "source-hid-v2.jsonl",
+    "sink-hid-v1.jsonl",
+    "host-v2-parser-rejection.jsonl"
+  ]
+}

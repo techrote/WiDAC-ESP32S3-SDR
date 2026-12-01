@@ -1,0 +1,549 @@
+{
+  "schema": "widac-rx-priority-series-v1",
+  "evidenceClass": "PHYSICAL-HOST-TRIAL-RECEIPT-CONSOLIDATION",
+  "receiverProfile": "R22 receiver 6 / playout 7 on core 1",
+  "receiverSourceRevision": "013ed42cabe5bf30f4262cd176c5581b40406cca",
+  "receiverImageSha256": "ad04189aed5bf7fdd2ff6af9021cd1d623fc53df80e8d723e24a90a281deefdd",
+  "transmitterProfile": "R18-CH13",
+  "transmitterImageSha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+  "installReceipt": "evidence/widac-audio-udp/physical/r22-install-sharpie-rx-priority-20261130/install-receipt.json",
+  "qualificationContext": "Full duplex Wi-Fi audio; exclusive WASAPI PCM16 stereo 48 kHz; 40 ms requested capture/playback buffers; 10 percent peak 997 Hz tone; exact source-sample identity oracle not enabled because both endpoints perform ASRC.",
+  "disposition": {
+    "fiveMinutePasses": 2,
+    "fiveMinuteFailures": 1,
+    "sustainedContinuityQualified": false,
+    "exactSourceSampleContinuity": "INCONCLUSIVE",
+    "interpretation": "R22 produced two clean scoped five-minute observations and one severe receiver/network-to-playout burst with missing packets and ring underflow; the priority swap is not a qualified fix."
+  },
+  "trials": [
+    {
+      "evidenceId": "r22-r18ch13-tone-10s-20261130",
+      "outcome": "PASS",
+      "durationSeconds": 10,
+      "startedUtc": "2026-11-30T17:02:28.3708058+00:00",
+      "streamStartedUtc": "2026-11-30T17:02:28.4184915+00:00",
+      "streamStoppedUtc": "2026-11-30T17:02:38.4598074+00:00",
+      "endpoints": {
+        "source": "Speakers (5- Audio control)",
+        "sink": "Microphone (WiDAC UDP Sink)",
+        "idsOmitted": true
+      },
+      "configuration": {
+        "mode": "WASAPI exclusive pcm16 stereo 48 kHz",
+        "bufferRequestMs": 40,
+        "signal": "tone",
+        "sourceAmplitudePeak": 0.1
+      },
+      "wifi": {
+        "diagnostics": "PASS",
+        "peerCorrelation": "PASS"
+      },
+      "host": {
+        "continuity": true,
+        "measurement": "Direct WASAPI device-position and buffer accounting",
+        "capturedFrames": 481920,
+        "devicePositionGapFrames": 0,
+        "devicePositionOverlapFrames": 0,
+        "silentPacketCount": 0,
+        "discontinuityPacketCount": 0,
+        "bufferErrorCount": 0,
+        "eventTimeoutCount": 0,
+        "hostServiceDeadlineMissCount": 0,
+        "strictOutcome": "INCONCLUSIVE",
+        "strictOutcomeReasons": [
+          "sequence_oracle_not_enabled"
+        ]
+      },
+      "sourceWindow": {
+        "txUsbFrames": 489600,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 2040,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "sinkWindow": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 2041,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 2041,
+        "rxMissingPackets": 0,
+        "rxUsbUnderflow": 960,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "startupUnderflowClassification": {
+        "disposition": "ACCEPTED-STARTUP-RESET-PREFILL",
+        "fullWindowFrames": 960,
+        "steadyStateFrames": 0,
+        "prefillWaitFrames": 480,
+        "hardUnderflowFrames": 0,
+        "sessionResetSilenceFrames": 480,
+        "sessionResetSilenceEvents": 1,
+        "prefillWaitEvents": 1,
+        "targetFrames": 960,
+        "prefillAllowanceFrames": 960,
+        "resetSilenceAllowanceFrames": 480,
+        "countersConsistent": true,
+        "resetSilenceAtStart": true
+      },
+      "tone": {
+        "outcome": "PASS",
+        "capturedFrames": 481920,
+        "medianToneWindowRms": 2309.323102912202,
+        "minimumToneWindowRms": 2307.7216204183387,
+        "attenuatedToneWindows": 0,
+        "attenuated20msWindows": 0,
+        "attenuatedWindowRuns": [],
+        "clippingSamples": 0,
+        "recordingSha256": "46c4261c44e769ed27404646d1cf0d37c161830c97721a031af48356d101eabf"
+      },
+      "firmwareHashes": {
+        "source": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+        "sink": "ad04189aed5bf7fdd2ff6af9021cd1d623fc53df80e8d723e24a90a281deefdd"
+      },
+      "archive": {
+        "name": "trial-evidence.zip",
+        "sizeBytes": 2354332,
+        "sha256": "d3f41194667e3e118df2ebd0cc867a881ce12e37efdab35d0e7816177997d435",
+        "releasePage": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases",
+        "releaseAssetName": "r22-r18ch13-tone-10s-20261130-trial-evidence.zip"
+      }
+    },
+    {
+      "evidenceId": "r22-r18ch13-tone-5m-20261130",
+      "outcome": "PASS",
+      "durationSeconds": 300,
+      "startedUtc": "2026-11-30T17:03:52.6398327+00:00",
+      "streamStartedUtc": "2026-11-30T17:03:52.6982443+00:00",
+      "streamStoppedUtc": "2026-11-30T17:08:52.719006+00:00",
+      "endpoints": {
+        "source": "Speakers (5- Audio control)",
+        "sink": "Microphone (WiDAC UDP Sink)",
+        "idsOmitted": true
+      },
+      "configuration": {
+        "mode": "WASAPI exclusive pcm16 stereo 48 kHz",
+        "bufferRequestMs": 40,
+        "signal": "tone",
+        "sourceAmplitudePeak": 0.1
+      },
+      "wifi": {
+        "diagnostics": "PASS",
+        "peerCorrelation": "PASS"
+      },
+      "host": {
+        "continuity": true,
+        "measurement": "Direct WASAPI device-position and buffer accounting",
+        "capturedFrames": 14401920,
+        "devicePositionGapFrames": 0,
+        "devicePositionOverlapFrames": 0,
+        "silentPacketCount": 0,
+        "discontinuityPacketCount": 0,
+        "bufferErrorCount": 0,
+        "eventTimeoutCount": 0,
+        "hostServiceDeadlineMissCount": 0,
+        "strictOutcome": "INCONCLUSIVE",
+        "strictOutcomeReasons": [
+          "sequence_oracle_not_enabled"
+        ]
+      },
+      "sourceWindow": {
+        "txUsbFrames": 14408688,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 60040,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "sinkWindow": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 60018,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 60018,
+        "rxMissingPackets": 0,
+        "rxUsbUnderflow": 960,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "startupUnderflowClassification": {
+        "disposition": "ACCEPTED-STARTUP-RESET-PREFILL",
+        "fullWindowFrames": 960,
+        "steadyStateFrames": 0,
+        "prefillWaitFrames": 480,
+        "hardUnderflowFrames": 0,
+        "sessionResetSilenceFrames": 480,
+        "sessionResetSilenceEvents": 1,
+        "prefillWaitEvents": 1,
+        "targetFrames": 960,
+        "prefillAllowanceFrames": 960,
+        "resetSilenceAllowanceFrames": 480,
+        "countersConsistent": true,
+        "resetSilenceAtStart": true
+      },
+      "tone": {
+        "outcome": "PASS",
+        "capturedFrames": 14401920,
+        "medianToneWindowRms": 2312.4450639924066,
+        "minimumToneWindowRms": 2306.568420909704,
+        "attenuatedToneWindows": 0,
+        "attenuated20msWindows": 0,
+        "attenuatedWindowRuns": [],
+        "clippingSamples": 0,
+        "recordingSha256": "4861c4f337c37abc91ef0b08ed260e08903fc265942d2404c2dc562c6e86c0cd"
+      },
+      "firmwareHashes": {
+        "source": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+        "sink": "ad04189aed5bf7fdd2ff6af9021cd1d623fc53df80e8d723e24a90a281deefdd"
+      },
+      "archive": {
+        "name": "trial-evidence.zip",
+        "sizeBytes": 49378792,
+        "sha256": "c37068b94ebb8fdac5461d8ec6d9ad5bb4db77dbb53b1e1916b0de5ba4e269b8",
+        "releasePage": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases",
+        "releaseAssetName": "r22-r18ch13-tone-5m-20261130-trial-evidence.zip"
+      }
+    },
+    {
+      "evidenceId": "r22-r18ch13-tone-5m-repeat2-20261130",
+      "outcome": "PASS",
+      "durationSeconds": 300,
+      "startedUtc": "2026-11-30T17:10:50.5934217+00:00",
+      "streamStartedUtc": "2026-11-30T17:10:50.645973+00:00",
+      "streamStoppedUtc": "2026-11-30T17:15:50.6669359+00:00",
+      "endpoints": {
+        "source": "Speakers (5- Audio control)",
+        "sink": "Microphone (WiDAC UDP Sink)",
+        "idsOmitted": true
+      },
+      "configuration": {
+        "mode": "WASAPI exclusive pcm16 stereo 48 kHz",
+        "bufferRequestMs": 40,
+        "signal": "tone",
+        "sourceAmplitudePeak": 0.1
+      },
+      "wifi": {
+        "diagnostics": "PASS",
+        "peerCorrelation": "PASS"
+      },
+      "host": {
+        "continuity": true,
+        "measurement": "Direct WASAPI device-position and buffer accounting",
+        "capturedFrames": 14401920,
+        "devicePositionGapFrames": 0,
+        "devicePositionOverlapFrames": 0,
+        "silentPacketCount": 0,
+        "discontinuityPacketCount": 0,
+        "bufferErrorCount": 0,
+        "eventTimeoutCount": 0,
+        "hostServiceDeadlineMissCount": 0,
+        "strictOutcome": "INCONCLUSIVE",
+        "strictOutcomeReasons": [
+          "sequence_oracle_not_enabled"
+        ]
+      },
+      "sourceWindow": {
+        "txUsbFrames": 14403936,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 60020,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "sinkWindow": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 60023,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 60023,
+        "rxMissingPackets": 0,
+        "rxUsbUnderflow": 960,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "startupUnderflowClassification": {
+        "disposition": "ACCEPTED-STARTUP-RESET-PREFILL",
+        "fullWindowFrames": 960,
+        "steadyStateFrames": 0,
+        "prefillWaitFrames": 480,
+        "hardUnderflowFrames": 0,
+        "sessionResetSilenceFrames": 480,
+        "sessionResetSilenceEvents": 1,
+        "prefillWaitEvents": 1,
+        "targetFrames": 960,
+        "prefillAllowanceFrames": 960,
+        "resetSilenceAllowanceFrames": 480,
+        "countersConsistent": true,
+        "resetSilenceAtStart": true
+      },
+      "tone": {
+        "outcome": "PASS",
+        "capturedFrames": 14401920,
+        "medianToneWindowRms": 2312.448970640915,
+        "minimumToneWindowRms": 2306.488325813669,
+        "attenuatedToneWindows": 0,
+        "attenuated20msWindows": 0,
+        "attenuatedWindowRuns": [],
+        "clippingSamples": 0,
+        "recordingSha256": "ae78fd21a2c5dedf4fbbaf08ac45ee72bbb6ea9dba25d161dd10465bfb2e3f4c"
+      },
+      "firmwareHashes": {
+        "source": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+        "sink": "ad04189aed5bf7fdd2ff6af9021cd1d623fc53df80e8d723e24a90a281deefdd"
+      },
+      "archive": {
+        "name": "trial-evidence.zip",
+        "sizeBytes": 49372699,
+        "sha256": "e70bcbc5f349190c2d55f98ab15f2f1138de775d15b85415806c1f30d3cc8e9b",
+        "releasePage": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases",
+        "releaseAssetName": "r22-r18ch13-tone-5m-repeat2-20261130-trial-evidence.zip"
+      }
+    },
+    {
+      "evidenceId": "r22-r18ch13-tone-5m-repeat3-20261130",
+      "outcome": "FAIL",
+      "durationSeconds": 300,
+      "startedUtc": "2026-11-30T17:16:29.8074014+00:00",
+      "streamStartedUtc": "2026-11-30T17:16:29.8584619+00:00",
+      "streamStoppedUtc": "2026-11-30T17:21:29.8793908+00:00",
+      "endpoints": {
+        "source": "Speakers (5- Audio control)",
+        "sink": "Microphone (WiDAC UDP Sink)",
+        "idsOmitted": true
+      },
+      "configuration": {
+        "mode": "WASAPI exclusive pcm16 stereo 48 kHz",
+        "bufferRequestMs": 40,
+        "signal": "tone",
+        "sourceAmplitudePeak": 0.1
+      },
+      "wifi": {
+        "diagnostics": "PASS",
+        "peerCorrelation": "PASS"
+      },
+      "host": {
+        "continuity": true,
+        "measurement": "Direct WASAPI device-position and buffer accounting",
+        "capturedFrames": 14401920,
+        "devicePositionGapFrames": 0,
+        "devicePositionOverlapFrames": 0,
+        "silentPacketCount": 0,
+        "discontinuityPacketCount": 0,
+        "bufferErrorCount": 0,
+        "eventTimeoutCount": 0,
+        "hostServiceDeadlineMissCount": 0,
+        "strictOutcome": "INCONCLUSIVE",
+        "strictOutcomeReasons": [
+          "sequence_oracle_not_enabled"
+        ]
+      },
+      "sourceWindow": {
+        "txUsbFrames": 14408592,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 60040,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "sinkWindow": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 35,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 5,
+        "rxDatagrams": 59960,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 59925,
+        "rxMissingPackets": 127,
+        "rxUsbUnderflow": 26952,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "startupUnderflowClassification": {
+        "disposition": "FAIL",
+        "fullWindowFrames": 26952,
+        "steadyStateFrames": 25992,
+        "prefillWaitFrames": 480,
+        "hardUnderflowFrames": 25992,
+        "sessionResetSilenceFrames": 480,
+        "sessionResetSilenceEvents": 1,
+        "prefillWaitEvents": 1,
+        "targetFrames": 960,
+        "prefillAllowanceFrames": 960,
+        "resetSilenceAllowanceFrames": 480,
+        "countersConsistent": true,
+        "resetSilenceAtStart": true
+      },
+      "tone": {
+        "outcome": "FAIL",
+        "capturedFrames": 14401920,
+        "medianToneWindowRms": 2312.2816733092823,
+        "minimumToneWindowRms": 733.7046441768523,
+        "attenuatedToneWindows": 9,
+        "attenuated20msWindows": 43,
+        "attenuatedWindowRuns": [
+          {
+            "startFrame": 10444800,
+            "endFrameExclusive": 10446720,
+            "startSeconds": 217.6,
+            "endSeconds": 217.64,
+            "windowCount": 2,
+            "minimumRms": 1640.0417877679215
+          },
+          {
+            "startFrame": 10447680,
+            "endFrameExclusive": 10448640,
+            "startSeconds": 217.66,
+            "endSeconds": 217.68,
+            "windowCount": 1,
+            "minimumRms": 1201.8998818710595
+          },
+          {
+            "startFrame": 10450560,
+            "endFrameExclusive": 10451520,
+            "startSeconds": 217.72,
+            "endSeconds": 217.74,
+            "windowCount": 1,
+            "minimumRms": 1655.9491585266137
+          },
+          {
+            "startFrame": 10453440,
+            "endFrameExclusive": 10454400,
+            "startSeconds": 217.78,
+            "endSeconds": 217.8,
+            "windowCount": 1,
+            "minimumRms": 199.88193911240037
+          },
+          {
+            "startFrame": 10473600,
+            "endFrameExclusive": 10484160,
+            "startSeconds": 218.2,
+            "endSeconds": 218.42,
+            "windowCount": 11,
+            "minimumRms": 0
+          },
+          {
+            "startFrame": 10485120,
+            "endFrameExclusive": 10487040,
+            "startSeconds": 218.44,
+            "endSeconds": 218.48,
+            "windowCount": 2,
+            "minimumRms": 1156.7037780729918
+          },
+          {
+            "startFrame": 10502400,
+            "endFrameExclusive": 10508160,
+            "startSeconds": 218.8,
+            "endSeconds": 218.92,
+            "windowCount": 6,
+            "minimumRms": 0
+          },
+          {
+            "startFrame": 10510080,
+            "endFrameExclusive": 10512000,
+            "startSeconds": 218.96,
+            "endSeconds": 219,
+            "windowCount": 2,
+            "minimumRms": 345.19898850759495
+          },
+          {
+            "startFrame": 10512960,
+            "endFrameExclusive": 10516800,
+            "startSeconds": 219.02,
+            "endSeconds": 219.1,
+            "windowCount": 4,
+            "minimumRms": 0
+          },
+          {
+            "startFrame": 10517760,
+            "endFrameExclusive": 10518720,
+            "startSeconds": 219.12,
+            "endSeconds": 219.14,
+            "windowCount": 1,
+            "minimumRms": 1197.6055981624334
+          },
+          {
+            "startFrame": 10536960,
+            "endFrameExclusive": 10539840,
+            "startSeconds": 219.52,
+            "endSeconds": 219.58,
+            "windowCount": 3,
+            "minimumRms": 0
+          },
+          {
+            "startFrame": 10540800,
+            "endFrameExclusive": 10541760,
+            "startSeconds": 219.6,
+            "endSeconds": 219.62,
+            "windowCount": 1,
+            "minimumRms": 1665.200429002467
+          },
+          {
+            "startFrame": 10542720,
+            "endFrameExclusive": 10548480,
+            "startSeconds": 219.64,
+            "endSeconds": 219.76,
+            "windowCount": 6,
+            "minimumRms": 0
+          },
+          {
+            "startFrame": 10549440,
+            "endFrameExclusive": 10550400,
+            "startSeconds": 219.78,
+            "endSeconds": 219.8,
+            "windowCount": 1,
+            "minimumRms": 2023.0687452275731
+          },
+          {
+            "startFrame": 10570560,
+            "endFrameExclusive": 10571520,
+            "startSeconds": 220.22,
+            "endSeconds": 220.24,
+            "windowCount": 1,
+            "minimumRms": 2039.6538084521435
+          }
+        ],
+        "clippingSamples": 0,
+        "recordingSha256": "57e49161d59a4fae685202f5aa3c28560df8ac3e45da8073d98237f8caa62803"
+      },
+      "firmwareHashes": {
+        "source": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+        "sink": "ad04189aed5bf7fdd2ff6af9021cd1d623fc53df80e8d723e24a90a281deefdd"
+      },
+      "archive": {
+        "name": "trial-evidence.zip",
+        "sizeBytes": 49787642,
+        "sha256": "976abe396a4e1736883175e967785a4189ca7ccab73a19e4b132a9c0db85bb0f",
+        "releasePage": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases",
+        "releaseAssetName": "r22-r18ch13-tone-5m-repeat3-20261130-trial-evidence.zip"
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schema": "widac-app-pair-package-receipt-v1",
+  "archive": "widac-r18-channel13-app-pair.zip",
+  "archiveSizeBytes": 1044403,
+  "archiveSha256": "c946156149a6f415cf6dbbb5dbb4d864e2f87ba1dcc59696089f89de0523aed6",
+  "sourceRevision": "4ffb8c0059e3aba9de868427aeefee6249fbd811",
+  "txSha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+  "rxSha256": "1a119a93fa3c5855d1943d59e9b2b53e0392d8dd292c53b0985234b0ad57c35f",
+  "profile": "channel 13, GB, R18-CH13"
+}

@@ -1,0 +1,10 @@
+/firmware/managed_components/
+/firmware/build/
+/firmware/sdkconfig
+/firmware/sdkconfig.old
+/host/bin/
+/host/obj/
+/host-capture/bin/
+/host-capture/obj/
+__pycache__/
+*.pyc

@@ -1,0 +1,33 @@
+{
+  "schema": "widac-stream-boundary-analysis-v1",
+  "evidenceClass": "POST-HOC-PHYSICAL-HID-TIMELINE",
+  "originalTrialOutcome": "FAIL",
+  "signalAssessment": "PASS",
+  "hostContinuityClean": true,
+  "captureStartUtc": "2026-11-30T00:21:49.9961980+00:00",
+  "captureStopUtc": "2026-11-30T00:22:50.0287825+00:00",
+  "receiverRingCapacityFrames": 4096,
+  "startBoundary": {
+    "beforeUtc": "2026-11-30T00:21:49.9940049+00:00",
+    "firstAfterStartUtc": "2026-11-30T00:21:50.0979729+00:00",
+    "firstAfterStartRingDropped": 4743,
+    "beforeRingDropped": 4743
+  },
+  "endBoundary": {
+    "nextReportRingDropped": 5929,
+    "lastBeforeStopUtc": "2026-11-30T00:22:50.0174148+00:00",
+    "lastBeforeStopRingDropped": 4743,
+    "nextReportUtc": "2026-11-30T00:22:50.2172514+00:00",
+    "firstAfterStopRingDropped": 5209,
+    "firstAfterStopAgeMs": 92.487,
+    "nextReportOccupancyFrames": 0,
+    "firstAfterStopUtc": "2026-11-30T00:22:50.1212692+00:00",
+    "firstAfterStopOccupancyFrames": 4096
+  },
+  "sampledInStreamCounterDeltas": {
+    "rxRingDropped": 0,
+    "rxUsbUnderflow": 0
+  },
+  "postStopCounterDeltaToFirstReport": 466,
+  "interpretation": "The receiver ring-drop counter stayed unchanged in the sampled active interval. It rose by 466 frames only in the first HID report 92.486 ms after WASAPI stopped, when the ring was full; the next report shows later cleanup. The app uses a 100 ms capture-inactivity cleanup, so this is a stop-boundary ring-fill event, not evidence of dropped samples during the 60 s captured stream. The original strict trial remains FAIL because its bracketing counter gate includes this post-stop increment."
+}

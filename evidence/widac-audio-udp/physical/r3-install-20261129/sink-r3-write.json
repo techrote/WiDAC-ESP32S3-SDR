@@ -1,0 +1,22 @@
+{
+  "schema": "widac-app-install-v1",
+  "outcome": "PASS",
+  "evidenceClass": "PHYSICAL-ESP32-S3-FLASH",
+  "boardLabel": "Sharpie",
+  "role": "rx",
+  "firmwareRevision": "8aa514a261d4f4c10032aa7d380da157460f282e",
+  "firmwareImage": "widac_udp_audio.bin",
+  "imageSizeBytes": 796208,
+  "imageSha256": "d1f425050f2d46f12bea029d1d8167601ee699454c603a21c799e8429473d96d",
+  "flashOffset": "0x10000",
+  "chip": "ESP32-S3 revision 0.2",
+  "flash": "4 MiB XMC",
+  "embeddedPsram": "2 MiB",
+  "esptoolReadbackVerified": true,
+  "applicationBootObserved": true,
+  "hidReportVersion": 2,
+  "bootloaderWritten": false,
+  "partitionTableWritten": false,
+  "efusesWritten": false,
+  "note": "App-only write at 0x10000 matched the image hash on readback. After manual RESET, Windows enumerated WiDAC UAC and HID roles. Paired idle capture read 51 valid v2 status reports in 5.02 s with no timeouts or malformed reports."
+}

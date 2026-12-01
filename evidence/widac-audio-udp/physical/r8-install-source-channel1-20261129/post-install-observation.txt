@@ -1,0 +1,5 @@
+Post-install observation, 2026-11-29:
+
+The unmarked Source was identified in ROM mode on COM22 by USB VID_303A/PID_1001 appearing while its Source UAC/HID endpoints disappeared and Sharpie's Sink endpoints remained. The channel-1 TX app was written only to 0x10000. esptool verified the 792,944-byte application SHA-256 against the build receipt. Detected target was ESP32-S3 revision 0.2 with 4 MiB XMC flash and 2 MiB embedded PSRAM.
+
+No bootloader, partition table or eFuse was written. After the installer RTS hard reset, COM22 remained in USB Serial/JTAG ROM mode and Source UAC/HID endpoints had not yet reappeared. A manual RESET with BOOT released was requested for app boot verification. No second flash was performed.

@@ -1,0 +1,116 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r25-hid-open-across-capture-20261130",
+  "archive": "r25-hid-open-across-capture-20261130-trial-evidence.zip",
+  "archiveSizeBytes": 2335088,
+  "archiveSha256": "dbe6c1746b813d2e36bea4b12155a03345d59fa5a8138bf9f781f0b7993155c2",
+  "sourceFirmwareSha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+  "sinkFirmwareSha256": "d19996ab1aef4bc953c0d8878e8b59a0f88e6ec4bd3917408d866e4eb6c8df9e",
+  "trialOutcome": "FAIL",
+  "signalAssessment": "FAIL",
+  "files": [
+    {
+      "name": "source-tone.wav",
+      "sizeBytes": 3840046,
+      "sha256": "ec66f413274bee98ea1bb7a568b1ccbd43f74d6e082ac56522f7590cf7df50f9"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 1927726,
+      "sha256": "1ab0c7c8b67979fadd077541a652f827575c1f099e3f395376bcbb3cc2d00d86"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 461,
+      "sha256": "5ff4d8485e4638385ff5c2c4e77b33a1ee3b81ccbd70dc42443728a3135f3da9"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3604,
+      "sha256": "50282e2c36cd810f6870017a112f3efcf6d4a86063096284cc12ec8c771a4e47"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 54022,
+      "sha256": "8d146c760d34fe80ce41b8a84502e67c289667b5131d3e4223b6131fbb48e106"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 140041,
+      "sha256": "39daab2f8b380d3d3658778ecbd3394c82a606804a18ca42a0b6b995dad65aa5"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 6752,
+      "sha256": "2db4fb56e1091d0cefaa60ace3745a76f462dc14fc7a129854243aa175edb906"
+    },
+    {
+      "name": "source-hid.stdout.json",
+      "sizeBytes": 1281,
+      "sha256": "6935e01d4ddddb0b8b2713bb85787ee75732c447c67a2b2aee40259eccee78a6"
+    },
+    {
+      "name": "sink-hid.stdout.json",
+      "sizeBytes": 1214,
+      "sha256": "34d65767e74d1a18f48b2351e70df0cbbb441d66021c0047bc51e2b827d1b2ea"
+    },
+    {
+      "name": "player.stdout.json",
+      "sizeBytes": 440,
+      "sha256": "c513c24af11d8272546fdfb578f5429471d2785e51fcca655a0dd9982ca7f868"
+    },
+    {
+      "name": "capture.stdout.json",
+      "sizeBytes": 3606,
+      "sha256": "41abc8f5374cc5c3e0713015ce40621c96c6e71e7853658afd50eed1ada24a70"
+    },
+    {
+      "name": "tone-analysis.json",
+      "sizeBytes": 13811,
+      "sha256": "909c2910a2e6f9a4e95e1affa60d6e0c780fc095669b3f1c6006d3fe0753815f"
+    },
+    {
+      "name": "tone-stream-assessment.json",
+      "sizeBytes": 33079,
+      "sha256": "80762235cd23d89ff7023798e2981509b2026b0d5a367a7886b51a303f4bbdea"
+    },
+    {
+      "name": "source-feature.jsonl",
+      "sizeBytes": 66296,
+      "sha256": "db2c9d83ed5b67b0b5bf10759e93d0511abe15ebf108ad719d5c3cfc60541749"
+    },
+    {
+      "name": "source-feature.stdout.json",
+      "sizeBytes": 2531,
+      "sha256": "cb029554d562210a219d339d62e7ba0f7d8e3ccbcf90e317cb1931465a38aa55"
+    },
+    {
+      "name": "source-feature.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "sink-feature.jsonl",
+      "sizeBytes": 140063,
+      "sha256": "8745051d11fbc40559bbec483042bffecaaa3b970a85747d74f256e836677862"
+    },
+    {
+      "name": "sink-feature.stdout.json",
+      "sizeBytes": 4932,
+      "sha256": "780b97a7ac43026a41e0a6335fa36a16924fd9ca4be4f4aeed4981aed0586013"
+    },
+    {
+      "name": "sink-feature.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "releaseTag": "widac-audio-udp-r18-channel13-20261130",
+  "releaseStatus": "Draft/HOLD",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r25-hid-open-across-capture-20261130-trial-evidence.zip"
+}

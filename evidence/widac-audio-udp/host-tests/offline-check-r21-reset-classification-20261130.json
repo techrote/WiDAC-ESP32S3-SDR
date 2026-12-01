@@ -1,0 +1,32 @@
+{
+  "hidReportDescriptorChecked": true,
+  "hardwareAccessed": false,
+  "sequenceFrames": 144000,
+  "outcome": "PASS",
+  "scratchDirectory": "C:\\Users\\_\\AppData\\Local\\Temp\\widac-offline-9f9edb2e2bc148269e7bb223a5bec20c",
+  "schema": "widac-offline-check-v1",
+  "checks": [
+    "app-only installer, paired idle capture, startup qualification policy and physical trial PowerShell syntax",
+    "startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events",
+    "ASRC prefill and intentional session-reset silence are separated from hard underflow with bounded startup rules",
+    "source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases",
+    "sequence generator/oracle",
+    "frequency-tracking windowed tone analyzer",
+    "wrong-frequency rejection",
+    "slow clock-rate drift acceptance",
+    "slow ±1 Hz sweep tracking",
+    "startup exclusion receipt",
+    "silence rejection",
+    "5ms gap rejection and timestamped attenuation interval",
+    "WASAPI capture self-check",
+    "shared float/PCM16 tone analysis, silence and wrong-frequency rejection",
+    "HID v1/v2 framing and strict missing/timeout/gap verdicts",
+    "HID timestamped timeout and recovery event records",
+    "USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection",
+    "PnP instance matching selects the HID interface associated with the selected audio endpoint",
+    "timestamped in-window firmware counter deltas with wraparound",
+    "missing counter-window boundaries are inconclusive",
+    "HID report gaps inside the counter window are inconclusive"
+  ],
+  "gapWindowsRejected": 1
+}

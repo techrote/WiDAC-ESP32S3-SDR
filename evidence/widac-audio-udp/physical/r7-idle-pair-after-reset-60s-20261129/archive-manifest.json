@@ -1,0 +1,31 @@
+{
+  "schema": "widac-paired-idle-archive-manifest-v1",
+  "evidenceId": "r7-idle-pair-after-reset-60s-20261129",
+  "files": [
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 621,
+      "sha256": "e0a247344c7c4a2a88922dc41710ecd3e92f4244268bc72dbe13f59443537abf"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 341236,
+      "sha256": "1d5b34f8057e9928fa0848cde37b870c50fa4bd27729cc27763071f19bc034e6"
+    },
+    {
+      "name": "source-summary.json",
+      "sizeBytes": 774,
+      "sha256": "2df07c2e15a06d4f6395b931fa5b9f75a2ee12b0b312b1246c7f9723377dbde2"
+    },
+    {
+      "name": "sink-summary.json",
+      "sizeBytes": 799,
+      "sha256": "3dacd92d23c936980b99dc19400ed665c6331ab3cbd6f89b83c34f580e2a5de7"
+    },
+    {
+      "name": "paired-idle-receipt.json",
+      "sizeBytes": 2762,
+      "sha256": "a10b92123c977426efca1489982082abfd65dfe3f36bee3392bc8cb9e961ef24"
+    }
+  ]
+}

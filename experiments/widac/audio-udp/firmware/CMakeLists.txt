@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.16)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(widac_udp_audio)
+
+if(NOT DEFINED WIDAC_ROLE)
+    set(WIDAC_ROLE "tx")
+endif()
+if(NOT WIDAC_ROLE STREQUAL "tx" AND NOT WIDAC_ROLE STREQUAL "rx")
+    message(FATAL_ERROR "WIDAC_ROLE must be tx or rx")
+endif()

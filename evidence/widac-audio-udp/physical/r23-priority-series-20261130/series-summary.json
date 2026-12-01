@@ -1,0 +1,497 @@
+{
+  "schema": "widac-rx-priority-series-v1",
+  "evidenceClass": "PHYSICAL-HOST-TRIAL-RECEIPT-CONSOLIDATION",
+  "receiverProfile": "R23 receiver 7 / playout 7 on core 1",
+  "receiverSourceRevision": "76a5ee9da40f76dd452c24b526876fdd6738a941",
+  "receiverImageSha256": "f1fe07144f39ebb3247c43b65d3452d52d83e122a28bbdccc963952adeeed442",
+  "transmitterProfile": "R18-CH13",
+  "transmitterImageSha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+  "installReceipt": "evidence/widac-audio-udp/physical/r23-install-sharpie-rx7-playout7-20261130/install-receipt.json",
+  "qualificationContext": "R18-CH13 Source to R23 Sink; exclusive WASAPI PCM16 stereo 48 kHz; 40 ms requested buffers; 10 percent peak 997 Hz tone; exact source-sample identity remains unqualified because both endpoints perform ASRC.",
+  "counterWindowScope": "Each trial's sourceWindow and sinkWindow contain the separate 250 ms-warmup-excluded steady-state HID counter deltas. Full-window counter deltas, including startup, are retained in that trial's linked receipt.",
+  "disposition": {
+    "fiveMinuteOverallPasses": 2,
+    "fiveMinuteOverallFailures": 1,
+    "fiveMinuteAudioScopePasses": 3,
+    "sustainedContinuityQualified": false,
+    "exactSourceSampleContinuity": "INCONCLUSIVE",
+    "interpretation": "All three R23 five-minute trials pass the scoped audio-path checks. One overall five-minute trial remains FAIL because the optional Source Wi-Fi HID Feature report 4 probe recorded one GET_FEATURE read error among 608 requests; that error did not correlate with an audio dropout. A separate 30-minute unchanged R23/R18-CH13 tone trial also passes its host, tone, Wi-Fi correlation, and active source/sink audio-counter checks. The capture utility's sample-identity verdict remains INCONCLUSIVE because the dual-ASRC path has no ASRC-aware sequence oracle. Lifecycle/reconnect and DSP-load qualification remain outstanding."
+  },
+  "enduranceTrial": {
+    "evidenceId": "r23-r18ch13-tone-30m-20261130",
+    "overallOutcome": "PASS",
+    "captureStrictSampleIdentity": "INCONCLUSIVE",
+    "startedUtc": "2026-11-30T18:18:14.7164809+00:00",
+    "stoppedUtc": "2026-11-30T18:48:14.8098383+00:00",
+    "hostElapsedSeconds": 1800.105222,
+    "capturedFrames": 86407680,
+    "requestedFrames": 86400000,
+    "host": {
+      "devicePositionGapFrames": 0,
+      "devicePositionOverlapFrames": 0,
+      "silentPackets": 0,
+      "discontinuityPackets": 0,
+      "bufferErrors": 0,
+      "eventTimeouts": 0,
+      "serviceDeadlineMisses": 0,
+      "packetServiceP50UpperBoundUs": 50,
+      "packetServiceP95UpperBoundUs": 50,
+      "packetServiceP99UpperBoundUs": 100,
+      "packetServiceMaxObservedUs": 728
+    },
+    "tone": {
+      "outcome": "PASS",
+      "analyzedDurationSeconds": 1800.06,
+      "frequencyHz": 997,
+      "medianWindowRms": 2309.71371106536,
+      "minimumWindowRms": 2302.49663182888,
+      "attenuated20msWindows": 0,
+      "attenuated250msWindows": 0,
+      "clippingSamples": 0
+    },
+    "sourceSteadyStateWindow": {
+      "txUsbFrames": 86404368,
+      "txRingDropped": 0,
+      "txSourceUnderflow": 0,
+      "txDatagrams": 360040,
+      "txSendErrors": 0
+    },
+    "sinkSteadyStateWindow": {
+      "rxDatagrams": 360053,
+      "rxAccepted": 360053,
+      "rxMissingPackets": 0,
+      "rxBadDatagrams": 0,
+      "rxFuturePackets": 0,
+      "rxDuplicatePackets": 0,
+      "rxSequenceResyncs": 0,
+      "rxRingDropped": 0,
+      "rxUsbUnderflow": 0,
+      "rxSessionResets": 0
+    },
+    "fullWindowStartupUnderflow": {
+      "totalFrames": 960,
+      "disposition": "ACCEPTED-STARTUP-RESET-PREFILL",
+      "resetSilenceFrames": 480,
+      "prefillWaitFrames": 480,
+      "hardUnderflowFrames": 0
+    },
+    "wifiPeerCorrelation": "PASS",
+    "sourceFeatureReportReadErrors": 0,
+    "sinkFeatureReportReadErrors": 0,
+    "archive": {
+      "name": "trial-evidence.zip",
+      "sizeBytes": 300247085,
+      "sha256": "0b767ac0464e5580d064cf01a2a3f2c64595aa52db962fffba9ae6178170deee"
+    }
+  },
+  "trials": [
+    {
+      "evidenceId": "r23-r18ch13-tone-10s-20261130",
+      "overallTrialOutcome": "PASS",
+      "audioPathScopedOutcome": "PASS",
+      "durationSeconds": 10,
+      "startedUtc": "2026-11-30T17:48:04.2723061+00:00",
+      "stoppedUtc": "2026-11-30T17:48:14.3134439+00:00",
+      "configuration": {
+        "mode": "WASAPI exclusive pcm16 stereo 48 kHz",
+        "format": "pcm16",
+        "bufferRequestMs": 40,
+        "signal": "tone",
+        "sourceAmplitudePeak": 0.1
+      },
+      "host": {
+        "continuityClean": true,
+        "capturedFrames": 481920,
+        "devicePositionGapFrames": 0,
+        "devicePositionOverlapFrames": 0,
+        "silentPackets": 0,
+        "discontinuityPackets": 0,
+        "bufferErrors": 0,
+        "eventTimeouts": 0,
+        "serviceDeadlineMisses": 0,
+        "strictSampleIdentity": "INCONCLUSIVE"
+      },
+      "diagnosticHid": {
+        "wifiPeerCorrelation": "PASS",
+        "overallWifiFeatureProbe": "PASS",
+        "sourceReport4ReadErrors": 0,
+        "sinkReport4ReadErrors": 0,
+        "sourceStatusReportErrors": 0,
+        "sinkStatusReportErrors": 0
+      },
+      "sourceWindow": {
+        "txUsbFrames": 475200,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 1980,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "sinkWindow": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 1981,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 1981,
+        "rxMissingPackets": 0,
+        "rxUsbUnderflow": 0,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "startupUnderflow": {
+        "disposition": "ACCEPTED-STARTUP-RESET-SILENCE",
+        "fullWindowFrames": 480,
+        "steadyStateFrames": 0,
+        "prefillWaitFrames": 0,
+        "hardUnderflowFrames": 0,
+        "sessionResetSilenceFrames": 480,
+        "sessionResetSilenceEvents": 1,
+        "prefillWaitEvents": 0,
+        "targetFrames": 960,
+        "prefillAllowanceFrames": 960,
+        "resetSilenceAllowanceFrames": 480,
+        "countersConsistent": true,
+        "resetSilenceAtStart": true
+      },
+      "tone": {
+        "outcome": "PASS",
+        "medianToneWindowRms": 2309.1878655279347,
+        "minimumToneWindowRms": 2307.2561722788237,
+        "attenuated20msWindows": 0,
+        "attenuated250msWindows": 0,
+        "clippingSamples": 0,
+        "medianEstimatedFrequencyHz": 996.5
+      },
+      "audioDiagnostics": {
+        "playoutMaxIntervalUs": 6495,
+        "playoutMaxWorkUs": 1085,
+        "maxPacketInterarrivalUs": 33674,
+        "ringMaxFrames": 1920,
+        "jitterMaxPackets": 14
+      },
+      "firmwareHashes": {
+        "source": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+        "sink": "f1fe07144f39ebb3247c43b65d3452d52d83e122a28bbdccc963952adeeed442"
+      },
+      "archive": {
+        "name": "trial-evidence.zip",
+        "sizeBytes": 2334187,
+        "sha256": "9e59f4760c823a7dffc176180caaf86f3166fb2402544a29e60460cd1dfb3151",
+        "releaseAssetName": "trial-evidence.zip"
+      }
+    },
+    {
+      "evidenceId": "r23-r18ch13-tone-5m-20261130",
+      "overallTrialOutcome": "FAIL",
+      "audioPathScopedOutcome": "PASS",
+      "durationSeconds": 300,
+      "startedUtc": "2026-11-30T17:49:19.87218+00:00",
+      "stoppedUtc": "2026-11-30T17:54:19.892188+00:00",
+      "configuration": {
+        "mode": "WASAPI exclusive pcm16 stereo 48 kHz",
+        "format": "pcm16",
+        "bufferRequestMs": 40,
+        "signal": "tone",
+        "sourceAmplitudePeak": 0.1
+      },
+      "host": {
+        "continuityClean": true,
+        "capturedFrames": 14401920,
+        "devicePositionGapFrames": 0,
+        "devicePositionOverlapFrames": 0,
+        "silentPackets": 0,
+        "discontinuityPackets": 0,
+        "bufferErrors": 0,
+        "eventTimeouts": 0,
+        "serviceDeadlineMisses": 0,
+        "strictSampleIdentity": "INCONCLUSIVE"
+      },
+      "diagnosticHid": {
+        "wifiPeerCorrelation": "PASS",
+        "overallWifiFeatureProbe": "FAIL",
+        "sourceReport4ReadErrors": 1,
+        "sinkReport4ReadErrors": 0,
+        "sourceStatusReportErrors": 0,
+        "sinkStatusReportErrors": 0
+      },
+      "sourceWindow": {
+        "txUsbFrames": 14394384,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 59980,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "sinkWindow": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 59984,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 59984,
+        "rxMissingPackets": 0,
+        "rxUsbUnderflow": 0,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "startupUnderflow": {
+        "disposition": "ACCEPTED-STARTUP-RESET-SILENCE",
+        "fullWindowFrames": 480,
+        "steadyStateFrames": 0,
+        "prefillWaitFrames": 0,
+        "hardUnderflowFrames": 0,
+        "sessionResetSilenceFrames": 480,
+        "sessionResetSilenceEvents": 1,
+        "prefillWaitEvents": 0,
+        "targetFrames": 960,
+        "prefillAllowanceFrames": 960,
+        "resetSilenceAllowanceFrames": 480,
+        "countersConsistent": true,
+        "resetSilenceAtStart": true
+      },
+      "tone": {
+        "outcome": "PASS",
+        "medianToneWindowRms": 2311.239935232478,
+        "minimumToneWindowRms": 2306.2932079562834,
+        "attenuated20msWindows": 0,
+        "attenuated250msWindows": 0,
+        "clippingSamples": 0,
+        "medianEstimatedFrequencyHz": 997
+      },
+      "audioDiagnostics": {
+        "playoutMaxIntervalUs": 6499,
+        "playoutMaxWorkUs": 1480,
+        "maxPacketInterarrivalUs": 33674,
+        "ringMaxFrames": 1920,
+        "jitterMaxPackets": 14
+      },
+      "firmwareHashes": {
+        "source": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+        "sink": "f1fe07144f39ebb3247c43b65d3452d52d83e122a28bbdccc963952adeeed442"
+      },
+      "archive": {
+        "name": "trial-evidence.zip",
+        "sizeBytes": 49076658,
+        "sha256": "83b748522c6bc1d095b491140dd7edf67ed1f7053a9f5a47f90297ec0705652f",
+        "releaseAssetName": "r23-r18ch13-tone-5m-20261130-trial-evidence.zip"
+      }
+    },
+    {
+      "evidenceId": "r23-r18ch13-tone-5m-repeat2-20261130",
+      "overallTrialOutcome": "PASS",
+      "audioPathScopedOutcome": "PASS",
+      "durationSeconds": 300,
+      "startedUtc": "2026-11-30T17:58:12.4833257+00:00",
+      "stoppedUtc": "2026-11-30T18:03:12.5042048+00:00",
+      "configuration": {
+        "mode": "WASAPI exclusive pcm16 stereo 48 kHz",
+        "format": "pcm16",
+        "bufferRequestMs": 40,
+        "signal": "tone",
+        "sourceAmplitudePeak": 0.1
+      },
+      "host": {
+        "continuityClean": true,
+        "capturedFrames": 14401920,
+        "devicePositionGapFrames": 0,
+        "devicePositionOverlapFrames": 0,
+        "silentPackets": 0,
+        "discontinuityPackets": 0,
+        "bufferErrors": 0,
+        "eventTimeouts": 0,
+        "serviceDeadlineMisses": 0,
+        "strictSampleIdentity": "INCONCLUSIVE"
+      },
+      "diagnosticHid": {
+        "wifiPeerCorrelation": "PASS",
+        "overallWifiFeatureProbe": "PASS",
+        "sourceReport4ReadErrors": 0,
+        "sinkReport4ReadErrors": 0,
+        "sourceStatusReportErrors": 0,
+        "sinkStatusReportErrors": 0
+      },
+      "sourceWindow": {
+        "txUsbFrames": 14394384,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 59980,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "sinkWindow": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 59992,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 59992,
+        "rxMissingPackets": 0,
+        "rxUsbUnderflow": 0,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "startupUnderflow": {
+        "disposition": "ACCEPTED-STARTUP-RESET-PREFILL",
+        "fullWindowFrames": 960,
+        "steadyStateFrames": 0,
+        "prefillWaitFrames": 480,
+        "hardUnderflowFrames": 0,
+        "sessionResetSilenceFrames": 480,
+        "sessionResetSilenceEvents": 1,
+        "prefillWaitEvents": 1,
+        "targetFrames": 960,
+        "prefillAllowanceFrames": 960,
+        "resetSilenceAllowanceFrames": 480,
+        "countersConsistent": true,
+        "resetSilenceAtStart": true
+      },
+      "tone": {
+        "outcome": "PASS",
+        "medianToneWindowRms": 2312.4393872592814,
+        "minimumToneWindowRms": 2306.2490596784132,
+        "attenuated20msWindows": 0,
+        "attenuated250msWindows": 0,
+        "clippingSamples": 0,
+        "medianEstimatedFrequencyHz": 997
+      },
+      "audioDiagnostics": {
+        "playoutMaxIntervalUs": 6623,
+        "playoutMaxWorkUs": 1480,
+        "maxPacketInterarrivalUs": 33674,
+        "ringMaxFrames": 1920,
+        "jitterMaxPackets": 14
+      },
+      "firmwareHashes": {
+        "source": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+        "sink": "f1fe07144f39ebb3247c43b65d3452d52d83e122a28bbdccc963952adeeed442"
+      },
+      "archive": {
+        "name": "trial-evidence.zip",
+        "sizeBytes": 49282614,
+        "sha256": "12fd3daa7e35467b2806bf4091c6ec4e0492a4ccbf28fa5c379b6e346ff0f4b1",
+        "releaseAssetName": "r23-r18ch13-tone-5m-repeat2-20261130-trial-evidence.zip"
+      }
+    },
+    {
+      "evidenceId": "r23-r18ch13-tone-5m-repeat3-20261130",
+      "overallTrialOutcome": "PASS",
+      "audioPathScopedOutcome": "PASS",
+      "durationSeconds": 300,
+      "startedUtc": "2026-11-30T18:04:19.6631344+00:00",
+      "stoppedUtc": "2026-11-30T18:09:19.6851569+00:00",
+      "configuration": {
+        "mode": "WASAPI exclusive pcm16 stereo 48 kHz",
+        "format": "pcm16",
+        "bufferRequestMs": 40,
+        "signal": "tone",
+        "sourceAmplitudePeak": 0.1
+      },
+      "host": {
+        "continuityClean": true,
+        "capturedFrames": 14401920,
+        "devicePositionGapFrames": 0,
+        "devicePositionOverlapFrames": 0,
+        "silentPackets": 0,
+        "discontinuityPackets": 0,
+        "bufferErrors": 0,
+        "eventTimeouts": 0,
+        "serviceDeadlineMisses": 0,
+        "strictSampleIdentity": "INCONCLUSIVE"
+      },
+      "diagnosticHid": {
+        "wifiPeerCorrelation": "PASS",
+        "overallWifiFeatureProbe": "PASS",
+        "sourceReport4ReadErrors": 0,
+        "sinkReport4ReadErrors": 0,
+        "sourceStatusReportErrors": 0,
+        "sinkStatusReportErrors": 0
+      },
+      "sourceWindow": {
+        "txUsbFrames": 14394288,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 59980,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "sinkWindow": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 0,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 0,
+        "rxDatagrams": 59967,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 59967,
+        "rxMissingPackets": 0,
+        "rxUsbUnderflow": 0,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "startupUnderflow": {
+        "disposition": "ACCEPTED-STARTUP-RESET-PREFILL",
+        "fullWindowFrames": 960,
+        "steadyStateFrames": 0,
+        "prefillWaitFrames": 480,
+        "hardUnderflowFrames": 0,
+        "sessionResetSilenceFrames": 480,
+        "sessionResetSilenceEvents": 1,
+        "prefillWaitEvents": 1,
+        "targetFrames": 960,
+        "prefillAllowanceFrames": 960,
+        "resetSilenceAllowanceFrames": 480,
+        "countersConsistent": true,
+        "resetSilenceAtStart": true
+      },
+      "tone": {
+        "outcome": "PASS",
+        "medianToneWindowRms": 2312.433269060421,
+        "minimumToneWindowRms": 2306.9338704865922,
+        "attenuated20msWindows": 0,
+        "attenuated250msWindows": 0,
+        "clippingSamples": 0,
+        "medianEstimatedFrequencyHz": 997
+      },
+      "audioDiagnostics": {
+        "playoutMaxIntervalUs": 6623,
+        "playoutMaxWorkUs": 1991,
+        "maxPacketInterarrivalUs": 33674,
+        "ringMaxFrames": 1920,
+        "jitterMaxPackets": 14
+      },
+      "firmwareHashes": {
+        "source": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+        "sink": "f1fe07144f39ebb3247c43b65d3452d52d83e122a28bbdccc963952adeeed442"
+      },
+      "archive": {
+        "name": "trial-evidence.zip",
+        "sizeBytes": 49423061,
+        "sha256": "e57ce18f4cb1d25f8098d0ba0e33d636665fd904be8a3676f47d37fe1875a903",
+        "releaseAssetName": "r23-r18ch13-tone-5m-repeat3-20261130-trial-evidence.zip"
+      }
+    }
+  ]
+}

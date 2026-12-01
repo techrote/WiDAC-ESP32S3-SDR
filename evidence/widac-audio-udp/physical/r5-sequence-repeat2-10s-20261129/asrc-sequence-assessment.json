@@ -1,0 +1,204 @@
+{
+  "schema": "widac-asrc-sequence-oracle-assessment-v1",
+  "evidenceId": "r5-sequence-repeat2-10s-20261129",
+  "outcome": "ORACLE-INAPPLICABLE-FAIL",
+  "oracleResult": {
+    "outcome": "FAIL",
+    "completeFrames": 481920,
+    "validSequenceFrames": 1828,
+    "corruptedFrames": 480092,
+    "missingFrames": 3720235573,
+    "duplicateFrames": 0,
+    "reorderedFrames": 918,
+    "unexpectedSequenceResets": 0,
+    "trailingBytes": 0,
+    "firstSequence": 2003293,
+    "lastSequence": 13363424,
+    "description": "Stereo PCM16 frame counter: each left/right sample pair stores one 24-bit modulo sequence and CRC-8. The analyzer buffers a 64-frame reorder window and detects a reset to zero away from the natural modulo boundary. This full-range diagnostic must not be monitored audibly."
+  },
+  "interpretation": "The PR28 frame-index plus CRC waveform requires each PCM frame codeword to survive exactly. This WiDAC path intentionally linearly interpolates in the source USB-to-UDP ASRC and again in the sink UDP-to-USB ASRC, so ordinary frame codewords and CRC bytes are changed even with continuous transport. The very low valid-frame count and huge inferred missing count are therefore not a defensible count of dropped audio samples. Keep the strict test FAIL; replace this oracle with an ASRC-aware pilot/correlation detector before using it for transport qualification.",
+  "hostWasapiContinuity": {
+    "outcome": "PASS",
+    "failures": [],
+    "devicePositionGapFrames": 0,
+    "devicePositionOverlapFrames": 0
+  },
+  "firmwareCountersDuringWASAPIStream": {
+    "source": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "source",
+      "requestedStartUtc": "2026-11-29T17:14:18.776215+00:00",
+      "requestedEndUtc": "2026-11-29T17:14:28.815405+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 16.7467,
+      "endBoundaryAgeMilliseconds": 47.9723,
+      "sampledStartUtc": "2026-11-29T17:14:18.7594683+00:00",
+      "sampledEndUtc": "2026-11-29T17:14:28.8633773+00:00",
+      "sampledIntervalSeconds": 10.103909,
+      "statusReportsInBoundedInterval": 102,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "txUsbFrames": 484752,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 2020,
+        "txSendErrors": 0,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 0,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "reasons": []
+    },
+    "sink": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "sink",
+      "requestedStartUtc": "2026-11-29T17:14:18.776215+00:00",
+      "requestedEndUtc": "2026-11-29T17:14:28.815405+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 81.7346,
+      "endBoundaryAgeMilliseconds": 86.9555,
+      "sampledStartUtc": "2026-11-29T17:14:18.6944804+00:00",
+      "sampledEndUtc": "2026-11-29T17:14:28.9023605+00:00",
+      "sampledIntervalSeconds": 10.2078801,
+      "statusReportsInBoundedInterval": 103,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 3,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 1,
+        "rxDatagrams": 2041,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 2038,
+        "rxMissingPackets": 8,
+        "rxUsbUnderflow": 1584,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "reasons": []
+    }
+  },
+  "observedFirmwareCounterChanges": {
+    "source": [
+      {
+        "previousReportUtc": "2026-11-29T17:14:36.559136+00:00",
+        "observationUtc": "2026-11-29T17:14:36.663181+00:00",
+        "observationIntervalMs": 104.045,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSourceUnderflow": {
+            "before": 20952,
+            "after": 25099
+          }
+        }
+      }
+    ],
+    "sink": [
+      {
+        "previousReportUtc": "2026-11-29T17:14:18.694480+00:00",
+        "observationUtc": "2026-11-29T17:14:18.790608+00:00",
+        "observationIntervalMs": 96.128,
+        "phaseByReportInterval": "boundary_interval_overlaps_stream_edge",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 1440,
+            "after": 1920
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:14:24.398537+00:00",
+        "observationUtc": "2026-11-29T17:14:24.502551+00:00",
+        "observationIntervalMs": 104.014,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxFuturePackets": {
+            "before": 16,
+            "after": 18
+          },
+          "rxUsbUnderflow": {
+            "before": 1920,
+            "after": 2398
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:14:24.502551+00:00",
+        "observationUtc": "2026-11-29T17:14:24.598545+00:00",
+        "observationIntervalMs": 95.994,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 158,
+            "after": 166
+          },
+          "rxFuturePackets": {
+            "before": 18,
+            "after": 19
+          },
+          "rxSequenceResyncs": {
+            "before": 3,
+            "after": 4
+          },
+          "rxUsbUnderflow": {
+            "before": 2398,
+            "after": 2638
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:14:26.006526+00:00",
+        "observationUtc": "2026-11-29T17:14:26.102524+00:00",
+        "observationIntervalMs": 95.998,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 2638,
+            "after": 2815
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:14:28.606540+00:00",
+        "observationUtc": "2026-11-29T17:14:28.702498+00:00",
+        "observationIntervalMs": 95.958,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 2815,
+            "after": 3024
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T17:14:28.902360+00:00",
+        "observationUtc": "2026-11-29T17:14:29.006376+00:00",
+        "observationIntervalMs": 104.016,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxRingDropped": {
+            "before": 2976,
+            "after": 3690
+          }
+        }
+      }
+    ]
+  },
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "91d71da84e0e93c7e52496bb56843d6c549654b9cd23974ca68a66b8892f4112",
+  "usbAudioStreamStartUtc": "2026-11-29T17:14:18.776215+00:00",
+  "usbAudioStreamStopUtc": "2026-11-29T17:14:28.815405+00:00",
+  "measurementLimitations": [
+    "Counter changes are localized only to the interval between adjacent HID reports; observation time is not the exact event time.",
+    "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
+    "HID counters are application-level observations, not proof that a packet reached the USB host.",
+    "The ASRC-aware sample continuity oracle has not yet been implemented."
+  ]
+}

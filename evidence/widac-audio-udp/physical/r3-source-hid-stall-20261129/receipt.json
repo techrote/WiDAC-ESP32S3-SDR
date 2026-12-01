@@ -1,0 +1,29 @@
+{
+  "schema": "widac-source-hid-stall-v1",
+  "outcome": "FAIL",
+  "evidenceClass": "PHYSICAL-USB-HID",
+  "source": {
+    "outcome": "FAIL",
+    "durationSeconds": 5.0598364,
+    "statusReports": 0,
+    "reportVersion": null,
+    "inputTimeouts": 5,
+    "malformedReports": 0
+  },
+  "sink": {
+    "outcome": "PASS",
+    "durationSeconds": 5.0775408,
+    "statusReports": 51,
+    "reportVersion": 2,
+    "inputTimeouts": 0,
+    "rxDatagrams": 457,
+    "rxAccepted": 404,
+    "rxSequenceResyncs": 13,
+    "rxMissingPackets": 618
+  },
+  "note": "The Source HID device remained listed by Windows but provided no reports during the five-second capture (five 1-second timeouts). The Sink HID returned 51 valid v2 reports in the same interval. Current HID evaluator now assigns FAIL to this condition.",
+  "rawRecords": [
+    "source-hid-v2.jsonl",
+    "sink-hid-v2.jsonl"
+  ]
+}

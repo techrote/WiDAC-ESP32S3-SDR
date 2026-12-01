@@ -1,0 +1,10 @@
+{
+  "schema": "widac-trial-evidence-archive-v1",
+  "trial": "r17-paired-tone-10s-ch13-20261130",
+  "archive": "r17-paired-tone-10s-ch13-evidence.zip",
+  "archiveSizeBytes": 1317729,
+  "archiveSha256": "00a76f5f7a3fcb16917b3db3a11f6709f37cb72363a2769bdb26c29e0e46fff0",
+  "contents": "R17 receipt, generated source tone, silent sink capture, timestamped HID and Feature telemetry, analysis, and trial logs",
+  "rawMacAddresses": false,
+  "endpointIds": false
+}

@@ -1,0 +1,74 @@
+{
+  "schema": "widac-r23-1400hz-300s-transient-assessment-v1",
+  "evidenceClass": "PHYSICAL-HOST-FIRMWARE-AND-OFFLINE-PCM-ANALYSIS",
+  "overallTrialOutcome": "FAIL",
+  "captureSequenceOutcome": "INCONCLUSIVE",
+  "strictCaptureReason": "Sequence oracle disabled; recording completeness is not source-sample continuity.",
+  "startupToneOutcome": "FAIL",
+  "startupSilenceSlices": 2,
+  "startupUnderflowFrames": 960,
+  "startupClassification": "ACCEPTED-STARTUP-RESET-PREFILL",
+  "steadyStateToneAfter100ms": "PASS",
+  "capturedFrames": 14401920,
+  "durationSeconds": 300.04,
+  "hostPositionGaps": 0,
+  "hostPositionOverlaps": 0,
+  "hostSilentPackets": 0,
+  "hostDiscontinuityPackets": 0,
+  "hostBufferErrors": 0,
+  "hostEventTimeouts": 0,
+  "hostServiceDeadlineMisses": 0,
+  "sourceImageSha256": "a4c738a879a9d669d0a9cb3e21c64d39cc01b3b2ae86069652f73607bccf2b07",
+  "sinkImageSha256": "f1fe07144f39ebb3247c43b65d3452d52d83e122a28bbdccc963952adeeed442",
+  "sourceTxDatagrams": 60020,
+  "sourceTxUnderflowDelta": 0,
+  "sourceTxRingDropDelta": 0,
+  "sourceTxSendErrorDelta": 0,
+  "sinkRxDatagrams": 60027,
+  "sinkRxMissingPackets": 0,
+  "sinkRxBadPackets": 0,
+  "sinkRxDuplicatePackets": 0,
+  "sinkRxFuturePackets": 0,
+  "sinkRxStalePackets": 0,
+  "sinkRxSequenceResyncs": 0,
+  "sinkRxRingDrops": 0,
+  "sinkSteadyStateUnderflowFrames": 0,
+  "previous54_256SecondTransientRecurred": false,
+  "pcmRawEqualsWavPayload": true,
+  "stereoChannelsExactlyEqual": true,
+  "largeAdjacentSampleSteps": [
+    {
+      "timeSeconds": 116.3420416667,
+      "after": 877,
+      "delta": 1714,
+      "frame": 5584418,
+      "before": -837
+    },
+    {
+      "timeSeconds": 151.9760208333,
+      "after": 903,
+      "delta": 4158,
+      "frame": 7294849,
+      "before": -3255
+    },
+    {
+      "timeSeconds": 151.9760416667,
+      "after": 3194,
+      "delta": 2291,
+      "frame": 7294850,
+      "before": 903
+    }
+  ],
+  "scanRule": "Three adjacent-sample steps over 900 PCM units were observed in steady-state PCM; two occurred at the second event and likely describe one short waveform disruption, not three independent incidents.",
+  "manual50msToneEstimateHz": {
+    "firstEvent": 1415.8,
+    "secondEvent": 1415.8
+  },
+  "combinedAsrcModel": {
+    "slopePpmPerPpm": 0.9669614125,
+    "medianAbsolutePredictionErrorHz": 0.0159461429,
+    "maximumAbsolutePredictionErrorHz": 3.774206025,
+    "zeroLagCorrelation": 0.9389675914
+  },
+  "limitation": "The trace does not identify whether the transient originated in source playback, TX ASRC/packet construction, RX packet handling/ASRC, or UAC callback output. Counters and host position metadata do not report the transient."
+}

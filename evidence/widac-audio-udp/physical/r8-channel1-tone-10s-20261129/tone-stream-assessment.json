@@ -1,0 +1,1025 @@
+{
+  "schema": "widac-tone-stream-assessment-v1",
+  "evidenceId": "r8-channel1-tone-10s-20261129",
+  "trialOutcome": "FAIL",
+  "toneAnalysis": {
+    "schema": "widac-tone-analysis-v2",
+    "evidenceClass": "HOST-ANALYSIS",
+    "outcome": "FAIL",
+    "sampleRate": 48000,
+    "channels": 2,
+    "capturedFrames": 481920,
+    "analyzedFrames": 477120,
+    "skippedFrames": 4800,
+    "durationSeconds": 10.04,
+    "analyzedDurationSeconds": 9.94,
+    "frequencyHz": 997,
+    "totalRms": 2164.234427572664,
+    "toneRms": 2057.7944322004428,
+    "toneToTotalRmsRatio": 0.9508186386760324,
+    "toneWindowMs": 250,
+    "medianToneWindowRms": 2309.073941069146,
+    "minimumToneWindowRms": 415.4376191392689,
+    "attenuatedToneWindows": 12,
+    "frequencySearchHalfWidthHz": 2,
+    "frequencySearchStepHz": 0.1,
+    "minimumEstimatedFrequencyHz": 995,
+    "medianEstimatedFrequencyHz": 995.9,
+    "maximumEstimatedFrequencyHz": 999,
+    "medianFrequencyOffsetHz": 1.1000000000000227,
+    "maximumMedianFrequencyOffsetHz": 1.5,
+    "medianWindowRms": 2308.245763155431,
+    "minimumWindowRms": 0,
+    "windowMs": 20,
+    "attenuatedWindows": 75,
+    "attenuatedWindowRuns": [
+      {
+        "startFrame": 36480,
+        "endFrameExclusive": 38400,
+        "startSeconds": 0.76,
+        "endSeconds": 0.8,
+        "windowCount": 2,
+        "minimumRms": 1970.4611146040581
+      },
+      {
+        "startFrame": 39360,
+        "endFrameExclusive": 48960,
+        "startSeconds": 0.82,
+        "endSeconds": 1.02,
+        "windowCount": 10,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 111360,
+        "endFrameExclusive": 112320,
+        "startSeconds": 2.32,
+        "endSeconds": 2.34,
+        "windowCount": 1,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 113280,
+        "endFrameExclusive": 120960,
+        "startSeconds": 2.36,
+        "endSeconds": 2.52,
+        "windowCount": 8,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 122880,
+        "endFrameExclusive": 132480,
+        "startSeconds": 2.56,
+        "endSeconds": 2.76,
+        "windowCount": 10,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 185280,
+        "endFrameExclusive": 187200,
+        "startSeconds": 3.86,
+        "endSeconds": 3.9,
+        "windowCount": 2,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 188160,
+        "endFrameExclusive": 194880,
+        "startSeconds": 3.92,
+        "endSeconds": 4.06,
+        "windowCount": 7,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 195840,
+        "endFrameExclusive": 196800,
+        "startSeconds": 4.08,
+        "endSeconds": 4.1,
+        "windowCount": 1,
+        "minimumRms": 1995.6049662320447
+      },
+      {
+        "startFrame": 260160,
+        "endFrameExclusive": 262080,
+        "startSeconds": 5.42,
+        "endSeconds": 5.46,
+        "windowCount": 2,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 263040,
+        "endFrameExclusive": 270720,
+        "startSeconds": 5.48,
+        "endSeconds": 5.64,
+        "windowCount": 8,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 271680,
+        "endFrameExclusive": 281280,
+        "startSeconds": 5.66,
+        "endSeconds": 5.86,
+        "windowCount": 10,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 327360,
+        "endFrameExclusive": 328320,
+        "startSeconds": 6.82,
+        "endSeconds": 6.84,
+        "windowCount": 1,
+        "minimumRms": 2100.8693161006786
+      },
+      {
+        "startFrame": 334080,
+        "endFrameExclusive": 336000,
+        "startSeconds": 6.96,
+        "endSeconds": 7,
+        "windowCount": 2,
+        "minimumRms": 1611.349768374845
+      },
+      {
+        "startFrame": 336960,
+        "endFrameExclusive": 343680,
+        "startSeconds": 7.02,
+        "endSeconds": 7.16,
+        "windowCount": 7,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 344640,
+        "endFrameExclusive": 346560,
+        "startSeconds": 7.18,
+        "endSeconds": 7.22,
+        "windowCount": 2,
+        "minimumRms": 1995.776866285407
+      },
+      {
+        "startFrame": 408000,
+        "endFrameExclusive": 409920,
+        "startSeconds": 8.5,
+        "endSeconds": 8.54,
+        "windowCount": 2,
+        "minimumRms": 1385.6307743076195
+      }
+    ],
+    "clippingSamples": 0,
+    "recordingSha256": "86ae7a5b0dcb75473ac19146d52bdbfed7a5b559c69d15cbc9e67024fab60c80",
+    "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+  },
+  "detailedToneAnalysis": {
+    "schema": "widac-tone-analysis-v2",
+    "evidenceClass": "HOST-ANALYSIS",
+    "outcome": "FAIL",
+    "sampleRate": 48000,
+    "channels": 2,
+    "capturedFrames": 481920,
+    "analyzedFrames": 477120,
+    "skippedFrames": 4800,
+    "durationSeconds": 10.04,
+    "analyzedDurationSeconds": 9.94,
+    "frequencyHz": 997,
+    "totalRms": 2164.234427572664,
+    "toneRms": 2057.7944322004428,
+    "toneToTotalRmsRatio": 0.9508186386760324,
+    "toneWindowMs": 250,
+    "medianToneWindowRms": 2309.073941069146,
+    "minimumToneWindowRms": 415.4376191392689,
+    "attenuatedToneWindows": 12,
+    "frequencySearchHalfWidthHz": 2,
+    "frequencySearchStepHz": 0.1,
+    "minimumEstimatedFrequencyHz": 995,
+    "medianEstimatedFrequencyHz": 995.9,
+    "maximumEstimatedFrequencyHz": 999,
+    "medianFrequencyOffsetHz": 1.1000000000000227,
+    "maximumMedianFrequencyOffsetHz": 1.5,
+    "medianWindowRms": 2308.245763155431,
+    "minimumWindowRms": 0,
+    "windowMs": 20,
+    "attenuatedWindows": 75,
+    "attenuatedWindowRuns": [
+      {
+        "startFrame": 36480,
+        "endFrameExclusive": 38400,
+        "startSeconds": 0.76,
+        "endSeconds": 0.8,
+        "windowCount": 2,
+        "minimumRms": 1970.4611146040581
+      },
+      {
+        "startFrame": 39360,
+        "endFrameExclusive": 48960,
+        "startSeconds": 0.82,
+        "endSeconds": 1.02,
+        "windowCount": 10,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 111360,
+        "endFrameExclusive": 112320,
+        "startSeconds": 2.32,
+        "endSeconds": 2.34,
+        "windowCount": 1,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 113280,
+        "endFrameExclusive": 120960,
+        "startSeconds": 2.36,
+        "endSeconds": 2.52,
+        "windowCount": 8,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 122880,
+        "endFrameExclusive": 132480,
+        "startSeconds": 2.56,
+        "endSeconds": 2.76,
+        "windowCount": 10,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 185280,
+        "endFrameExclusive": 187200,
+        "startSeconds": 3.86,
+        "endSeconds": 3.9,
+        "windowCount": 2,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 188160,
+        "endFrameExclusive": 194880,
+        "startSeconds": 3.92,
+        "endSeconds": 4.06,
+        "windowCount": 7,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 195840,
+        "endFrameExclusive": 196800,
+        "startSeconds": 4.08,
+        "endSeconds": 4.1,
+        "windowCount": 1,
+        "minimumRms": 1995.6049662320447
+      },
+      {
+        "startFrame": 260160,
+        "endFrameExclusive": 262080,
+        "startSeconds": 5.42,
+        "endSeconds": 5.46,
+        "windowCount": 2,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 263040,
+        "endFrameExclusive": 270720,
+        "startSeconds": 5.48,
+        "endSeconds": 5.64,
+        "windowCount": 8,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 271680,
+        "endFrameExclusive": 281280,
+        "startSeconds": 5.66,
+        "endSeconds": 5.86,
+        "windowCount": 10,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 327360,
+        "endFrameExclusive": 328320,
+        "startSeconds": 6.82,
+        "endSeconds": 6.84,
+        "windowCount": 1,
+        "minimumRms": 2100.8693161006786
+      },
+      {
+        "startFrame": 334080,
+        "endFrameExclusive": 336000,
+        "startSeconds": 6.96,
+        "endSeconds": 7,
+        "windowCount": 2,
+        "minimumRms": 1611.349768374845
+      },
+      {
+        "startFrame": 336960,
+        "endFrameExclusive": 343680,
+        "startSeconds": 7.02,
+        "endSeconds": 7.16,
+        "windowCount": 7,
+        "minimumRms": 0
+      },
+      {
+        "startFrame": 344640,
+        "endFrameExclusive": 346560,
+        "startSeconds": 7.18,
+        "endSeconds": 7.22,
+        "windowCount": 2,
+        "minimumRms": 1995.776866285407
+      },
+      {
+        "startFrame": 408000,
+        "endFrameExclusive": 409920,
+        "startSeconds": 8.5,
+        "endSeconds": 8.54,
+        "windowCount": 2,
+        "minimumRms": 1385.6307743076195
+      }
+    ],
+    "clippingSamples": 0,
+    "recordingSha256": "86ae7a5b0dcb75473ac19146d52bdbfed7a5b559c69d15cbc9e67024fab60c80",
+    "criteria": "After the declared startup exclusion: at least one second, requested-tone energy and pitch estimated independently in 250 ms windows with local frequency search, no clipped samples, and no 20 ms RMS window below 92% of its median. The minimum 250 ms frequency-locked projection is diagnostic only because within-window clock-rate variation can reduce a fixed-frequency projection without reducing signal level; its count remains reported. The full recording remains retained and host continuity is checked separately. This does not prove bit identity."
+  },
+  "hostWasapiContinuity": {
+    "outcome": "PASS",
+    "failures": [],
+    "devicePositionGapFrames": 0,
+    "devicePositionOverlapFrames": 0
+  },
+  "firmwareCountersDuringWASAPIStream": {
+    "source": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "source",
+      "requestedStartUtc": "2026-11-29T19:41:54.6834288+00:00",
+      "requestedEndUtc": "2026-11-29T19:42:04.7271881+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 48.4359,
+      "endBoundaryAgeMilliseconds": 3.7142,
+      "sampledStartUtc": "2026-11-29T19:41:54.6349929+00:00",
+      "sampledEndUtc": "2026-11-29T19:42:04.7309023+00:00",
+      "sampledIntervalSeconds": 10.0959094,
+      "statusReportsInBoundedInterval": 102,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "txUsbFrames": 484800,
+        "txRingDropped": 0,
+        "txSourceUnderflow": 0,
+        "txDatagrams": 1979,
+        "txSendErrors": 41,
+        "txSendWouldBlock": 0,
+        "txSendNoBuffer": 0,
+        "txSendOtherErrors": 41,
+        "txPeerJoinEvents": 0,
+        "txPeerLeaveEvents": 0
+      },
+      "reasons": []
+    },
+    "sink": {
+      "schema": "widac-hid-counter-window-v1",
+      "outcome": "PASS",
+      "role": "sink",
+      "requestedStartUtc": "2026-11-29T19:41:54.6834288+00:00",
+      "requestedEndUtc": "2026-11-29T19:42:04.7271881+00:00",
+      "maximumBoundaryAgeMilliseconds": 250,
+      "startBoundaryAgeMilliseconds": 57.4237,
+      "endBoundaryAgeMilliseconds": 26.7129,
+      "sampledStartUtc": "2026-11-29T19:41:54.6260051+00:00",
+      "sampledEndUtc": "2026-11-29T19:42:04.753901+00:00",
+      "sampledIntervalSeconds": 10.1278959,
+      "statusReportsInBoundedInterval": 102,
+      "statusSequenceGaps": 0,
+      "counterDeltasIncludeBoundarySamples": true,
+      "counterDeltas": {
+        "rxFrameDiscontinuities": 0,
+        "rxDuplicatePackets": 0,
+        "rxFuturePackets": 37,
+        "rxStalePackets": 0,
+        "rxSequenceResyncs": 7,
+        "rxDatagrams": 1839,
+        "rxBadDatagrams": 0,
+        "rxAccepted": 1802,
+        "rxMissingPackets": 241,
+        "rxUsbUnderflow": 58579,
+        "rxRingDropped": 0,
+        "rxSessionResets": 0
+      },
+      "reasons": []
+    }
+  },
+  "observedFirmwareCounterChanges": {
+    "source": [
+      {
+        "previousReportUtc": "2026-11-29T19:41:54.035006+00:00",
+        "observationUtc": "2026-11-29T19:41:54.131014+00:00",
+        "observationIntervalMs": 96.008,
+        "phaseByReportInterval": "before_stream",
+        "counterChanges": {
+          "txSendErrors": {
+            "before": 334,
+            "after": 341
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:55.531121+00:00",
+        "observationUtc": "2026-11-29T19:41:55.635162+00:00",
+        "observationIntervalMs": 104.041,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "txSendErrors": {
+            "before": 341,
+            "after": 347
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:57.131116+00:00",
+        "observationUtc": "2026-11-29T19:41:57.235125+00:00",
+        "observationIntervalMs": 104.009,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "txSendErrors": {
+            "before": 347,
+            "after": 354
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:57.331111+00:00",
+        "observationUtc": "2026-11-29T19:41:57.435106+00:00",
+        "observationIntervalMs": 103.995,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "txSendErrors": {
+            "before": 354,
+            "after": 362
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:58.635144+00:00",
+        "observationUtc": "2026-11-29T19:41:58.731095+00:00",
+        "observationIntervalMs": 95.951,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "txSendErrors": {
+            "before": 362,
+            "after": 365
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:00.235072+00:00",
+        "observationUtc": "2026-11-29T19:42:00.331081+00:00",
+        "observationIntervalMs": 96.009,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "txSendErrors": {
+            "before": 365,
+            "after": 372
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:00.435082+00:00",
+        "observationUtc": "2026-11-29T19:42:00.531081+00:00",
+        "observationIntervalMs": 95.999,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "txSendErrors": {
+            "before": 372,
+            "after": 379
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:01.731068+00:00",
+        "observationUtc": "2026-11-29T19:42:01.835058+00:00",
+        "observationIntervalMs": 103.99,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "txSendErrors": {
+            "before": 379,
+            "after": 382
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:04.834907+00:00",
+        "observationUtc": "2026-11-29T19:42:04.930898+00:00",
+        "observationIntervalMs": 95.991,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSendErrors": {
+            "before": 382,
+            "after": 386
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:12.434822+00:00",
+        "observationUtc": "2026-11-29T19:42:12.530675+00:00",
+        "observationIntervalMs": 95.853,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSourceUnderflow": {
+            "before": 0,
+            "after": 1843
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:12.530675+00:00",
+        "observationUtc": "2026-11-29T19:42:12.634683+00:00",
+        "observationIntervalMs": 104.008,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "txSourceUnderflow": {
+            "before": 1843,
+            "after": 4243
+          }
+        }
+      }
+    ],
+    "sink": [
+      {
+        "previousReportUtc": "2026-11-29T19:41:52.426464+00:00",
+        "observationUtc": "2026-11-29T19:41:52.522213+00:00",
+        "observationIntervalMs": 95.749,
+        "phaseByReportInterval": "before_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 864,
+            "after": 865
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:54.026002+00:00",
+        "observationUtc": "2026-11-29T19:41:54.122016+00:00",
+        "observationIntervalMs": 96.014,
+        "phaseByReportInterval": "before_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 865,
+            "after": 902
+          },
+          "rxFuturePackets": {
+            "before": 76,
+            "after": 90
+          },
+          "rxSequenceResyncs": {
+            "before": 11,
+            "after": 12
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:54.626005+00:00",
+        "observationUtc": "2026-11-29T19:41:54.722136+00:00",
+        "observationIntervalMs": 96.131,
+        "phaseByReportInterval": "boundary_interval_overlaps_stream_edge",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 0,
+            "after": 480
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:55.426125+00:00",
+        "observationUtc": "2026-11-29T19:41:55.522136+00:00",
+        "observationIntervalMs": 96.011,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 480,
+            "after": 2426
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:55.522136+00:00",
+        "observationUtc": "2026-11-29T19:41:55.642159+00:00",
+        "observationIntervalMs": 120.023,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxFuturePackets": {
+            "before": 90,
+            "after": 99
+          },
+          "rxUsbUnderflow": {
+            "before": 2426,
+            "after": 8186
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:55.642159+00:00",
+        "observationUtc": "2026-11-29T19:41:55.746123+00:00",
+        "observationIntervalMs": 103.964,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 902,
+            "after": 940
+          },
+          "rxSequenceResyncs": {
+            "before": 12,
+            "after": 13
+          },
+          "rxUsbUnderflow": {
+            "before": 8186,
+            "after": 8905
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:56.946109+00:00",
+        "observationUtc": "2026-11-29T19:41:57.042111+00:00",
+        "observationIntervalMs": 96.002,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 8905,
+            "after": 10007
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:57.042111+00:00",
+        "observationUtc": "2026-11-29T19:41:57.146105+00:00",
+        "observationIntervalMs": 103.994,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 10007,
+            "after": 14565
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:57.146105+00:00",
+        "observationUtc": "2026-11-29T19:41:57.242138+00:00",
+        "observationIntervalMs": 96.033,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxFuturePackets": {
+            "before": 99,
+            "after": 100
+          },
+          "rxUsbUnderflow": {
+            "before": 14565,
+            "after": 16965
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:57.242138+00:00",
+        "observationUtc": "2026-11-29T19:41:57.346111+00:00",
+        "observationIntervalMs": 103.973,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 16965,
+            "after": 21762
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:57.346111+00:00",
+        "observationUtc": "2026-11-29T19:41:57.442176+00:00",
+        "observationIntervalMs": 96.065,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 940,
+            "after": 1007
+          },
+          "rxFuturePackets": {
+            "before": 100,
+            "after": 106
+          },
+          "rxSequenceResyncs": {
+            "before": 13,
+            "after": 15
+          },
+          "rxUsbUnderflow": {
+            "before": 21762,
+            "after": 24881
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:58.546107+00:00",
+        "observationUtc": "2026-11-29T19:41:58.642145+00:00",
+        "observationIntervalMs": 96.038,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 24881,
+            "after": 28152
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:58.642145+00:00",
+        "observationUtc": "2026-11-29T19:41:58.746105+00:00",
+        "observationIntervalMs": 103.96,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1007,
+            "after": 1040
+          },
+          "rxFuturePackets": {
+            "before": 106,
+            "after": 114
+          },
+          "rxSequenceResyncs": {
+            "before": 15,
+            "after": 16
+          },
+          "rxUsbUnderflow": {
+            "before": 28152,
+            "after": 32472
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:41:58.746105+00:00",
+        "observationUtc": "2026-11-29T19:41:58.842202+00:00",
+        "observationIntervalMs": 96.097,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 32472,
+            "after": 32710
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:00.042142+00:00",
+        "observationUtc": "2026-11-29T19:42:00.146080+00:00",
+        "observationIntervalMs": 103.938,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 32710,
+            "after": 34048
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:00.146080+00:00",
+        "observationUtc": "2026-11-29T19:42:00.242068+00:00",
+        "observationIntervalMs": 95.988,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 34048,
+            "after": 37646
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:00.242068+00:00",
+        "observationUtc": "2026-11-29T19:42:00.346098+00:00",
+        "observationIntervalMs": 104.03,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxFuturePackets": {
+            "before": 114,
+            "after": 115
+          },
+          "rxUsbUnderflow": {
+            "before": 37646,
+            "after": 41006
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:00.346098+00:00",
+        "observationUtc": "2026-11-29T19:42:00.442074+00:00",
+        "observationIntervalMs": 95.976,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 41006,
+            "after": 45565
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:00.442074+00:00",
+        "observationUtc": "2026-11-29T19:42:00.546094+00:00",
+        "observationIntervalMs": 104.02,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1040,
+            "after": 1109
+          },
+          "rxFuturePackets": {
+            "before": 115,
+            "after": 120
+          },
+          "rxSequenceResyncs": {
+            "before": 16,
+            "after": 18
+          },
+          "rxUsbUnderflow": {
+            "before": 45565,
+            "after": 49404
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:01.442067+00:00",
+        "observationUtc": "2026-11-29T19:42:01.546073+00:00",
+        "observationIntervalMs": 104.006,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 49404,
+            "after": 49569
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:01.642059+00:00",
+        "observationUtc": "2026-11-29T19:42:01.746064+00:00",
+        "observationIntervalMs": 104.005,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 49569,
+            "after": 52679
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:01.746064+00:00",
+        "observationUtc": "2026-11-29T19:42:01.842058+00:00",
+        "observationIntervalMs": 95.994,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1109,
+            "after": 1143
+          },
+          "rxFuturePackets": {
+            "before": 120,
+            "after": 127
+          },
+          "rxSequenceResyncs": {
+            "before": 18,
+            "after": 19
+          },
+          "rxUsbUnderflow": {
+            "before": 52679,
+            "after": 56999
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:01.842058+00:00",
+        "observationUtc": "2026-11-29T19:42:01.946056+00:00",
+        "observationIntervalMs": 103.998,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 56999,
+            "after": 57478
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:03.146047+00:00",
+        "observationUtc": "2026-11-29T19:42:03.242047+00:00",
+        "observationIntervalMs": 96.0,
+        "phaseByReportInterval": "within_stream",
+        "counterChanges": {
+          "rxUsbUnderflow": {
+            "before": 57478,
+            "after": 58579
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:04.849899+00:00",
+        "observationUtc": "2026-11-29T19:42:04.953894+00:00",
+        "observationIntervalMs": 103.995,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1143,
+            "after": 1177
+          },
+          "rxFuturePackets": {
+            "before": 127,
+            "after": 135
+          },
+          "rxSequenceResyncs": {
+            "before": 19,
+            "after": 20
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:07.849998+00:00",
+        "observationUtc": "2026-11-29T19:42:07.945866+00:00",
+        "observationIntervalMs": 95.868,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxFuturePackets": {
+            "before": 135,
+            "after": 142
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:07.945866+00:00",
+        "observationUtc": "2026-11-29T19:42:08.049866+00:00",
+        "observationIntervalMs": 104.0,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1177,
+            "after": 1207
+          },
+          "rxFuturePackets": {
+            "before": 142,
+            "after": 144
+          },
+          "rxSequenceResyncs": {
+            "before": 20,
+            "after": 21
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:10.849849+00:00",
+        "observationUtc": "2026-11-29T19:42:10.953844+00:00",
+        "observationIntervalMs": 103.995,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1207,
+            "after": 1211
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:12.449820+00:00",
+        "observationUtc": "2026-11-29T19:42:12.553705+00:00",
+        "observationIntervalMs": 103.885,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1211,
+            "after": 1213
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:13.953665+00:00",
+        "observationUtc": "2026-11-29T19:42:14.049661+00:00",
+        "observationIntervalMs": 95.996,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1213,
+            "after": 1215
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:15.553660+00:00",
+        "observationUtc": "2026-11-29T19:42:15.649673+00:00",
+        "observationIntervalMs": 96.013,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1215,
+            "after": 1218
+          }
+        }
+      },
+      {
+        "previousReportUtc": "2026-11-29T19:42:15.953647+00:00",
+        "observationUtc": "2026-11-29T19:42:16.049655+00:00",
+        "observationIntervalMs": 96.008,
+        "phaseByReportInterval": "after_stream",
+        "counterChanges": {
+          "rxMissingPackets": {
+            "before": 1218,
+            "after": 1219
+          }
+        }
+      }
+    ]
+  },
+  "sourceFirmwareSha256": "3ef635bdff7ce036fa1c9235770cd7252522d44b9ac31e3c9a2bf41f60f9606f",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "usbAudioStreamStartUtc": "2026-11-29T19:41:54.6834288+00:00",
+  "usbAudioStreamStopUtc": "2026-11-29T19:42:04.7271881+00:00",
+  "interpretation": "Preserve the trial's FAIL outcome. Tone analysis and WASAPI host-position continuity are reported independently; the full capture is retained. The tone analyzer's fixed 100 ms startup exclusion does not erase firmware counters.",
+  "measurementLimitations": [
+    "Counter changes are localized only to the interval between adjacent HID reports; observation time is not the exact event time.",
+    "Counter window endpoints are bounded by adjacent 100 ms HID status reports; each boundary age is recorded in the trial receipt.",
+    "Tone presence and WASAPI position continuity do not prove exact PCM sample identity."
+  ]
+}

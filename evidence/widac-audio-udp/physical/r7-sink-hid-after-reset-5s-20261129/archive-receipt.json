@@ -1,0 +1,30 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r7-sink-hid-after-reset-5s-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 4105,
+  "archiveSha256": "c0b2a1383cff53943fa271c2cc27686a8623c2485716b5802288680fb95a6580",
+  "trialOutcome": "PASS",
+  "firmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "files": [
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 28702,
+      "sha256": "9401856952e78d6c1aca37604775bb286f330c5915520bb186c39f0fdc9512bd"
+    },
+    {
+      "name": "sink-summary.json",
+      "sizeBytes": 818,
+      "sha256": "eb9463bc62570e4b06eb3042112151b26b908568b890f98c13bcd2edcba9551e"
+    },
+    {
+      "name": "recovery-receipt.json",
+      "sizeBytes": 1360,
+      "sha256": "53dc813e4de459d2a74f53e96fcb674af8d9024dd224625c332a487918a7a91a"
+    }
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r7-sink-hid-after-reset-5s-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r7-sink-hid-after-reset-5s-20261129.zip"
+}

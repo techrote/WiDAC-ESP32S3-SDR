@@ -1,0 +1,26 @@
+{
+  "schema": "widac-pcm-transient-scan-v1",
+  "evidenceClass": "HOST-ANALYSIS",
+  "sourceWav": "sink-capture.wav",
+  "sourceRawSha256": "e0609f8b1dc3aacbc0403bab8e6090c4644d6fefabacc9f2d4e16a1f4ffa88d0",
+  "sourceWavSha256": "f8308b52f121755bfa940985dfd622b706f882a938ad3a4a7170a10b682de22b",
+  "sampleRate": 48000,
+  "channels": 2,
+  "sampleFormat": "PCM16",
+  "frames": 14401920,
+  "durationSeconds": 300.04,
+  "scan": "Absolute adjacent-sample difference in either channel",
+  "thresholdPcm": 1000,
+  "triggerCount": 1,
+  "events": [
+    {
+      "timeMilliseconds": 20.229,
+      "classification": "expected silence-to-tone onset",
+      "peakAdjacentDelta": 1391,
+      "frameIndex": 971
+    }
+  ],
+  "eventsAfterFirstSecond": 0,
+  "maximumAdjacentDeltaAfter500ms": 599,
+  "interpretation": "No detected large adjacent-sample transient after startup. This tone scan is not an exact missing/duplicated-sample oracle."
+}

@@ -1,0 +1,89 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r11-channel13-r10-rx-tone-300s-20261130",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 48810738,
+  "archiveSha256": "f3a17b9cea470b6c6e366f35f1f6eb030a7ba945f046c14f456849deda921f93",
+  "sourceFirmwareSha256": "d3555362652ca4c0e1af17e0f60c2c356e7b33e74f60b3a3bebda400e3fd8496",
+  "sinkFirmwareSha256": "0395957e782979127604c1c6f75e38df8fc7db94c7a6fc33708a6234bcbf39d9",
+  "trialOutcome": "FAIL",
+  "signalAssessment": "FAIL",
+  "files": [
+    {
+      "name": "source-tone.wav",
+      "sizeBytes": 59520046,
+      "sha256": "73c3b3ef1962eb6ca9b20b1f1cd8369ab39bc3634cf568c879db9f7d7407268e"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 57607726,
+      "sha256": "5db388300fca03d19daa02d9c1b8d4b1ef9ed4c9e8decebb29be69b0459a4278"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 464,
+      "sha256": "f59001903329f2d9cf045516ecb8bce66783cc63edd8e342358214dc40dcf6d9"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3378,
+      "sha256": "dc3346dcbc8cc2002ea0f5c2617186de8e7ac8cdfda34b0c2ea01cbfde975dbc"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 9179,
+      "sha256": "18071715bc71daecc6334d0fcef1f9996b1d79ec56ed0358e427ab984a5ea1d7"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 1764358,
+      "sha256": "b028ac2473d41881dee921cc197a3c4050637c48e21fe16d33480938fbd82017"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 1772635,
+      "sha256": "f7383b693c94387236be5a0cd7eba530ef8f6aa56e758072e349ddb1beb330b8"
+    },
+    {
+      "name": "source-hid.stdout.json",
+      "sizeBytes": 806,
+      "sha256": "93dd992053c0a807891605c7c1cf01f680f363deb6705c4c71cf2928f73cd656"
+    },
+    {
+      "name": "sink-hid.stdout.json",
+      "sizeBytes": 797,
+      "sha256": "fa1128b8b8a9cec0f7e20121d78d829ed479c333a2c5e069f13aa1673fa9d418"
+    },
+    {
+      "name": "player.stdout.json",
+      "sizeBytes": 443,
+      "sha256": "fc02b838ad3b94fecf4e90b6952d98b9275b2ff969cb8bbb262fb7eaa8dde427"
+    },
+    {
+      "name": "capture.stdout.json",
+      "sizeBytes": 3380,
+      "sha256": "febf7b0d4d3a2107d88baf04393eeb3028e43a74e660f2e2f4f53a2fa2171ba1"
+    },
+    {
+      "name": "tone-analysis.json",
+      "sizeBytes": 1694,
+      "sha256": "e3cad6f4e4cc4ba0f2c98f820f4f35563e8a55861075c21f0bb4390f46b76dd0"
+    },
+    {
+      "name": "tone-stream-assessment.json",
+      "sizeBytes": 7563,
+      "sha256": "1c30dd67293bb07e3d84762b5ce438368fa52b4def8809af7b520fcca0f92f14"
+    }
+  ],
+  "releaseAsset": {
+    "name": "r11-channel13-r10-rx-tone-300s-20261130.zip",
+    "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r11-channel13-r10-rx-tone-300s-20261130.zip",
+    "sha256": "f3a17b9cea470b6c6e366f35f1f6eb030a7ba945f046c14f456849deda921f93",
+    "sizeBytes": 48810738
+  }
+}

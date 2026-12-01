@@ -1,0 +1,61 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r4-duplex-10s-20261129",
+  "archive": "r4-duplex-evidence.zip",
+  "archiveSizeBytes": 2314634,
+  "archiveSha256": "a89d1326e563029cae099e41a2252c014fdd2a97befcfc614827b524f5344d4e",
+  "files": [
+    {
+      "name": "source-tone.wav",
+      "sizeBytes": 3840046,
+      "sha256": "ec66f413274bee98ea1bb7a568b1ccbd43f74d6e082ac56522f7590cf7df50f9"
+    },
+    {
+      "name": "sink-capture.wav",
+      "sizeBytes": 1927726,
+      "sha256": "4581376174885efbc0c49b5692678919f13d2e39fd0a4ffaf29b8ea5f9c0b69c"
+    },
+    {
+      "name": "source-generation.json",
+      "sizeBytes": 440,
+      "sha256": "90a84f46e9e93d4ef1d1f9142e4cff67b75d45f637888058c1041dbee948ba8c"
+    },
+    {
+      "name": "source-playing.json",
+      "sizeBytes": 149,
+      "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+    },
+    {
+      "name": "sink-capture.receipt.json",
+      "sizeBytes": 3242,
+      "sha256": "308e559fed8cfc5ce7c55640c1f0b62964042ecaabc45be36307ff296fe10cd6"
+    },
+    {
+      "name": "trial-receipt.json",
+      "sizeBytes": 3745,
+      "sha256": "19cbc869f434040534f6c08118f11a91c55548fdbc1ec8cd5ada3f326cd18675"
+    },
+    {
+      "name": "tone-analysis.json",
+      "sizeBytes": 959,
+      "sha256": "d04cf32d232938873a4bf8a5e77d156c3683c9317d46004721e71b05aca5eef4"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 123785,
+      "sha256": "373d225288e04af23417388750c0f7b6c1d7d46ac918cd013d5b11fe1cc544e5"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 127018,
+      "sha256": "677f888f69fa86ad0de5e8d98dcbee9b3c97be764dc2cde1c6b13be30fbd5797"
+    },
+    {
+      "name": "tone-analysis-windowed-v1.json",
+      "sizeBytes": 1186,
+      "sha256": "85582bb77d3c360ab7b1a9ba8acf3c1459f74e08544cefb888829aada2556833"
+    }
+  ],
+  "originalTrialOutcome": "FAIL",
+  "note": "Tone reanalysis does not change the physical verdict: source ASRC underflow, sink missing/future packets, USB underflow, ring drops and a disabled sequence oracle remain failures or qualification limitations."
+}

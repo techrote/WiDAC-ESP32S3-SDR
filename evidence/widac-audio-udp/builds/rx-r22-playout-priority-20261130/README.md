@@ -1,0 +1,13 @@
+# R22 receiver image
+
+Controlled scheduling experiment from source revision 013ed42cabe5bf30f4262cd176c5581b40406cca. Only receiver and playout task priorities differ from R21: receiver 7 to 6, playout 6 to 7. Buffer sizes, packet format, country code and network tag are unchanged.
+
+- Target: ESP32-S3
+- ESP-IDF: 5.5.6, 880a203ae603d08a94d06aa01e0d6761958e5e9e
+- Toolchain: xtensa-esp-elf-gcc.EXE (crosstool-NG esp-14.2.0_20260121) 14.2.0
+- Country/network profile: GB / R18-CH13
+- Image size: 803024 bytes
+- SHA-256: ad04189aed5bf7fdd2ff6af9021cd1d623fc53df80e8d723e24a90a281deefdd
+- Source tree: e29e2d16467ba6839241f956fd779af702f9ac526a7887551b18244b5cc879e0
+
+The image is for application-only installation at 0x10000; do not write bootloader or partition table for this experiment.

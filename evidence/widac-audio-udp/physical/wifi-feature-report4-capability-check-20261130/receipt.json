@@ -1,0 +1,86 @@
+{
+  "schema": "widac-wifi-feature-report4-physical-check-v1",
+  "outcome": "NOT-RUN",
+  "observedUtc": "2026-11-30T11:24:25.5430599Z",
+  "evidenceClass": "PHYSICAL-WINDOWS-HID",
+  "hostToolSha256": "c466683e620c804507757ca1474f223a611b8e108a46eb194994ed952da8200f",
+  "boardWrites": 0,
+  "eFuseWrites": 0,
+  "physicalDeviceIdentifiersOmitted": true,
+  "interfaces": [
+    {
+      "product": "WiDAC UDP Source status",
+      "manufacturer": "WiDAC S3 Audio",
+      "inputReportLength": 57,
+      "outputReportLength": 9,
+      "featureReportLength": 0,
+      "wifiFeatureReport4Supported": false,
+      "wifiFeatureRole": null,
+      "wifiFeatureProbeErrorType": "FeatureReportTooShort",
+      "wifiFeatureProbeHResult": null,
+      "serialOmitted": true,
+      "devicePathOmitted": true
+    },
+    {
+      "product": "WiDAC UDP Sink status",
+      "manufacturer": "WiDAC S3 Audio",
+      "inputReportLength": 57,
+      "outputReportLength": 9,
+      "featureReportLength": 57,
+      "wifiFeatureReport4Supported": false,
+      "wifiFeatureRole": null,
+      "wifiFeatureProbeErrorType": "IOException",
+      "wifiFeatureProbeHResult": "0x80131620",
+      "serialOmitted": true,
+      "devicePathOmitted": true
+    },
+    {
+      "product": "WiDAC UDP Sink status",
+      "manufacturer": "WiDAC S3 Audio",
+      "inputReportLength": 57,
+      "outputReportLength": 9,
+      "featureReportLength": 0,
+      "wifiFeatureReport4Supported": false,
+      "wifiFeatureRole": null,
+      "wifiFeatureProbeErrorType": "FeatureReportTooShort",
+      "wifiFeatureProbeHResult": null,
+      "serialOmitted": true,
+      "devicePathOmitted": true
+    }
+  ],
+  "featureProbe": {
+    "outcome": "NOT-RUN",
+    "reason": "No requested role interface returned a valid Wi-Fi diagnostics Feature report ID 4.",
+    "productContains": "Sink",
+    "matchingInterfaceCount": 2,
+    "featureCandidateCount": 0,
+    "descriptorCandidateCount": 1,
+    "report4ProbeResults": [
+      {
+        "index": 1,
+        "featureReportLength": 57,
+        "supported": false,
+        "errorType": "IOException",
+        "errorHResult": "0x80131620"
+      }
+    ],
+    "pnpInstanceIdSupplied": false,
+    "pnpInstanceIdOmitted": true,
+    "interfaces": [
+      {
+        "index": 0,
+        "product": "WiDAC UDP Sink status",
+        "featureReportLength": 0,
+        "pathOmitted": true
+      },
+      {
+        "index": 1,
+        "product": "WiDAC UDP Sink status",
+        "featureReportLength": 57,
+        "pathOmitted": true
+      }
+    ]
+  },
+  "probeExitCode": 3,
+  "interpretation": "Current installed apps expose the legacy Feature report length but do not return a valid Wi-Fi/socket Feature report ID 4. The status Feature report ID 3 remains independently readable. Updated TX and RX firmware with report ID 4 must be installed before source/sink Wi-Fi correlation can run."
+}

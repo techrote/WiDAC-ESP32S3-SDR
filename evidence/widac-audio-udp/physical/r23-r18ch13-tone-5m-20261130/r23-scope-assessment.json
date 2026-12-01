@@ -1,0 +1,84 @@
+{
+  "schema": "widac-trial-scope-assessment-v1",
+  "evidenceId": "r23-r18ch13-tone-5m-20261130",
+  "evidenceClass": "DERIVED-HOST-AND-FIRMWARE-ASSESSMENT",
+  "trialDisposition": "FAIL",
+  "strictScope": "The host trial returns FAIL because the optional Source Wi-Fi HID Feature report 4 probe had one GET_FEATURE read error. This result is retained; it is not reclassified as a transport PASS.",
+  "diagnosticProbe": {
+    "sourceWifiJoinLeaveSocketErrorDeltas": {
+      "join": 0,
+      "leave": 0,
+      "socketErrors": 0
+    },
+    "sourceReport4ReadErrors": 1,
+    "sinkReport4Reads": 618,
+    "peerCorrelation": "PASS",
+    "sourceStatusInterfaceOutcome": "PASS",
+    "sinkWifiFeatureOutcome": "PASS",
+    "sourceWifiFeatureOutcome": "FAIL",
+    "sourceMalformedReports": 0,
+    "sourceReport4Reads": 608,
+    "sinkWifiJoinLeaveSocketErrorDeltas": {
+      "join": 0,
+      "leave": 0,
+      "socketErrors": 0
+    },
+    "sinkReport4ReadErrors": 0
+  },
+  "audioStream": {
+    "sinkActiveWindow": {
+      "rxFrameDiscontinuities": 0,
+      "rxDuplicatePackets": 0,
+      "rxFuturePackets": 0,
+      "rxStalePackets": 0,
+      "rxSequenceResyncs": 0,
+      "rxDatagrams": 59984,
+      "rxBadDatagrams": 0,
+      "rxAccepted": 59984,
+      "rxMissingPackets": 0,
+      "rxUsbUnderflow": 0,
+      "rxRingDropped": 0,
+      "rxSessionResets": 0
+    },
+    "attenuated20msWindows": 0,
+    "startupUnderflow": {
+      "disposition": "ACCEPTED-STARTUP-RESET-SILENCE",
+      "fullWindowFrames": 480,
+      "steadyStateFrames": 0,
+      "prefillWaitFrames": 0,
+      "hardUnderflowFrames": 0,
+      "sessionResetSilenceFrames": 480,
+      "sessionResetSilenceEvents": 1,
+      "prefillWaitEvents": 0,
+      "targetFrames": 960,
+      "prefillAllowanceFrames": 960,
+      "resetSilenceAllowanceFrames": 480,
+      "countersConsistent": true,
+      "resetSilenceAtStart": true
+    },
+    "attenuated250msWindows": 0,
+    "capturedFrames": 14401920,
+    "hostContinuityFailures": [],
+    "hostContinuity": true,
+    "sourceActiveWindow": {
+      "txUsbFrames": 14394384,
+      "txRingDropped": 0,
+      "txSourceUnderflow": 0,
+      "txDatagrams": 59980,
+      "txSendErrors": 0,
+      "txSendWouldBlock": 0,
+      "txSendNoBuffer": 0,
+      "txSendOtherErrors": 0,
+      "txPeerJoinEvents": 0,
+      "txPeerLeaveEvents": 0
+    },
+    "toneOutcome": "PASS",
+    "sourceCountersClean": true
+  },
+  "interpretation": "Audio-scope evidence passes for this five-minute observation: captured 997 Hz tone is undiminished, WASAPI positions are continuous, source and sink active-window counters are clean except one startup reset-silence callback accepted by the declared policy, and Wi-Fi peer/tuple correlation passes. The sole reported trial failure is one Source HID GET_FEATURE report-4 read error. This points to a diagnostic control-transfer sample failure; it does not establish an RF or audio packet failure. Repeated measurements are required.",
+  "limitations": [
+    "Successful HID control reports do not prove all Wi-Fi packets were delivered.",
+    "The 100 ms firmware counters localize events only to adjacent status samples.",
+    "The sequence oracle was not enabled; exact source-sample identity remains INCONCLUSIVE."
+  ]
+}

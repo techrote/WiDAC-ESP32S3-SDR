@@ -1,0 +1,50 @@
+{
+  "schema": "widac-shared-tone-analysis-v2",
+  "evidenceClass": "HOST-ANALYSIS",
+  "outcome": "PASS",
+  "input": "sink-capture.wav",
+  "inputSha256": "d7c6824575356af1eb3b9494b828256de18b83f052a474525d800a8954c0babb",
+  "encoding": "IEEE_FLOAT32",
+  "bitsPerSample": 32,
+  "sampleRate": 48000,
+  "channels": 2,
+  "capturedFrames": 480480,
+  "analyzedFrames": 475680,
+  "skippedFrames": 4800,
+  "durationSeconds": 10.01,
+  "frequencyHz": 997.0,
+  "channelsAnalysis": [
+    {
+      "channel": 1,
+      "outcome": "PASS",
+      "toneRmsNormalized": 0.07041685555074806,
+      "totalRmsNormalized": 0.07059093643532768,
+      "toneToTotalRmsRatio": 0.9975339485014608,
+      "medianEstimatedFrequencyHz": 997.0,
+      "minimumToneRmsNormalized": 0.07015952779142967,
+      "median20msRmsNormalized": 0.07059332212799212,
+      "minimum20msRmsNormalized": 0.07043596227208145,
+      "attenuated20msWindows": 0,
+      "peakNormalized": 0.0999755859375,
+      "clippingSamples": 0
+    },
+    {
+      "channel": 2,
+      "outcome": "PASS",
+      "toneRmsNormalized": 0.07041685555074806,
+      "totalRmsNormalized": 0.07059093643532768,
+      "toneToTotalRmsRatio": 0.9975339485014608,
+      "medianEstimatedFrequencyHz": 997.0,
+      "minimumToneRmsNormalized": 0.07015952779142967,
+      "median20msRmsNormalized": 0.07059332212799212,
+      "minimum20msRmsNormalized": 0.07043596227208145,
+      "attenuated20msWindows": 0,
+      "peakNormalized": 0.0999755859375,
+      "clippingSamples": 0
+    }
+  ],
+  "leftRightCorrelation": 1.0,
+  "peakNormalized": 0.0999755859375,
+  "clippingSamples": 0,
+  "criteria": "For each channel after fixed startup exclusion: requested-tone projection RMS >= 50/32768 full scale, tone-to-total RMS >= 0.8, no 20 ms RMS window below 92% of that channel's median, no clipped samples, and median estimated tone within 1.5 Hz. For this identical-stereo diagnostic, left/right correlation must be >= 0.95. This is not a continuity or sample-identity oracle."
+}

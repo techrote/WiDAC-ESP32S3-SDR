@@ -1,0 +1,32 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r8-install-source-channel1-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 1768,
+  "archiveSha256": "53d00ac2b5af30fd2bc008b7e4fd30cfcade903669c0598dc35e2009036970fd",
+  "trialOutcome": "PASS",
+  "postInstallEnumeration": "INCONCLUSIVE",
+  "sourceFirmwareSha256": "3ef635bdff7ce036fa1c9235770cd7252522d44b9ac31e3c9a2bf41f60f9606f",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "files": [
+    {
+      "name": "firmware-build-receipt.json",
+      "sizeBytes": 823,
+      "sha256": "18d6b030837eef29fe1016403f6eaed167a02ffef42cef44c0f4894bada54a02"
+    },
+    {
+      "name": "install-receipt.json",
+      "sizeBytes": 746,
+      "sha256": "122ae4853db87cf08238376b0ceabdf8f47864f20a052bdf42ba954d5a6ee19d"
+    },
+    {
+      "name": "post-install-observation.txt",
+      "sizeBytes": 729,
+      "sha256": "bad2260905b3d713d041cada4f8d558a8937851c9b46d845d40014aee0c89542"
+    }
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r8-install-source-channel1-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r8-install-source-channel1-20261129.zip"
+}

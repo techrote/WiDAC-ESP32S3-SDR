@@ -1,0 +1,7 @@
+Blankie channel-6 installation and boot observation, 2026-11-29.
+
+The owner identified COM22 as Blankie while it was in ESP32-S3 ROM download mode. Its Source audio endpoint was absent and Sharpie's WiDAC UDP Sink remained enumerated. The app-only installer read the S3 and flash identity, detected 4 MiB XMC flash, wrote the 792,944-byte channel-6 application at 0x10000, and verified the read-back SHA-256 against the build receipt. The installed image hash is a434d7632d9a5931004044b1cefa6ce775eb3023d1d3423aee5bce2f2074c988.
+
+The installer RTS reset left Blankie in ROM mode. After the owner tapped RESET with BOOT released, the ROM COM22 port disappeared and the Source stereo render/capture endpoints returned. Sharpie's WiDAC UDP Sink endpoints remained present. The subsequent Windows trial runner verified Source and Sink role association through PnP and HID.
+
+No bootloader, partition table or eFuse was written. Private chip identifiers and endpoint IDs are omitted.

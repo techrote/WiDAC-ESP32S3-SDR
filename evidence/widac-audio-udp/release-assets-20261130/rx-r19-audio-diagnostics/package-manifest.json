@@ -1,0 +1,20 @@
+{
+  "schema": "widac-firmware-app-package-v1",
+  "role": "rx",
+  "profile": "R19-CH13-DIAG",
+  "sourceRevision": "13335d44a47cb77a653282908175fc414c1921b7",
+  "sourceTreeSha256": "0b14670fbd3289d18e2fe9301f0836b8a8921a11884cdd66f03361a435cad12a",
+  "idfRevision": "880a203ae603d08a94d06aa01e0d6761958e5e9e",
+  "idfVersion": "5.5.6",
+  "toolchain": "xtensa-esp-elf-gcc.EXE (crosstool-NG esp-14.2.0_20260121) 14.2.0",
+  "networkTag": "R19-CH13-DIAG",
+  "wifiCountryCode": "GB",
+  "imageName": "widac_udp_audio.bin",
+  "imageSizeBytes": 802240,
+  "imageSha256": "751ce1bab897781dd4b073e81f25e3c0e0f0d846be00f4442894a4f29f933738",
+  "imageInfoValidation": "PASS",
+  "writeScope": "application-only at 0x10000",
+  "bootloaderIncluded": false,
+  "partitionTableIncluded": false,
+  "eFuseWrites": false
+}

@@ -1,0 +1,51 @@
+{
+  "schema": "widac-physical-archive-receipt-v1",
+  "evidenceId": "r7-idle-pair-after-source-reset-60s-20261129",
+  "archive": "trial-evidence.zip",
+  "archiveSizeBytes": 39616,
+  "archiveSha256": "2fa8f59138e757c306beb87d828411eb72056e68bf2c7e33cd88c9544c4ec3ed",
+  "trialOutcome": "FAIL",
+  "sourceFirmwareSha256": "7e9e7972c6ad16c65246626cebf4182a22304b4a9ec0a74a3cef4aeaa66dfaa8",
+  "sinkFirmwareSha256": "75f219aa982b13051b26a5d35bebc5f01d358208aa5722654437cf9b728e7455",
+  "files": [
+    {
+      "name": "paired-idle-receipt.json",
+      "sizeBytes": 2538,
+      "sha256": "d8998c66a20b3da9f9881ec745fda2367e73cf66e4e48e1de7ba918d98edc1ce"
+    },
+    {
+      "name": "sink-hid.jsonl",
+      "sizeBytes": 344787,
+      "sha256": "1b6ee72d1102c9776d870836fd9b17de37eb3107a16f7f10166c443ef49cbe07"
+    },
+    {
+      "name": "sink-summary.json",
+      "sizeBytes": 798,
+      "sha256": "d71a7ff75a9cca745c439484dd1a3c1efa4f67bf69a3b0af8c13f7d3016e3500"
+    },
+    {
+      "name": "sink.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "source-hid.jsonl",
+      "sizeBytes": 332323,
+      "sha256": "aec8ea561d5f154feab3eb8e50ff987c2bdbcc7fb1ab6bce6d272c55fe323d8d"
+    },
+    {
+      "name": "source-summary.json",
+      "sizeBytes": 799,
+      "sha256": "024faa7335392264144366e6528f0661b976895ab6efde7050ca0463d76f0efd"
+    },
+    {
+      "name": "source.stderr.txt",
+      "sizeBytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "releaseTag": "widac-audio-udp-r7-physical-20261129",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/tag/untagged-56262670833693cc8bbb",
+  "releaseAssetName": "r7-idle-pair-after-source-reset-60s-20261129.zip",
+  "releaseAssetUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-56262670833693cc8bbb/r7-idle-pair-after-source-reset-60s-20261129.zip"
+}
