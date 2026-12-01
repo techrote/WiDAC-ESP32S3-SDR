@@ -26,5 +26,5 @@
   "physicalQualification": "NOT-RUN",
   "correctedImageInstalled": false,
   "initialMisconfiguredImageSha256": "115c33f8fe08e962c5efc47031f7cfa433760733b966fbdcc78bf235a8e593ac",
-  "initialAttemptAssessment": "../../physical/r27-install-sharpie-no-uac-mic-prefill-20261201/initial-attempt-assessment.json"
+  "initialAttemptAssessment": "../../physical/r27-install-sharpie-no-uac-prefill-20261201/initial-attempt-assessment.json"
 }
