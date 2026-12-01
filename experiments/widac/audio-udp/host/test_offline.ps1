@@ -596,6 +596,9 @@ if ($hidChecks.outcome -ne 'PASS' -or ($hidChecks.acceptedVersions -join ',') -n
     !$hidChecks.wifiDiagnosticsFeatureFieldsChecked -or !$hidChecks.wifiIdentifierPseudonymizationChecked -or
     !$hidChecks.wifiFeatureReport4CapabilityChecked -or !$hidChecks.wifiFeatureOutcomeGatingChecked -or
     !$hidChecks.audioDiagnosticsFeatureFieldsChecked -or !$hidChecks.audioStartupClassificationFeatureFieldsChecked -or
+    !$hidChecks.usbTransportDiagnosticsFeatureFieldsChecked -or
+    !$hidChecks.usbTransportDiagnosticsOutcomeClassificationChecked -or
+    !$hidChecks.usbTransportDiagnosticsCounterWraparoundChecked -or
     !$hidChecks.timestampedCounterWindowWraparoundChecked -or !$hidChecks.missingCounterWindowBoundaryInconclusive -or
     !$hidChecks.statusSequenceGapInWindowInconclusive) {
     throw 'HID status and versioned audio-startup Feature report parsing self-check failed.'
@@ -614,6 +617,11 @@ if ($LASTEXITCODE -ne 0) { throw 'The HID report descriptor regression test fail
     hardwareAccessed = $false
     hidReportDescriptorChecked = $true
     r25GenerationTelemetryChecked = $true
+    r26UsbTransportDiagnostics = @{
+        featureFieldsChecked = $hidChecks.usbTransportDiagnosticsFeatureFieldsChecked
+        outcomeClassificationChecked = $hidChecks.usbTransportDiagnosticsOutcomeClassificationChecked
+        counterWraparoundChecked = $hidChecks.usbTransportDiagnosticsCounterWraparoundChecked
+    }
     checks = @('app-only installer, paired idle capture, both lifecycle series, startup qualification policy and physical trial PowerShell syntax', 'trial runner waits for a pre-Start Sink report-6 sample; the offline handshake test reads a flushed row while its FileShare.Read writer remains open, verifies report-version/role selection, and preserves a missing sample as inconclusive', 'startup-only WASAPI discontinuity allowance rejects later, repeated and position-gapped events', 'ASRC prefill and reset-silence counters are reconciled against their timestamped HID counter window; ambiguous boundaries remain inconclusive with a provisional 20 ms guard', 'R24 v3 startup telemetry requires an active, primed first-read sample, preserves trim/correction fields, rejects below-target occupancy and marks missing evidence inconclusive', 'R25 v4 accepts a modulo-16384 generation advance of one or more activations, reports the actual delta, rejects stale or changing tokens, handles wraparound, and independently rejects first-read occupancy below 960 frames', 'first 30 ms is measured as three 10 ms captured time slices; the exception permits only one exactly zero first slice followed by current tone, and rejects two silent slices', 'stale prior-session tone, nonzero near-silence, failed steady audio, and later dropouts are rejected even when startup allowance is enabled', 'source/sink Wi-Fi identity and UDP tuple correlation PASS/FAIL/INCONCLUSIVE cases', 'sequence generator/oracle', 'frequency-tracking windowed tone analyzer', 'combined source/sink ASRC correction and PCM tone-frequency analyzer', 'wrong-frequency rejection', 'slow clock-rate drift acceptance', 'slow ±1 Hz sweep tracking', 'startup exclusion receipt', 'silence rejection', '5ms gap rejection and timestamped attenuation interval', 'WASAPI capture self-check', 'shared float/PCM16 tone analysis, silence and wrong-frequency rejection', 'HID status framing, versioned feature reports, and strict missing/timeout/gap verdicts', 'HID timestamped timeout and recovery event records', 'USB/HID and Wi-Fi socket Feature report parsers plus unique-capability selection', 'PnP instance matching selects the HID interface associated with the selected audio endpoint', 'timestamped in-window firmware counter deltas with wraparound', 'missing counter-window boundaries are inconclusive', 'HID report gaps inside the counter window are inconclusive')
     preStartFeatureHandshakeChecked = $true
     sequenceFrames = $sequence.result.validSequenceFrames
