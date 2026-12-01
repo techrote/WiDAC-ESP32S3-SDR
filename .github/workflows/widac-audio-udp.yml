@@ -114,7 +114,7 @@ jobs:
           PY
           profile_build="$RUNNER_TEMP/widac-r27-profile-check"
           profile_sdkconfig="$profile_build/sdkconfig"
-          profile_defaults="$PROJECT/sdkconfig.defaults;$PROJECT/profiles/r27-no-uac-mic-prefill/sdkconfig.defaults"
+          profile_defaults="$GITHUB_WORKSPACE/$PROJECT/sdkconfig.defaults;$GITHUB_WORKSPACE/$PROJECT/profiles/r27-no-uac-mic-prefill/sdkconfig.defaults"
           idf.py -C "$PROJECT" -B "$profile_build" \
             -D IDF_TARGET=esp32s3 -D SDKCONFIG="$profile_sdkconfig" \
             -D SDKCONFIG_DEFAULTS="$profile_defaults" -D WIDAC_ROLE=rx \
