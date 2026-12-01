@@ -1,0 +1,16 @@
+{
+  "schema": "widac-audio-udp-release-artifact-v1",
+  "role": "rx",
+  "profile": "R18-CH13",
+  "sourceRevision": "bdc495fc90081b0e04c1b9a1df8cd9b95f8cf4ff",
+  "imageSizeBytes": 803856,
+  "imageSha256": "a379ef5a85547c00a3e03b20e88e8a7e9d39d2cde38dd976f4c64ad53c1944f9",
+  "descriptorSizeBytes": 71,
+  "descriptorSha256": "d2d0c23ed478380cd7b3bf97411c8402cfdec91a82f26a8d2ecd56b2b7272acc",
+  "bundle": "widac-r26-rx-channel13-20261201-app-only.zip",
+  "bundleSizeBytes": 524794,
+  "bundleSha256": "cbde6a7775eb23973dccd7c196e7f03f1eec3e479a1038480b1d929151d13ec0",
+  "releaseUrl": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-c8ed292353fa67c827a3/widac-r26-rx-channel13-20261201-app-only.zip",
+  "releaseIsDraft": true,
+  "installation": "pending"
+}
