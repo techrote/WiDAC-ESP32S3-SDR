@@ -7,7 +7,7 @@ using NAudio.Wave;
 
 static int Usage()
 {
-    Console.Error.WriteLine("WiDACHost --list | --hid-list | --hid-self-check | --hid-capture --product-contains TEXT --seconds N --output PATH | --hid-feature-probe --product-contains TEXT --seconds N --interval-ms N --output PATH [--pnp-instance-id ID] [--pseudonym-salt 64_HEX] [--audio-diagnostics] [--usb-transport-diagnostics] | --hid-window --log PATH --start-utc ISO8601 --end-utc ISO8601 | --generate --wav PATH --seconds N [--first-sequence N] | --generate-tone --wav PATH --seconds N [--frequency Hz] [--frequency-end Hz] [--amplitude 0..0.5] | --analyze-tone --wav PATH [--frequency Hz] [--window-ms N] [--skip-seconds N] | --play --device-id ID --wav PATH --ready-file PATH [--buffer-ms N]");
+    Console.Error.WriteLine("WiDACHost --list | --hid-list | --hid-self-check | --hid-capture --product-contains TEXT --seconds N --output PATH | --hid-feature-probe --product-contains TEXT --seconds N --interval-ms N --output PATH [--pnp-instance-id ID] [--pseudonym-salt 64_HEX] [--audio-diagnostics] [--usb-transport-diagnostics] [--underflow-trace] | --hid-window --log PATH --start-utc ISO8601 --end-utc ISO8601 | --generate --wav PATH --seconds N [--first-sequence N] | --generate-tone --wav PATH --seconds N [--frequency Hz] [--frequency-end Hz] [--amplitude 0..0.5] | --analyze-tone --wav PATH [--frequency Hz] [--window-ms N] [--skip-seconds N] | --play --device-id ID --wav PATH --ready-file PATH [--buffer-ms N]");
     return 2;
 }
 
@@ -633,7 +633,7 @@ if (cliArgs.Contains("--hid-feature-probe"))
         !int.TryParse(Option("--interval-ms"), out var intervalMilliseconds)) return Usage();
     return HidDiagnostics.ProbeFeature(productContains, seconds, intervalMilliseconds, outputPath,
         pnpInstanceId, pseudonymSalt, cliArgs.Contains("--audio-diagnostics"),
-        cliArgs.Contains("--usb-transport-diagnostics"));
+        cliArgs.Contains("--usb-transport-diagnostics"), cliArgs.Contains("--underflow-trace"));
 }
 
 if (cliArgs.Contains("--hid-window"))

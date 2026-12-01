@@ -45,6 +45,15 @@ jobs:
           -o "$RUNNER_TEMP/widac-transient-trace-test"
       - name: Exercise PCM transient capture boundaries and bounded event storage
         run: "$RUNNER_TEMP/widac-transient-trace-test"
+      - name: Build HID underflow trace codec tests with ASan and UBSan
+        run: >-
+          gcc -std=c11 -O2 -Wall -Wextra -Werror
+          -fsanitize=address,undefined
+          experiments/widac/audio-udp/protocol/widac_underflow_trace.c
+          experiments/widac/audio-udp/protocol/test_underflow_trace.c
+          -o "$RUNNER_TEMP/widac-underflow-trace-test"
+      - name: Exercise HID underflow trace packing, saturation and uptime conversion
+        run: "$RUNNER_TEMP/widac-underflow-trace-test"
 
   python-evidence-tools:
     runs-on: ubuntu-latest

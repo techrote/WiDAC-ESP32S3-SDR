@@ -25,6 +25,7 @@
 
 #include "widac_frame_ring.h"
 #include "widac_jitter.h"
+#include "widac_underflow_trace.h"
 #include "widac_wire.h"
 
 #ifndef WIDAC_ROLE_TX
@@ -49,6 +50,9 @@
 #define WIDAC_STATUS_VERSION 2u
 #define WIDAC_HID_DIAGNOSTICS_VERSION 1u
 #define WIDAC_WIFI_DIAGNOSTICS_VERSION 1u
+
+_Static_assert(WIDAC_UNDERFLOW_TRACE_PAYLOAD_BYTES == WIDAC_REPORT_BYTES,
+               "WiDAC underflow trace Feature payload size");
 #define WIDAC_WIFI_DIAGNOSTICS_SAMPLE_MS 1000u
 
 extern void widac_tinyusb_hid_in_diag_snapshot(uint32_t *dcd_complete_count,
@@ -243,6 +247,8 @@ static widac_asrc_t s_rx_asrc;
 static widac_jitter_t s_jitter;
 static portMUX_TYPE s_jitter_lock = portMUX_INITIALIZER_UNLOCKED;
 #if !WIDAC_ROLE_TX
+static portMUX_TYPE s_rx_last_accepted_packet_time_lock = portMUX_INITIALIZER_UNLOCKED;
+static uint64_t s_rx_last_accepted_packet_time_us;
 static portMUX_TYPE s_rx_ring_lock = portMUX_INITIALIZER_UNLOCKED;
 #endif
 static _Atomic bool s_wifi_connected;
@@ -316,6 +322,13 @@ static _Atomic uint32_t s_rx_ring_min_frames = UINT32_MAX;
 static _Atomic uint32_t s_rx_ring_max_frames;
 static _Atomic uint32_t s_rx_jitter_min_packets = UINT32_MAX;
 static _Atomic uint32_t s_rx_jitter_max_packets;
+static portMUX_TYPE s_rx_underflow_trace_lock = portMUX_INITIALIZER_UNLOCKED;
+static widac_underflow_trace_event_t s_rx_underflow_trace[WIDAC_UNDERFLOW_TRACE_CAPACITY];
+static uint32_t s_rx_underflow_trace_total_events;
+static uint32_t s_rx_underflow_trace_overwritten_events;
+static uint8_t s_rx_underflow_trace_next;
+static uint8_t s_rx_underflow_trace_count;
+static _Atomic uint8_t s_rx_last_playout_result;
 #endif
 #if WIDAC_ROLE_TX
 static _Atomic uint32_t s_last_tx_callback_ms;
@@ -368,13 +381,15 @@ static void record_rx_callback(uint32_t started_us, uint32_t frames,
                                uint32_t available_frames, uint32_t missing_frames,
                                uint32_t reason)
 {
-    const uint32_t now_us = (uint32_t)esp_timer_get_time();
+    const uint64_t now_us64 = (uint64_t)esp_timer_get_time();
+    const uint32_t now_us = (uint32_t)now_us64;
     const uint32_t duration_us = now_us - started_us;
     atomic_store_explicit(&s_rx_callback_last_us, duration_us, memory_order_relaxed);
     update_max_counter(&s_rx_callback_max_us, duration_us);
     if (missing_frames != 0) {
         atomic_fetch_add_explicit(&s_rx_underflow_event_count, 1, memory_order_relaxed);
-        atomic_store_explicit(&s_rx_last_underflow_uptime_ms, now_us / 1000u,
+        atomic_store_explicit(&s_rx_last_underflow_uptime_ms,
+                              widac_underflow_trace_ms32_from_us(now_us64),
                               memory_order_relaxed);
         atomic_store_explicit(&s_rx_last_underflow_available_frames, available_frames,
                               memory_order_relaxed);
@@ -400,6 +415,58 @@ static void record_rx_underflow_class(bool prefill_wait, uint32_t missing_frames
         atomic_store_explicit(&s_rx_hard_underflow_last_uptime_ms, now_ms,
                               memory_order_relaxed);
     }
+}
+
+static void record_rx_hard_underflow_trace(uint32_t missing_frames,
+                                           uint32_t available_frames,
+                                           uint32_t callback_frames,
+                                           uint32_t ring_read_index,
+                                           uint32_t ring_write_index,
+                                           uint64_t asrc_phase_q16,
+                                           int32_t asrc_correction_ppm)
+{
+    widac_underflow_trace_event_t event = {0};
+    portENTER_CRITICAL(&s_rx_last_accepted_packet_time_lock);
+    const uint64_t last_accepted_packet_time_us = s_rx_last_accepted_packet_time_us;
+    portEXIT_CRITICAL(&s_rx_last_accepted_packet_time_lock);
+    const uint64_t now_us64 = (uint64_t)esp_timer_get_time();
+    const uint64_t packet_age_us64 = last_accepted_packet_time_us == 0 ||
+        now_us64 < last_accepted_packet_time_us
+        ? UINT64_MAX : now_us64 - last_accepted_packet_time_us;
+    const uint32_t packet_age_us = packet_age_us64 > UINT32_MAX
+        ? UINT32_MAX : (uint32_t)packet_age_us64;
+    event.uptime_ms = widac_underflow_trace_ms32_from_us(now_us64);
+    event.missing_frames = missing_frames;
+    event.available_frames = available_frames;
+    event.callback_frames = callback_frames;
+    event.ring_read_index = ring_read_index & (WIDAC_FRAME_RING_CAPACITY - 1u);
+    event.ring_write_index = ring_write_index & (WIDAC_FRAME_RING_CAPACITY - 1u);
+    event.asrc_phase_q16 = (uint16_t)(asrc_phase_q16 & UINT64_C(0xFFFF));
+    event.asrc_correction_ppm = asrc_correction_ppm;
+    event.packet_age_us = packet_age_us;
+    event.last_playout_result = atomic_load_explicit(&s_rx_last_playout_result,
+                                                      memory_order_relaxed);
+
+    /* Do not nest the jitter and ring locks. The callback captured the ring/ASRC
+     * state while holding the ring lock; this is a later, independently locked
+     * jitter snapshot with the event timestamp bounding the small separation. */
+    portENTER_CRITICAL(&s_jitter_lock);
+    event.jitter_queued = s_jitter.queued;
+    const uint32_t expected_sequence = s_jitter.expected_sequence;
+    portEXIT_CRITICAL(&s_jitter_lock);
+    event.expected_sequence = expected_sequence;
+
+    portENTER_CRITICAL(&s_rx_underflow_trace_lock);
+    if (s_rx_underflow_trace_count == WIDAC_UNDERFLOW_TRACE_CAPACITY) {
+        s_rx_underflow_trace_overwritten_events++;
+    } else {
+        s_rx_underflow_trace_count++;
+    }
+    s_rx_underflow_trace[s_rx_underflow_trace_next] = event;
+    s_rx_underflow_trace_next = (uint8_t)((s_rx_underflow_trace_next + 1u) %
+                                           WIDAC_UNDERFLOW_TRACE_CAPACITY);
+    s_rx_underflow_trace_total_events++;
+    portEXIT_CRITICAL(&s_rx_underflow_trace_lock);
 }
 
 static void record_rx_session_reset_silence(uint32_t missing_frames)
@@ -506,6 +573,10 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     uint32_t underflow = 0;
     uint32_t available_frames;
     uint32_t remaining_frames;
+    uint32_t underflow_ring_read_index = 0;
+    uint32_t underflow_ring_write_index = 0;
+    uint64_t underflow_asrc_phase_q16 = 0;
+    int32_t underflow_asrc_correction_ppm = 0;
     uint32_t stream_prefill_trimmed_frames = 0;
     bool stream_generation_changed = false;
     if (stream_generation != atomic_load_explicit(&s_rx_asrc_stream_generation,
@@ -529,6 +600,16 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     const uint32_t delivered = widac_frame_ring_read_asrc(&s_rx_ring, &s_rx_asrc,
         (int16_t *)buffer, frames, WIDAC_RX_ASRC_TARGET_FRAMES, &underflow);
     remaining_frames = widac_frame_ring_used(&s_rx_ring);
+    if (underflow != 0 && !waiting_for_asrc_prefill) {
+        /* Capture the consumer/ring state in its owning critical section. Jitter
+         * state is sampled later, after this lock is released. */
+        underflow_ring_read_index = atomic_load_explicit(&s_rx_ring.read_frame,
+                                                          memory_order_relaxed);
+        underflow_ring_write_index = atomic_load_explicit(&s_rx_ring.write_frame,
+                                                           memory_order_relaxed);
+        underflow_asrc_phase_q16 = s_rx_asrc.phase_q16;
+        underflow_asrc_correction_ppm = s_rx_asrc.correction_ppm;
+    }
     if (stream_generation_changed) {
         add_counter(&s_rx_stream_prefill_trimmed_frames, stream_prefill_trimmed_frames);
         atomic_store_explicit(&s_rx_stream_start_available_frames, available_frames,
@@ -545,6 +626,11 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     }
     record_rx_callback(callback_started_us, frames, available_frames, underflow,
                        underflow != 0 ? (waiting_for_asrc_prefill ? 3u : 1u) : 0u);
+    if (underflow != 0 && !waiting_for_asrc_prefill) {
+        record_rx_hard_underflow_trace(underflow, available_frames, frames,
+            underflow_ring_read_index, underflow_ring_write_index,
+            underflow_asrc_phase_q16, underflow_asrc_correction_ppm);
+    }
     *bytes_read = length;
     if (invalid != 0 || delivered < frames) {
         /* Preserve the complete callback format; any unaligned tail is silence. */
@@ -961,7 +1047,8 @@ static void receiver_task(void *context)
             }
             continue;
         }
-        const uint32_t received_at_us = (uint32_t)esp_timer_get_time();
+        const uint64_t received_at_us64 = (uint64_t)esp_timer_get_time();
+        const uint32_t received_at_us = (uint32_t)received_at_us64;
         const uint32_t previous_packet_us = atomic_exchange_explicit(
             &s_rx_last_packet_time_us, received_at_us, memory_order_relaxed);
         if (previous_packet_us != 0) {
@@ -970,7 +1057,8 @@ static void receiver_task(void *context)
                                   memory_order_relaxed);
             update_max_counter(&s_rx_packet_max_interarrival_us, interarrival_us);
         }
-        const uint32_t received_at_ms = received_at_us / 1000u;
+        const uint32_t received_at_ms =
+            (uint32_t)(received_at_us64 / UINT64_C(1000));
         atomic_store_explicit(&s_last_udp_event_ms, received_at_ms, memory_order_relaxed);
         atomic_store_explicit(&s_udp_peer_ipv4, ntohl(peer.sin_addr.s_addr), memory_order_relaxed);
         atomic_store_explicit(&s_udp_peer_port, ntohs(peer.sin_port), memory_order_relaxed);
@@ -989,6 +1077,9 @@ static void receiver_task(void *context)
             atomic_fetch_add_explicit(&s_rx_reset_generation, 1, memory_order_acq_rel);
         }
         if (accepted) {
+            portENTER_CRITICAL(&s_rx_last_accepted_packet_time_lock);
+            s_rx_last_accepted_packet_time_us = received_at_us64;
+            portEXIT_CRITICAL(&s_rx_last_accepted_packet_time_lock);
             add_counter(&s_stats.rx_accepted, 1);
         }
     }
@@ -1027,11 +1118,14 @@ static void playout_task(void *context)
         record_rx_jitter_level(s_jitter.queued);
         portEXIT_CRITICAL(&s_jitter_lock);
         if (!ready) {
+            atomic_store_explicit(&s_rx_last_playout_result, 0, memory_order_relaxed);
             const uint32_t work_us = (uint32_t)esp_timer_get_time() - iteration_started_us;
             atomic_store_explicit(&s_rx_playout_last_work_us, work_us, memory_order_relaxed);
             update_max_counter(&s_rx_playout_max_work_us, work_us);
             continue;
         }
+        atomic_store_explicit(&s_rx_last_playout_result, info.concealed ? 2u : 1u,
+                              memory_order_relaxed);
         const bool stream_active = atomic_load_explicit(&s_rx_stream_active, memory_order_acquire);
         const uint32_t last_capture = atomic_load_explicit(&s_last_rx_capture_ms, memory_order_acquire);
         const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
@@ -1320,6 +1414,32 @@ static widac_usb_transport_diagnostics_report_t make_usb_transport_diagnostics_r
     return report;
 }
 
+static void make_underflow_trace_report(
+    uint8_t payload[WIDAC_UNDERFLOW_TRACE_PAYLOAD_BYTES])
+{
+    widac_underflow_trace_event_t events[WIDAC_UNDERFLOW_TRACE_CAPACITY] = {0};
+    uint8_t event_count = 0;
+    uint16_t total_events_low16 = 0;
+    uint16_t overwritten_events_low16 = 0;
+#if !WIDAC_ROLE_TX
+    portENTER_CRITICAL(&s_rx_underflow_trace_lock);
+    const uint8_t count = s_rx_underflow_trace_count;
+    const uint8_t first = (uint8_t)((s_rx_underflow_trace_next +
+        WIDAC_UNDERFLOW_TRACE_CAPACITY - count) % WIDAC_UNDERFLOW_TRACE_CAPACITY);
+    event_count = count;
+    total_events_low16 = (uint16_t)s_rx_underflow_trace_total_events;
+    overwritten_events_low16 = (uint16_t)s_rx_underflow_trace_overwritten_events;
+    for (uint8_t i = 0; i < count; ++i) {
+        const uint8_t index = (uint8_t)((first + i) % WIDAC_UNDERFLOW_TRACE_CAPACITY);
+        events[i] = s_rx_underflow_trace[index];
+    }
+    portEXIT_CRITICAL(&s_rx_underflow_trace_lock);
+#endif
+    widac_underflow_trace_encode(payload, WIDAC_ROLE_TX ? 1u : 2u,
+                                 total_events_low16, overwritten_events_low16,
+                                 events, event_count);
+}
+
 void tud_hid_report_complete_cb(uint8_t instance, const uint8_t *report, uint16_t length)
 {
     (void)instance;
@@ -1373,6 +1493,13 @@ uint16_t tud_hid_get_report_cb(uint8_t instance,uint8_t report_id,hid_report_typ
         widac_usb_transport_diagnostics_report_t report=make_usb_transport_diagnostics_report();
         uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
         memcpy(buffer,&report,n);
+        return n;
+    }
+    if(report_id==8&&report_type==HID_REPORT_TYPE_FEATURE&&requested>0) {
+        uint8_t report[WIDAC_UNDERFLOW_TRACE_PAYLOAD_BYTES];
+        make_underflow_trace_report(report);
+        uint16_t n=requested<sizeof(report)?requested:(uint16_t)sizeof(report);
+        memcpy(buffer,report,n);
         return n;
     }
     if(report_id!=2||report_type!=HID_REPORT_TYPE_INPUT||requested==0) return 0;

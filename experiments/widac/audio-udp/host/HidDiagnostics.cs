@@ -56,6 +56,16 @@ internal static class HidDiagnostics
         uint EventQueueFailedCount, uint EventDispatchedCount, uint AppReportCompletedCount,
         uint LastEventLength, uint LastEventResult);
 
+    private sealed record UnderflowTraceEvent(
+        uint UptimeMs, ushort MissingFrames, ushort AvailableFrames, ushort CallbackFrames,
+        ushort RingReadIndex, ushort RingWriteIndex, ushort AsrcPhaseQ16,
+        short AsrcCorrectionPpm, ushort PacketAgeUs, byte JitterQueued,
+        byte LastPlayoutResult, uint ExpectedSequenceLow24);
+
+    private sealed record UnderflowTraceSample(
+        byte Version, string Role, ushort TotalEventsLow16, ushort OverwrittenEventsLow16,
+        IReadOnlyList<UnderflowTraceEvent> Events);
+
     private sealed record ObservedAudioStartupDiagnosticsSample(
         DateTimeOffset ObservedUtc, double ElapsedSeconds, AudioStartupDiagnosticsSample Sample);
 
@@ -80,7 +90,9 @@ internal static class HidDiagnostics
     private const byte AudioDiagnosticsFeatureReportId = 5;
     private const byte AudioStartupDiagnosticsFeatureReportId = 6;
     private const byte UsbTransportDiagnosticsFeatureReportId = 7;
+    private const byte UnderflowTraceFeatureReportId = 8;
     private const int UsbTransportDiagnosticsFeatureReportBytes = 56;
+    private const int UnderflowTraceCapacity = 2;
     private const int DiagnosticsFeatureReportBytes = 56;
     private const int DiagnosticsFeatureReportWireBytes = DiagnosticsFeatureReportBytes + 1;
 
@@ -275,6 +287,51 @@ internal static class HidDiagnostics
             BinaryPrimitives.ReadUInt32LittleEndian(payload[32..]),
             BinaryPrimitives.ReadUInt32LittleEndian(payload[36..]));
     }
+
+    private static UnderflowTraceSample? ParseUnderflowTraceFeatureReport(ReadOnlySpan<byte> report)
+    {
+        if (report.Length < DiagnosticsFeatureReportBytes + 1 ||
+            report[0] != UnderflowTraceFeatureReportId) return null;
+        var payload = report.Slice(1, DiagnosticsFeatureReportBytes);
+        var version = payload[0];
+        var roleCode = payload[1];
+        var count = payload[2];
+        if (version != 1 || roleCode is not (1 or 2) || count > UnderflowTraceCapacity || payload[3] != 0)
+            return null;
+        var events = new List<UnderflowTraceEvent>(count);
+        for (var index = 0; index < count; index++)
+        {
+            var entry = payload.Slice(8 + index * 24, 24);
+            if (entry[23] != 0 || (entry[8] & 0xF0) != 0 || entry[19] > 2)
+                return null;
+            var missingFrames = (ushort)(entry[4] | ((entry[5] & 0x0F) << 8));
+            var availableFrames = (ushort)((entry[5] >> 4) | (entry[6] << 4));
+            var callbackFrames = (ushort)(entry[7] | ((entry[8] & 0x0F) << 8));
+            var ringReadIndex = (ushort)(entry[9] | ((entry[10] & 0x0F) << 8));
+            var ringWriteIndex = (ushort)((entry[10] >> 4) | (entry[11] << 4));
+            var expectedSequenceLow24 = (uint)(entry[20] | (entry[21] << 8) | (entry[22] << 16));
+            events.Add(new UnderflowTraceEvent(
+                BinaryPrimitives.ReadUInt32LittleEndian(entry),
+                missingFrames, availableFrames, callbackFrames,
+                ringReadIndex, ringWriteIndex,
+                BinaryPrimitives.ReadUInt16LittleEndian(entry[12..]),
+                BinaryPrimitives.ReadInt16LittleEndian(entry[14..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(entry[16..]),
+                entry[18], entry[19], expectedSequenceLow24));
+        }
+        return new UnderflowTraceSample(version, roleCode == 1 ? "source" : "sink",
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[4..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(payload[6..]), events);
+    }
+
+    private static string GetUnderflowTraceReadOutcome(bool requested, int reportCount,
+        int readErrors, int malformedReports) => !requested ? "NOT-RUN" :
+        readErrors != 0 || malformedReports != 0 ? "REPORT-READ-FAIL" :
+        reportCount >= 2 ? "REPORT-READ-PASS" :
+        reportCount == 0 ? "REPORT-READ-NOT-SUPPORTED" : "REPORT-READ-INCONCLUSIVE";
+
+    private static bool HasUnderflowTraceEvents(UnderflowTraceSample? sample) =>
+        sample is not null && (sample.Events.Count != 0 || sample.TotalEventsLow16 != 0);
 
     private static WifiFeatureProbeResult ProbeWifiFeatureReport(
         HidSharp.HidDevice device, int featureReportLength, string expectedRole)
@@ -700,6 +757,102 @@ internal static class HidDiagnostics
             shortTransport is not null || wrongTransportId is not null ||
             unsupportedTransportVersion is not null || invalidTransportRole is not null)
             return SelfCheckFailure("USB transport Feature report ID 7 parsing lost fields or accepted malformed data.");
+
+        var underflowTraceReport = new byte[DiagnosticsFeatureReportBytes + 1];
+        underflowTraceReport[0] = UnderflowTraceFeatureReportId;
+        underflowTraceReport[1] = 1;
+        underflowTraceReport[2] = 2;
+        underflowTraceReport[3] = 2;
+        BinaryPrimitives.WriteUInt16LittleEndian(underflowTraceReport.AsSpan(5), 5);
+        BinaryPrimitives.WriteUInt16LittleEndian(underflowTraceReport.AsSpan(7), 3);
+        var firstTraceOffset = 9;
+        BinaryPrimitives.WriteUInt32LittleEndian(underflowTraceReport.AsSpan(firstTraceOffset), 123456);
+        underflowTraceReport[firstTraceOffset + 4] = 0xF0;
+        underflowTraceReport[firstTraceOffset + 5] = 0x50;
+        underflowTraceReport[firstTraceOffset + 6] = 0x17;
+        underflowTraceReport[firstTraceOffset + 7] = 0xE0;
+        underflowTraceReport[firstTraceOffset + 8] = 0x01;
+        underflowTraceReport[firstTraceOffset + 9] = 0x23;
+        underflowTraceReport[firstTraceOffset + 10] = 0x51;
+        underflowTraceReport[firstTraceOffset + 11] = 0x34;
+        BinaryPrimitives.WriteUInt16LittleEndian(underflowTraceReport.AsSpan(firstTraceOffset + 12), 0x5678);
+        BinaryPrimitives.WriteInt16LittleEndian(underflowTraceReport.AsSpan(firstTraceOffset + 14), -200);
+        BinaryPrimitives.WriteUInt16LittleEndian(underflowTraceReport.AsSpan(firstTraceOffset + 16), 5000);
+        underflowTraceReport[firstTraceOffset + 18] = 8;
+        underflowTraceReport[firstTraceOffset + 19] = 2;
+        underflowTraceReport[firstTraceOffset + 20] = 0x56;
+        underflowTraceReport[firstTraceOffset + 21] = 0x34;
+        underflowTraceReport[firstTraceOffset + 22] = 0x12;
+        underflowTraceReport[firstTraceOffset + 23] = 0;
+        var secondTraceOffset = firstTraceOffset + 24;
+        BinaryPrimitives.WriteUInt32LittleEndian(underflowTraceReport.AsSpan(secondTraceOffset), 123900);
+        underflowTraceReport[secondTraceOffset + 4] = 0x6B;
+        underflowTraceReport[secondTraceOffset + 5] = 0x50;
+        underflowTraceReport[secondTraceOffset + 6] = 0x17;
+        underflowTraceReport[secondTraceOffset + 7] = 0xE0;
+        underflowTraceReport[secondTraceOffset + 8] = 0x01;
+        underflowTraceReport[secondTraceOffset + 9] = 0x33;
+        underflowTraceReport[secondTraceOffset + 10] = 0x43;
+        underflowTraceReport[secondTraceOffset + 11] = 0x44;
+        BinaryPrimitives.WriteUInt16LittleEndian(underflowTraceReport.AsSpan(secondTraceOffset + 12), 0x1111);
+        BinaryPrimitives.WriteInt16LittleEndian(underflowTraceReport.AsSpan(secondTraceOffset + 14), 321);
+        BinaryPrimitives.WriteUInt16LittleEndian(underflowTraceReport.AsSpan(secondTraceOffset + 16), 65000);
+        underflowTraceReport[secondTraceOffset + 18] = 7;
+        underflowTraceReport[secondTraceOffset + 19] = 1;
+        underflowTraceReport[secondTraceOffset + 20] = 0x21;
+        underflowTraceReport[secondTraceOffset + 21] = 0x43;
+        underflowTraceReport[secondTraceOffset + 22] = 0x65;
+        underflowTraceReport[secondTraceOffset + 23] = 0;
+        var parsedUnderflowTrace = ParseUnderflowTraceFeatureReport(underflowTraceReport);
+        var shortUnderflowTrace = ParseUnderflowTraceFeatureReport(underflowTraceReport.AsSpan(0, 56));
+        underflowTraceReport[3] = 3;
+        var invalidUnderflowTraceCount = ParseUnderflowTraceFeatureReport(underflowTraceReport);
+        underflowTraceReport[3] = 2;
+        underflowTraceReport[firstTraceOffset + 8] |= 0x10;
+        var nonzeroCallbackReservedNibble = ParseUnderflowTraceFeatureReport(underflowTraceReport);
+        underflowTraceReport[firstTraceOffset + 8] &= 0x0F;
+        underflowTraceReport[firstTraceOffset + 19] = 3;
+        var invalidPlayoutResult = ParseUnderflowTraceFeatureReport(underflowTraceReport);
+        underflowTraceReport[firstTraceOffset + 19] = 2;
+        underflowTraceReport[1] = 2;
+        var unsupportedUnderflowTraceVersion = ParseUnderflowTraceFeatureReport(underflowTraceReport);
+        if (parsedUnderflowTrace is null || parsedUnderflowTrace.Version != 1 ||
+            parsedUnderflowTrace.Role != "sink" || parsedUnderflowTrace.TotalEventsLow16 != 5 ||
+            parsedUnderflowTrace.OverwrittenEventsLow16 != 3 || parsedUnderflowTrace.Events.Count != 2 ||
+            parsedUnderflowTrace.Events[0].UptimeMs != 123456 ||
+            parsedUnderflowTrace.Events[0].MissingFrames != 240 ||
+            parsedUnderflowTrace.Events[0].AvailableFrames != 373 ||
+            parsedUnderflowTrace.Events[0].CallbackFrames != 480 ||
+            parsedUnderflowTrace.Events[0].RingReadIndex != 0x123 ||
+            parsedUnderflowTrace.Events[0].RingWriteIndex != 0x345 ||
+            parsedUnderflowTrace.Events[0].AsrcPhaseQ16 != 0x5678 ||
+            parsedUnderflowTrace.Events[0].AsrcCorrectionPpm != -200 ||
+            parsedUnderflowTrace.Events[0].PacketAgeUs != 5000 ||
+            parsedUnderflowTrace.Events[0].JitterQueued != 8 ||
+            parsedUnderflowTrace.Events[0].LastPlayoutResult != 2 ||
+            parsedUnderflowTrace.Events[0].ExpectedSequenceLow24 != 0x123456 ||
+            parsedUnderflowTrace.Events[1].UptimeMs != 123900 ||
+            parsedUnderflowTrace.Events[1].MissingFrames != 107 ||
+            parsedUnderflowTrace.Events[1].PacketAgeUs != 65000 ||
+            parsedUnderflowTrace.Events[1].RingReadIndex != 0x333 ||
+            parsedUnderflowTrace.Events[1].RingWriteIndex != 0x444 ||
+            parsedUnderflowTrace.Events[1].LastPlayoutResult != 1 ||
+            parsedUnderflowTrace.Events[1].ExpectedSequenceLow24 != 0x654321 ||
+            shortUnderflowTrace is not null || invalidUnderflowTraceCount is not null ||
+            unsupportedUnderflowTraceVersion is not null ||
+            nonzeroCallbackReservedNibble is not null || invalidPlayoutResult is not null)
+            return SelfCheckFailure("Underflow trace Feature report ID 8 parsing lost fields or accepted malformed data.");
+        underflowTraceReport[0] = UsbTransportDiagnosticsFeatureReportId;
+        if (ParseUnderflowTraceFeatureReport(underflowTraceReport) is not null)
+            return SelfCheckFailure("Underflow trace parser accepted another Feature report ID.");
+        var emptyUnderflowTrace = new UnderflowTraceSample(1, "sink", 0, 0,
+            Array.Empty<UnderflowTraceEvent>());
+        if (GetUnderflowTraceReadOutcome(true, 2, 0, 0) != "REPORT-READ-PASS" ||
+            HasUnderflowTraceEvents(emptyUnderflowTrace) ||
+            !HasUnderflowTraceEvents(parsedUnderflowTrace) ||
+            GetUnderflowTraceReadOutcome(true, 2, 1, 0) != "REPORT-READ-FAIL" ||
+            GetUnderflowTraceReadOutcome(false, 2, 0, 0) != "NOT-RUN")
+            return SelfCheckFailure("Underflow trace read status did not distinguish report access from observed events.");
         var pseudonymSalt = Enumerable.Range(0, 32).Select(value => (byte)value).ToArray();
         var apPseudonym = FormatIdentifierPseudonym(parsedWifi.ApBssidHash32, pseudonymSalt);
         var stationPseudonym = FormatIdentifierPseudonym(parsedWifi.StationMacHash32, pseudonymSalt);
@@ -820,6 +973,8 @@ internal static class HidDiagnostics
             audioStartupClassificationFeatureFieldsChecked = true,
             audioStartupTrimV3FieldsChecked = true,
             usbTransportDiagnosticsFeatureFieldsChecked = true,
+            underflowTraceFeatureFieldsChecked = true,
+            underflowTraceReadOutcomeClassificationChecked = true,
             usbTransportDiagnosticsOutcomeClassificationChecked = true,
             usbTransportDiagnosticsCounterWraparoundChecked = true,
             wifiFeatureOutcomeGatingChecked = true,
@@ -887,7 +1042,8 @@ internal static class HidDiagnostics
 
     public static int ProbeFeature(string productContains, int seconds, int intervalMilliseconds,
         string outputPath, string? pnpInstanceId = null, string? pseudonymSaltHex = null,
-        bool includeAudioDiagnostics = false, bool includeUsbTransportDiagnostics = false)
+        bool includeAudioDiagnostics = false, bool includeUsbTransportDiagnostics = false,
+        bool includeUnderflowTrace = false)
     {
         if (string.IsNullOrWhiteSpace(productContains) || seconds is < 1 or > 3600 ||
             intervalMilliseconds is < 100 or > 60000) return 2;
@@ -1016,6 +1172,10 @@ internal static class HidDiagnostics
             var usbTransportReportCount = 0;
             var usbTransportReadErrors = 0;
             var usbTransportMalformedReports = 0;
+            var underflowTraceReportCount = 0;
+            var underflowTraceReadErrors = 0;
+            var underflowTraceMalformedReports = 0;
+            var underflowTraceEventsObserved = false;
             FeatureProbeSample? firstSample = null;
             FeatureProbeSample? lastSample = null;
             WifiProbeSample? firstWifiSample = null;
@@ -1026,6 +1186,7 @@ internal static class HidDiagnostics
             ObservedAudioStartupDiagnosticsSample? lastAudioStartupSample = null;
             UsbTransportDiagnosticsSample? firstUsbTransportSample = null;
             UsbTransportDiagnosticsSample? lastUsbTransportSample = null;
+            UnderflowTraceSample? lastUnderflowTraceSample = null;
             while (watch.Elapsed < TimeSpan.FromSeconds(seconds))
             {
                 var sampleStarted = watch.Elapsed;
@@ -1390,6 +1551,61 @@ internal static class HidDiagnostics
                         }));
                     }
                 }
+                if (includeUnderflowTrace)
+                {
+                    Array.Clear(reportBuffer);
+                    reportBuffer[0] = UnderflowTraceFeatureReportId;
+                    var traceSampleUtc = DateTimeOffset.UtcNow;
+                    var traceSampleElapsed = watch.Elapsed.TotalSeconds;
+                    try
+                    {
+                        stream.GetFeature(reportBuffer);
+                        var traceSample = ParseUnderflowTraceFeatureReport(reportBuffer);
+                        if (traceSample is null || traceSample.Role != expectedRole)
+                        {
+                            underflowTraceMalformedReports++;
+                            writer.WriteLine(JsonSerializer.Serialize(new
+                            {
+                                eventType = "underflow_trace_malformed",
+                                observedUtc = traceSampleUtc,
+                                elapsedSeconds = traceSampleElapsed,
+                                reportId = UnderflowTraceFeatureReportId,
+                            }));
+                        }
+                        else
+                        {
+                            underflowTraceReportCount++;
+                            lastUnderflowTraceSample = traceSample;
+                            underflowTraceEventsObserved |= HasUnderflowTraceEvents(traceSample);
+                            writer.WriteLine(JsonSerializer.Serialize(new
+                            {
+                                eventType = "underflow_trace_state",
+                                observedUtc = traceSampleUtc,
+                                elapsedSeconds = traceSampleElapsed,
+                                reportId = UnderflowTraceFeatureReportId,
+                                reportVersion = traceSample.Version,
+                                role = traceSample.Role,
+                                totalEventsLow16 = traceSample.TotalEventsLow16,
+                                overwrittenEventsLow16 = traceSample.OverwrittenEventsLow16,
+                                recordCount = traceSample.Events.Count,
+                                events = traceSample.Events,
+                                counterSemantics = "Two newest hard ring-underflow events; event-count fields wrap at 16 bits, ring indices and expected sequence are low bits, and age since the last jitter-accepted UDP audio packet saturates at 65535 microseconds. This EP0 snapshot is diagnostic state, not a USB audio-delivery measurement.",
+                            }));
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        underflowTraceReadErrors++;
+                        writer.WriteLine(JsonSerializer.Serialize(new
+                        {
+                            eventType = "underflow_trace_read_error",
+                            observedUtc = traceSampleUtc,
+                            elapsedSeconds = traceSampleElapsed,
+                            exceptionType = exception.GetType().Name,
+                            hResult = $"0x{exception.HResult:X8}",
+                        }));
+                    }
+                }
                 writer.Flush();
                 var delay = intervalMilliseconds - (int)Math.Min(intervalMilliseconds,
                     (watch.Elapsed - sampleStarted).TotalMilliseconds);
@@ -1410,6 +1626,8 @@ internal static class HidDiagnostics
             var usbTransportDiagnosticsOutcome = GetOptionalUsbTransportDiagnosticsOutcome(
                 includeUsbTransportDiagnostics, usbTransportReportCount,
                 usbTransportReadErrors, usbTransportMalformedReports);
+            var underflowTraceReadOutcome = GetUnderflowTraceReadOutcome(includeUnderflowTrace,
+                underflowTraceReportCount, underflowTraceReadErrors, underflowTraceMalformedReports);
             var overallOutcome = CombineFeatureProbeOutcomes(controlReadOutcome, wifiProbeOutcome);
             uint CounterDelta(Func<FeatureProbeSample, uint> select) =>
                 firstSample is null || lastSample is null
@@ -1483,6 +1701,17 @@ internal static class HidDiagnostics
                 usbTransportDiagnosticsMalformedReports = usbTransportMalformedReports,
                 usbTransportDiagnosticsFirstSample = firstUsbTransportSample,
                 usbTransportDiagnosticsLastSample = lastUsbTransportSample,
+                underflowTraceRequested = includeUnderflowTrace,
+                underflowTraceOutcome = underflowTraceReadOutcome,
+                underflowTraceReadOutcome,
+                underflowTraceEventsObserved = includeUnderflowTrace
+                    ? (bool?)underflowTraceEventsObserved : null,
+                underflowTraceReportId = includeUnderflowTrace
+                    ? UnderflowTraceFeatureReportId : (byte?)null,
+                underflowTraceReportCount,
+                underflowTraceReadErrors,
+                underflowTraceMalformedReports,
+                underflowTraceLastSample = lastUnderflowTraceSample,
             usbTransportDiagnosticsCounterDeltas = firstUsbTransportSample is null || lastUsbTransportSample is null
                 ? null : new
                 {

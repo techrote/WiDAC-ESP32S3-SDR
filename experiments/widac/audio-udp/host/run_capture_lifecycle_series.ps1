@@ -8,7 +8,8 @@ param(
     [ValidateRange(10, 600)][int]$Seconds = 10,
     [ValidateRange(3, 250)][int]$BufferMs = 40,
     [ValidateRange(100, 6000)][int]$ToneFrequency = 997,
-    [switch]$CaptureUsbTransportDiagnostics
+    [switch]$CaptureUsbTransportDiagnostics,
+    [switch]$CaptureUnderflowTrace
 )
 
 $ErrorActionPreference = 'Stop'
@@ -93,6 +94,7 @@ try {
             '-EvidenceDirectory', ('"{0}"' -f $cycleDirectory)
         )
         if ($CaptureUsbTransportDiagnostics) { $childArgs += '-CaptureUsbTransportDiagnostics' }
+        if ($CaptureUnderflowTrace) { $childArgs += '-CaptureUnderflowTrace' }
         $childProcess = Start-Process -FilePath $shell -ArgumentList ($childArgs -join ' ') -PassThru -Wait -WindowStyle Hidden `
             -RedirectStandardOutput $childStdout -RedirectStandardError $childStderr
 
@@ -150,6 +152,9 @@ try {
             sinkInputTimeouts = if ($null -ne $receipt) { $receipt.sinkHidCaptureWindow.inputTimeouts } else { $null }
             usbTransportDiagnosticsOutcome = if ($null -ne $receipt) { $receipt.usbTransportDiagnosticsOutcome } else { $null }
             usbTransportCounterDeltas = if ($null -ne $receipt) { $receipt.usbTransportDiagnosticsCounterDeltas } else { $null }
+            underflowTraceOutcome = if ($null -ne $receipt) { $receipt.underflowTraceOutcome } else { $null }
+            underflowTraceLatestTotalEvents = if ($null -ne $receipt -and $null -ne $receipt.underflowTraceLastSample) { $receipt.underflowTraceLastSample.totalEventsLow16 } else { $null }
+            underflowTraceLatestOverwriteCount = if ($null -ne $receipt -and $null -ne $receipt.underflowTraceLastSample) { $receipt.underflowTraceLastSample.overwrittenEventsLow16 } else { $null }
             sinkStartupDisposition = if ($null -ne $receipt) { $receipt.firmwareStartupEvents.sinkUsbUnderflow.disposition } else { $null }
             persistentSourceRunningAfterCycle = if ($null -ne $receipt) { $receipt.externalPlaybackStillRunningAfterCapture } else { $false }
             evidenceDirectory = $cycleName
@@ -186,6 +191,7 @@ $summary = [ordered]@{
     captureBufferMs = $BufferMs
     captureMode = 'WASAPI exclusive PCM16 stereo 48 kHz'
     usbTransportDiagnosticsRequested = [bool]$CaptureUsbTransportDiagnostics
+    underflowTraceRequested = [bool]$CaptureUnderflowTrace
     persistentPlaybackFrequencyHz = $ToneFrequency
     persistentPlaybackAmplitudePeak = 0.1
     persistentPlaybackDurationSeconds = $playbackSeconds

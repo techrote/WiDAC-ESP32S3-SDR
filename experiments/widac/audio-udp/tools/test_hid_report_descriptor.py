@@ -71,7 +71,7 @@ def parse_hid_reports(source: str) -> list[tuple[int, str, int, int]]:
 
 
 class HidReportDescriptorTests(unittest.TestCase):
-    def test_reports_keep_existing_status_and_add_usb_wifi_audio_and_transport_diagnostics(self) -> None:
+    def test_reports_keep_existing_status_and_add_usb_wifi_audio_transport_and_underflow_diagnostics(self) -> None:
         descriptor_path = Path(__file__).parents[1] / "firmware/main/usb_descriptors.c"
         descriptor_source = descriptor_path.read_text(encoding="utf-8")
         reports = parse_hid_reports(descriptor_source)
@@ -91,6 +91,7 @@ class HidReportDescriptorTests(unittest.TestCase):
                 (5, "feature", 8, 56),
                 (6, "feature", 8, 56),
                 (7, "feature", 8, 56),
+                (8, "feature", 8, 56),
             ],
         )
 

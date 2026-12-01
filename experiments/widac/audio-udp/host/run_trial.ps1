@@ -17,6 +17,7 @@ param(
     [switch]$RequireWifiDiagnostics,
     [switch]$CaptureAudioDiagnostics,
     [switch]$CaptureUsbTransportDiagnostics,
+    [switch]$CaptureUnderflowTrace,
     [string]$EvidenceDirectory = (Join-Path 'C:\cyd-diviner\widac-evidence' (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 )
 
@@ -37,6 +38,9 @@ if ($CaptureAudioDiagnostics -and !$RequireWifiDiagnostics) {
 }
 if ($CaptureUsbTransportDiagnostics -and !$RequireWifiDiagnostics) {
     throw 'CaptureUsbTransportDiagnostics requires RequireWifiDiagnostics so the selected receiver HID is verified before probing.'
+}
+if ($CaptureUnderflowTrace -and !$RequireWifiDiagnostics) {
+    throw 'CaptureUnderflowTrace requires RequireWifiDiagnostics so the selected receiver HID is verified before probing.'
 }
 if ($AllowInitialSilenceFrames -gt 0 -and ($Signal -ne 'tone' -or $ToneAnalysisSkipSeconds -ne 0)) {
     throw 'A bounded startup-silence classification requires a tone signal and zero primary analysis skip.'
@@ -260,6 +264,7 @@ if ($RequireWifiDiagnostics) {
     $sinkFeatureArguments = @($player,'--hid-feature-probe','--product-contains','Sink','--pnp-instance-id',$sinkRoleInfo.pnpInstanceId,'--pseudonym-salt',$featurePseudonymSalt,'--seconds',"$hidDuration",'--interval-ms','500','--output',$sinkFeaturePath)
     if ($CaptureAudioDiagnostics) { $sinkFeatureArguments += '--audio-diagnostics' }
     if ($CaptureUsbTransportDiagnostics) { $sinkFeatureArguments += '--usb-transport-diagnostics' }
+    if ($CaptureUnderflowTrace) { $sinkFeatureArguments += '--underflow-trace' }
     $sinkFeatureProbe = Start-DotnetProcess -arguments $sinkFeatureArguments -stdoutPath $sinkFeatureOut -stderrPath $sinkFeatureErr
     if ($CaptureAudioDiagnostics) {
         # Report 6 is sampled every 500 ms; an already-running Source can reach WASAPI
@@ -632,6 +637,10 @@ $receipt = [ordered]@{
     usbTransportDiagnosticsFirstSample = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.usbTransportDiagnosticsFirstSample } else { $null }
     usbTransportDiagnosticsLastSample = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.usbTransportDiagnosticsLastSample } else { $null }
     usbTransportDiagnosticsCounterDeltas = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.usbTransportDiagnosticsCounterDeltas } else { $null }
+    underflowTraceRequested = [bool]$CaptureUnderflowTrace
+    underflowTraceOutcome = if (!$CaptureUnderflowTrace) { 'NOT-RUN' } elseif ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.underflowTraceOutcome } else { 'INCONCLUSIVE' }
+    underflowTraceReportCount = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.underflowTraceReportCount } else { $null }
+    underflowTraceLastSample = if ($null -ne $sinkFeatureStatus) { $sinkFeatureStatus.underflowTraceLastSample } else { $null }
     audioStartupPreStartBaseline = if ($null -ne $audioStartupPreStartSample) {
         [ordered]@{
             outcome = 'PASS'

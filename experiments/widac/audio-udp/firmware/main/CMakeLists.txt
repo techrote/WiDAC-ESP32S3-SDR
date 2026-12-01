@@ -3,6 +3,7 @@ idf_component_register(
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_wire.c"
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_jitter.c"
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_frame_ring.c"
+         "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_underflow_trace.c"
     INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../protocol"
     REQUIRES usb_device_uac espressif__tinyusb esp_event esp_netif esp_wifi nvs_flash esp_timer
 )
