@@ -29,7 +29,6 @@
     "HID report gaps inside the counter window are inconclusive"
   ],
   "r25GenerationTelemetryChecked": true,
-  "scratchDirectory": "C:\\Users\\_\\AppData\\Local\\Temp\\widac-offline-3ee6b26dde2a4c6c885a4022b664aeb5",
   "r26UsbTransportDiagnostics": {
     "counterWraparoundChecked": true,
     "featureFieldsChecked": true,
