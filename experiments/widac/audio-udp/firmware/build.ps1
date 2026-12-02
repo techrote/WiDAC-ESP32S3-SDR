@@ -6,7 +6,9 @@ param(
     [ValidateSet('1','6','11','13')][string]$ApChannel='6',
     [ValidateSet('01','AT','AU','BE','BG','BR','CA','CH','CN','CY','CZ','DE','DK','EE','ES','FI','FR','GB','GR','HK','HR','HU','IE','IN','IS','IT','JP','KR','LI','LT','LU','LV','MT','MX','NL','NO','NZ','PL','PT','RO','SE','SI','SK','TW','US')][string]$WifiCountryCode='01',
     [ValidatePattern('^[A-Z0-9-]{1,26}$')][string]$NetworkTag='LINK-24',
-    [string]$ExtraSdkconfigDefaults=''
+    [string]$ExtraSdkconfigDefaults='',
+    [switch]$RxClockV2,
+    [switch]$RxClockLog
 )
 $ErrorActionPreference='Stop'
 $sdkCommit=(& git -C $IdfRoot rev-parse HEAD).Trim()
@@ -24,11 +26,14 @@ $idfPy=Join-Path $IdfRoot 'tools/idf.py'
 $configureArgs=@(
     '-C',$PSScriptRoot,'-B',$build,
     '-D','IDF_TARGET=esp32s3',
+    '-D','CMAKE_EXPORT_COMPILE_COMMANDS=ON',
     '-D',"SDKCONFIG=$sdkconfig",
     '-D',"WIDAC_ROLE=$Role",
     '-D',"WIDAC_WIFI_COUNTRY_CODE=$WifiCountryCode",
     '-D',"WIDAC_NETWORK_TAG=$NetworkTag"
 )
+$configureArgs += @('-D',('WIDAC_RX_CLOCK_V2=' + $(if($RxClockV2){'ON'}else{'OFF'})))
+$configureArgs += @('-D',('WIDAC_RX_CLOCK_LOG=' + $(if($RxClockLog){'ON'}else{'OFF'})))
 if($Role -eq 'tx') { $configureArgs += @('-D',"WIDAC_AP_CHANNEL=$ApChannel") }
 if($ExtraSdkconfigDefaults) {
     $extraDefaults=(Resolve-Path -LiteralPath $ExtraSdkconfigDefaults).Path
