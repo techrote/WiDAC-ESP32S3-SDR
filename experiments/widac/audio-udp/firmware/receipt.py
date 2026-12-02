@@ -134,8 +134,24 @@ tinyusb_manifest = specimen / "firmware/managed_components/espressif__tinyusb/id
 tinyusb_root = tinyusb_manifest.parent
 tinyusb_manifest_text = tinyusb_manifest.read_text(encoding="utf-8") if tinyusb_manifest.is_file() else ""
 tinyusb_commit = re.search(r"commit_sha:\s*([0-9a-f]{40})", tinyusb_manifest_text)
+# Record the profile from the actual compiler invocation, not a caller's label.
+compile_entries = json.loads((build / "compile_commands.json").read_text(encoding="utf-8"))
+main_source = (specimen / "firmware/main/main.c").resolve()
+main_entries = [e for e in compile_entries if (pathlib.Path(e["directory"]) / e["file"]).resolve() == main_source]
+if len(main_entries) != 1:
+    raise SystemExit("Could not uniquely identify the compiled WiDAC main.c")
+main_command = main_entries[0].get("command") or " ".join(main_entries[0].get("arguments", []))
+clock_v2 = "-DWIDAC_RX_CLOCK_V2=1" in main_command
+clock_log = "-DWIDAC_RX_CLOCK_LOG=1" in main_command
+cache_text = (build / "CMakeCache.txt").read_text(encoding="utf-8")
+for name, enabled in (("WIDAC_RX_CLOCK_V2", clock_v2), ("WIDAC_RX_CLOCK_LOG", clock_log)):
+    cached = re.search(rf"^{name}:[^=]+=([^\r\n]+)$", cache_text, flags=re.MULTILINE)
+    if not cached or (cached.group(1).upper() in {"ON", "TRUE", "1", "YES"}) != enabled:
+        raise SystemExit(f"Clock profile/compiler mismatch: {name}")
 record = {
     "schema": "widac-audio-udp-build-receipt-v1",
+    "rx_clock_v2": clock_v2,
+    "rx_clock_log": clock_log,
     "role": args.role,
     "ap_channel": int(args.ap_channel) if args.role == "tx" and args.ap_channel else None,
     "wifi_country_code": args.wifi_country_code,

@@ -67,10 +67,55 @@ jobs:
       - name: Test evidence packaging and hash validation
         run: python -m unittest discover -s experiments/widac/audio-udp/tools -p 'test_*.py' -v
 
+  clock-laboratory:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and run actual-core clock laboratory
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" && -d /c/mingw64/bin ]]; then
+            export PATH="/c/mingw64/bin:$PATH"
+          fi
+          gcc --version
+          ring=120; pipeline=120
+          if [[ "$RUNNER_OS" == "Linux" ]]; then ring=3600; pipeline=1800; fi
+          python experiments/widac/audio-udp/clock-lab/run.py \
+            --ring-seconds "$ring" --pipeline-seconds "$pipeline" \
+            --output "$RUNNER_TEMP/widac-clock-lab.json"
+      - name: Sanitizer boundary campaign
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python experiments/widac/audio-udp/clock-lab/run.py \
+            --ring-seconds 12 --pipeline-seconds 30 --sanitize \
+            --output "$RUNNER_TEMP/widac-clock-lab-sanitizers.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widac-clock-lab-${{ matrix.os }}
+          path: ${{ runner.temp }}/widac-clock-lab*.json
+          if-no-files-found: error
+
   firmware-rx:
+    strategy:
+      fail-fast: false
+      matrix:
+        clock: [legacy, clock-v2]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      CLOCK_PROFILE: ${{ matrix.clock }}
       IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e
       PROJECT: experiments/widac/audio-udp/firmware
     steps:
@@ -100,27 +145,34 @@ jobs:
           build="$RUNNER_TEMP/widac-rx-build"
           sdkconfig="$build/sdkconfig"
           source "$sdk/export.sh"
+          clock_flag=OFF
+          if [[ "$CLOCK_PROFILE" == "clock-v2" ]]; then clock_flag=ON; fi
           idf.py -C "$PROJECT" -B "$build" \
             -D IDF_TARGET=esp32s3 -D SDKCONFIG="$sdkconfig" -D WIDAC_ROLE=rx \
+            -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_CLOCK_V2="$clock_flag" -D WIDAC_RX_CLOCK_LOG=OFF \
             -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 reconfigure
           python "$PROJECT/patch_tinyusb_hid_instrumentation.py" \
             --component-root "$PROJECT/managed_components/espressif__tinyusb" \
             --lock-path "$PROJECT/dependencies.lock"
           idf.py -C "$PROJECT" -B "$build" \
             -D IDF_TARGET=esp32s3 -D SDKCONFIG="$sdkconfig" -D WIDAC_ROLE=rx \
+            -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_CLOCK_V2="$clock_flag" -D WIDAC_RX_CLOCK_LOG=OFF \
             -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 build
           python "$PROJECT/receipt.py" --build "$build" --sdk "$sdk" \
             --role rx --wifi-country-code GB --network-tag R18-CH13
-          python - "$build/widac-rx-build-receipt.json" "$sdkconfig" <<'PY'
+          python - "$build/widac-rx-build-receipt.json" "$sdkconfig" "$clock_flag" <<'PY'
           import json
           import pathlib
           import sys
           receipt = json.loads(pathlib.Path(sys.argv[1]).read_text())
           assert receipt["uac_mic_prefill_on_start"] == "y", receipt
           assert receipt["sdkconfig_sha256"], receipt
+          assert receipt["rx_clock_v2"] == (sys.argv[3] == "ON"), receipt
+          assert not receipt["rx_clock_log"], receipt
           text = pathlib.Path(sys.argv[2]).read_text()
           assert "CONFIG_UAC_MIC_PREFILL_ON_START=y" in text
           PY
+          if [[ "$CLOCK_PROFILE" == "legacy" ]]; then
           profile_build="$RUNNER_TEMP/widac-r27-profile-check"
           profile_sdkconfig="$profile_build/sdkconfig"
           profile_defaults="$GITHUB_WORKSPACE/$PROJECT/sdkconfig.defaults;$GITHUB_WORKSPACE/$PROJECT/profiles/r27-no-uac-mic-prefill/sdkconfig.defaults"
@@ -129,13 +181,14 @@ jobs:
             -D SDKCONFIG_DEFAULTS="$profile_defaults" -D WIDAC_ROLE=rx \
             -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R27-NOPREFILL reconfigure
           grep -qx '# CONFIG_UAC_MIC_PREFILL_ON_START is not set' "$profile_sdkconfig"
+          fi
           mkdir -p "$RUNNER_TEMP/widac-rx-artifact"
           cp "$build/widac_udp_audio.bin" "$RUNNER_TEMP/widac-rx-artifact/"
           cp "$build/widac-rx-build-receipt.json" "$RUNNER_TEMP/widac-rx-artifact/"
           cp "$build/widac-hid-report-descriptor.bin" "$RUNNER_TEMP/widac-rx-artifact/"
       - uses: actions/upload-artifact@v4
         with:
-          name: widac-r26-rx-firmware
+          name: ${{ matrix.clock == 'legacy' && 'widac-r26-rx-firmware' || 'widac-clock-v2-rx-firmware' }}
           path: ${{ runner.temp }}/widac-rx-artifact
           if-no-files-found: error
 

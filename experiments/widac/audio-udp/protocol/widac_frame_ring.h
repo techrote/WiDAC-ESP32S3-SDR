@@ -18,6 +18,10 @@ typedef struct {
     int32_t integral_error;
     int32_t correction_ppm;
     bool primed;
+    /* Opt-in clock candidate; zero-initialized at existing generation boundaries. */
+    int32_t filtered_error_q8;
+    int32_t integral_ppm_q16;
+    uint16_t phase_sub_q16;
 } widac_asrc_t;
 
 void widac_frame_ring_init(widac_frame_ring_t *ring);
