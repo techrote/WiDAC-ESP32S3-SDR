@@ -2,7 +2,7 @@ name: WiDAC verified owner delivery
 on:
   push:
     branches: ['delivery/adaptive-wireless-audio-002']
-    paths: ['.github/workflows/widac-renaissance-delivery.yml', '.github/scripts/package_widac_renaissance.py', 'delivery/widac-renaissance-002.json', 'ENGINEERING-REPORT.md', 'CODEX-HANDOVER.md']
+    paths: ['.github/workflows/widac-renaissance-delivery.yml', '.github/scripts/package_widac_renaissance.py', 'delivery/widac-renaissance-002.json', 'ENGINEERING-REPORT.md', 'CODEX-HANDOVER.md', 'experiments/widac/audio-udp/renaissance-lab/transport-selection-*']
   workflow_dispatch:
 permissions:
   contents: read
