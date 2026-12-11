@@ -21,6 +21,7 @@ typedef struct {
     uint32_t pending_offset;
     uint32_t produced_bytes;
     uint32_t queued_bytes;
+    uint32_t cross_epoch_queued_bytes; /* subset of queued_bytes; not retractable */
     uint32_t discarded_epoch_bytes;
     uint32_t discarded_overwrite_bytes;
     uint32_t rejected_callback_bytes;

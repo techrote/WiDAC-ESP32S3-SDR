@@ -48,3 +48,15 @@ Hosted target compilation proves use of the actual pinned SDK APIs. Physical
 tests must still measure callback and critical-section duration, HID coexistence,
 suspend/resume, attach/detach and unchanged full-window startup acceptance.
 No board, radio or serial port was accessed by this audit.
+
+## Concurrent source-epoch boundary
+
+The source generation belongs to another core. Epoch-enabled enqueue checks it
+both before and after the bounded FIFO write. A change during that write is
+recorded in cross_epoch_queued_bytes, a subset of queued_bytes. These accepted
+bytes are not relabeled as retracted or successfully delivered current-session
+PCM. Pending suffixes are discarded under the new epoch. The strengthened
+fixture injects precisely this crossing and requires both the adverse accepted
+byte count and the new epoch. This is an observed limitation of snapshot fences;
+physical lifecycle acceptance must include it in addition to pre-publication
+rejections and existing endpoint/host queues.

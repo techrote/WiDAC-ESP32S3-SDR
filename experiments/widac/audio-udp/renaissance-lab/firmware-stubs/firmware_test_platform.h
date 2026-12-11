@@ -125,11 +125,12 @@ static bool fixture_no_fifo;
 static unsigned fixture_accept_limit=UINT32_MAX;
 static uint8_t fixture_accepted[65536];
 static size_t fixture_accepted_size;
+static void (*fixture_on_write)(void);
 static inline tu_fifo_t *tud_audio_n_get_ep_in_ff(uint8_t id){(void)id;return fixture_no_fifo?NULL:&fixture_fifo;}
 static inline tu_fifo_t *tud_audio_get_ep_in_ff(void){return tud_audio_n_get_ep_in_ff(0);}
 static inline uint16_t tu_fifo_remaining(tu_fifo_t *f){return f->depth-f->used;}
 static inline uint16_t tu_fifo_depth(tu_fifo_t *f){return f->depth;}
-static inline uint16_t tud_audio_n_write(uint8_t id,const void *data,uint16_t bytes){(void)id;uint16_t n=bytes;if(n>tu_fifo_remaining(&fixture_fifo))n=tu_fifo_remaining(&fixture_fifo);if(n>fixture_accept_limit)n=(uint16_t)fixture_accept_limit;assert(fixture_accepted_size+n<=sizeof(fixture_accepted));memcpy(fixture_accepted+fixture_accepted_size,data,n);fixture_accepted_size+=n;fixture_fifo.used+=n;return n;}
+static inline uint16_t tud_audio_n_write(uint8_t id,const void *data,uint16_t bytes){(void)id;if(fixture_on_write){void (*hook)(void)=fixture_on_write;fixture_on_write=NULL;hook();}uint16_t n=bytes;if(n>tu_fifo_remaining(&fixture_fifo))n=tu_fifo_remaining(&fixture_fifo);if(n>fixture_accept_limit)n=(uint16_t)fixture_accept_limit;assert(fixture_accepted_size+n<=sizeof(fixture_accepted));memcpy(fixture_accepted+fixture_accepted_size,data,n);fixture_accepted_size+=n;fixture_fifo.used+=n;return n;}
 static inline uint16_t tud_audio_write(const void *data,uint16_t bytes){return tud_audio_n_write(0,data,bytes);}
 static inline void tud_audio_n_clear_ep_out_ff(uint8_t id){(void)id;}
 static inline int tud_audio_n_available(uint8_t id){(void)id;return 0;}

@@ -603,11 +603,20 @@ bool tud_audio_tx_done_isr(uint8_t rhport, uint16_t n_bytes_sent, uint8_t func_i
     if (s_uac_device->mic_service.active &&
         s_uac_device->mic_service.pending_bytes != 0 &&
         (WIDAC_UAC_MIC_DEMAND || tu_fifo_remaining(sw_in_fifo) >= bytes_require)) {
+        const uint32_t enqueue_epoch = s_uac_device->mic_service.input_epoch;
         size_t accepted = tud_audio_n_write(func_id,
             s_uac_device->mic_buf_read + s_uac_device->mic_service.pending_offset,
             s_uac_device->mic_service.pending_bytes);
         widac_mic_service_written(&s_uac_device->mic_service, accepted,
             WIDAC_UAC_MIC_DEMAND != 0);
+        const uint32_t after_enqueue_epoch = mic_input_epoch();
+        if (after_enqueue_epoch != enqueue_epoch) {
+            /* The source epoch is owned on another core. Detect a transition
+             * during FIFO copying; accepted bytes cannot be claimed retracted. */
+            s_uac_device->mic_service.cross_epoch_queued_bytes += (uint32_t)accepted;
+            widac_mic_service_transition(&s_uac_device->mic_service,
+                s_uac_device->mic_active, after_enqueue_epoch, false);
+        }
         s_uac_device->mic_data_size = (int)s_uac_device->mic_service.pending_bytes;
     }
     const bool request = s_uac_device->mic_service.active &&

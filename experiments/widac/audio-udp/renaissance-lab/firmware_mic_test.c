@@ -8,6 +8,9 @@ static uint32_t epoch;
 static unsigned callback_calls;
 static unsigned callback_fault;
 static uint8_t sample_byte;
+#if WIDAC_UAC_MIC_EPOCH
+static void change_epoch_on_write(void){++epoch;}
+#endif
 static uint32_t input_epoch(void *ctx){(void)ctx;return epoch;}
 static esp_err_t input(uint8_t *out,size_t length,size_t *read,void *ctx){
     (void)ctx;++callback_calls;memset(out,++sample_byte,length);*read=length;
@@ -20,7 +23,7 @@ static esp_err_t input(uint8_t *out,size_t length,size_t *read,void *ctx){
 static void reset_fixture(void){
     if(s_uac_device){free(s_uac_device);s_uac_device=NULL;}
     fixture_fifo.used=0;fixture_fifo.depth=CFG_TUD_AUDIO_FUNC_1_EP_IN_SW_BUF_SZ;
-    fixture_accepted_size=0;fixture_accept_limit=UINT32_MAX;fixture_no_fifo=false;
+    fixture_accepted_size=0;fixture_accept_limit=UINT32_MAX;fixture_no_fifo=false;fixture_on_write=NULL;
     fixture_notifications=0;fixture_lock_depth=0;fixture_isr=false;fixture_isr_notifications=0;fixture_task_api_in_isr=0;epoch=1;callback_calls=0;callback_fault=0;sample_byte=0;
     uac_device_config_t cfg={.skip_tinyusb_init=true,.input_cb=input,.input_epoch_cb=input_epoch,.spk_itf_num=1,.mic_itf_num=2};
     CHECK(uac_device_init(&cfg)==ESP_OK);
@@ -100,6 +103,11 @@ int main(void){
     CHECK(s_uac_device->mic_data_size==0);CHECK(fixture_accepted_size==1000); /* Dropped suffix. */
 #endif
 #if WIDAC_UAC_MIC_EPOCH
+    reset_fixture();fixture_fifo.used=0;fixture_accepted_size=0;produce_once();
+    fixture_on_write=change_epoch_on_write;drain_endpoint();
+    CHECK(s_uac_device->mic_service.cross_epoch_queued_bytes==1920);
+    CHECK(fixture_accepted_size==1920); /* Boundary is detected, not retracted. */
+    CHECK(s_uac_device->mic_service.input_epoch==epoch);
     reset_fixture();fixture_fifo.used=0;produce_once();++epoch;drain_endpoint();
     CHECK(s_uac_device->mic_data_size==0);CHECK(s_uac_device->mic_service.discarded_epoch_bytes==1920);
     reset_fixture();fixture_fifo.used=0;callback_fault=3;produce_once();
