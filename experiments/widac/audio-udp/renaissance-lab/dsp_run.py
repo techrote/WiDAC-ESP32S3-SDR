@@ -33,6 +33,7 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--sanitize", action="store_true")
     p.add_argument("--audio", action="store_true")
+    p.add_argument("--require-speech", action="store_true")
     p.add_argument("--clock-seconds", type=int, default=0)
     a = p.parse_args()
     a.output.mkdir(parents=True, exist_ok=False)
@@ -59,7 +60,8 @@ def main():
         shared = a.output / ("widac-dsp.dll" if os.name == "nt" else "libwidac-dsp.so")
         run(cc+flags+["-shared"]+([] if os.name=="nt" else ["-fPIC"])+[str(x) for x in SOURCES]+
             [str(HERE/"dsp_probe.c"),"-lm","-o",str(shared)],a.output/"build-probe.log")
-        run([sys.executable,HERE/"dsp_quality.py","--library",shared,"--output",a.output/"audio"],a.output/"quality.log")
+        run([sys.executable,HERE/"dsp_quality.py","--library",shared,"--output",a.output/"audio"]+
+            (["--require-speech"] if a.require_speech else []),a.output/"quality.log")
         report["quality"] = json.loads((a.output/"audio"/"quality.json").read_text(encoding="utf-8"))
         report["probe_sha256"] = digest(shared)
     tracked = list(SOURCES)+list(PROTOCOL.glob("widac_*clock.h"))+[PROTOCOL/"widac_frame_ring.h",
