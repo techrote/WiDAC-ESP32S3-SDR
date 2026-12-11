@@ -18,6 +18,16 @@ source commits remain reproducible through Git. Default paired network, wire
 format, PCM16 stereo 48 kHz UAC2 descriptors, Reports 1–8 and microphone FIFO
 prefill remain controls. R27 no-prefill is a separate experimental variable.
 
+The source-baseline matrix additionally retains the initial WiDAC prototype,
+`35303489882098e4fca4255c27554f88babf0afe`, tree
+`7b56988c4b0cf3d3e9cda8b447edb1dd37b1ec1b`, and its original RX/TX images.
+This historical original, the exact R28 checkpoint and exact predecessor
+clock-v2 are distinct archived controls. The modern `original` selector is
+R28-equivalent and is labelled that way in new comparisons. The first prototype
+has older diagnostics/pairing; do not present it as a drop-in matched R18 pair.
+Authenticated asset identities are in `historical-assets.json`; byte recovery
+has its own receipt and cannot be inferred from a release label.
+
 Three actual specialists own isolated worktrees: clock/DSP, transport and
 USB/firmware. The parent owns integration laboratories, Windows evaluation,
 CI, intake, selection, delivery and physical handover. No specialist may spawn

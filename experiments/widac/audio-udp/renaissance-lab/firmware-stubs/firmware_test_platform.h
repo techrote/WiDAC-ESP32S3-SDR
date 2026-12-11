@@ -94,15 +94,24 @@ static unsigned fixture_lock_depth;
 #define portEXIT_CRITICAL(m) do {(void)(m);assert(fixture_lock_depth);--fixture_lock_depth;} while (0)
 #define pdPASS 1
 #define pdTRUE 1
+#define pdFALSE 0
 #define pdFAIL 0
 #define portMAX_DELAY UINT32_MAX
 #define pdMS_TO_TICKS(x) (x)
 #define tskNO_AFFINITY -1
+static bool fixture_isr;
+static unsigned fixture_isr_notifications;
+static unsigned fixture_task_api_in_isr;
+static inline bool xPortInIsrContext(void){return fixture_isr;}
+#define portENTER_CRITICAL_ISR(m) portENTER_CRITICAL(m)
+#define portEXIT_CRITICAL_ISR(m) portEXIT_CRITICAL(m)
+#define portYIELD_FROM_ISR() do {} while (0)
 static unsigned fixture_notifications;
 static unsigned fixture_task_waits;
 static bool fixture_running_task;
 static jmp_buf fixture_task_return;
-static inline void xTaskNotifyGive(TaskHandle_t task) {(void)task;++fixture_notifications;}
+static inline void xTaskNotifyGive(TaskHandle_t task) {(void)task;++fixture_notifications;if(fixture_isr)++fixture_task_api_in_isr;}
+static inline void vTaskNotifyGiveFromISR(TaskHandle_t task,BaseType_t *woken){(void)task;assert(fixture_isr);++fixture_notifications;++fixture_isr_notifications;*woken=pdFALSE;}
 static inline unsigned ulTaskNotifyTake(int clear, unsigned ticks) {(void)clear;(void)ticks;if (fixture_running_task && ++fixture_task_waits>1)longjmp(fixture_task_return,1);return 1;}
 static inline TickType_t xTaskGetTickCount(void) {return 0;}
 static inline void vTaskDelayUntil(TickType_t *t,TickType_t dt){*t+=dt;if(fixture_running_task)longjmp(fixture_task_return,1);}
@@ -116,11 +125,12 @@ static bool fixture_no_fifo;
 static unsigned fixture_accept_limit=UINT32_MAX;
 static uint8_t fixture_accepted[65536];
 static size_t fixture_accepted_size;
+static void (*fixture_on_write)(void);
 static inline tu_fifo_t *tud_audio_n_get_ep_in_ff(uint8_t id){(void)id;return fixture_no_fifo?NULL:&fixture_fifo;}
 static inline tu_fifo_t *tud_audio_get_ep_in_ff(void){return tud_audio_n_get_ep_in_ff(0);}
 static inline uint16_t tu_fifo_remaining(tu_fifo_t *f){return f->depth-f->used;}
 static inline uint16_t tu_fifo_depth(tu_fifo_t *f){return f->depth;}
-static inline uint16_t tud_audio_n_write(uint8_t id,const void *data,uint16_t bytes){(void)id;uint16_t n=bytes;if(n>tu_fifo_remaining(&fixture_fifo))n=tu_fifo_remaining(&fixture_fifo);if(n>fixture_accept_limit)n=(uint16_t)fixture_accept_limit;assert(fixture_accepted_size+n<=sizeof(fixture_accepted));memcpy(fixture_accepted+fixture_accepted_size,data,n);fixture_accepted_size+=n;fixture_fifo.used+=n;return n;}
+static inline uint16_t tud_audio_n_write(uint8_t id,const void *data,uint16_t bytes){(void)id;if(fixture_on_write){void (*hook)(void)=fixture_on_write;fixture_on_write=NULL;hook();}uint16_t n=bytes;if(n>tu_fifo_remaining(&fixture_fifo))n=tu_fifo_remaining(&fixture_fifo);if(n>fixture_accept_limit)n=(uint16_t)fixture_accept_limit;assert(fixture_accepted_size+n<=sizeof(fixture_accepted));memcpy(fixture_accepted+fixture_accepted_size,data,n);fixture_accepted_size+=n;fixture_fifo.used+=n;return n;}
 static inline uint16_t tud_audio_write(const void *data,uint16_t bytes){return tud_audio_n_write(0,data,bytes);}
 static inline void tud_audio_n_clear_ep_out_ff(uint8_t id){(void)id;}
 static inline int tud_audio_n_available(uint8_t id){(void)id;return 0;}

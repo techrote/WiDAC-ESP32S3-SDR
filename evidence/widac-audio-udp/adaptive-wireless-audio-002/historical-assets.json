@@ -1,0 +1,385 @@
+{
+  "schema": "widac-historical-asset-index-v1",
+  "repository": "techrote/WiDAC-ESP32S3-SDR",
+  "observed_utc": "2026-12-11T01:21:00Z",
+  "original_prototype": {
+    "commit": "35303489882098e4fca4255c27554f88babf0afe",
+    "tree": "7b56988c4b0cf3d3e9cda8b447edb1dd37b1ec1b"
+  },
+  "assets": [
+    {
+      "id": 812656290,
+      "name": "package-receipt.json",
+      "bytes": 498,
+      "sha256": "8aae1749656082bd515ee06222b4a077ea2f08a5c6ea2b833b50666ac5799bbc",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/package-receipt.json"
+    },
+    {
+      "id": 813358389,
+      "name": "r21-r18tag-tone-5m-20261130-trial-evidence.zip",
+      "bytes": 50484657,
+      "sha256": "bb509898a07327fd08e3c0e6558bcff6b34bebf8639ace2d9033bb80f8631f52",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r21-r18tag-tone-5m-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 813390201,
+      "name": "r21-r18tag-tone-5m-repeat2-20261130-trial-evidence.zip",
+      "bytes": 49637549,
+      "sha256": "9b8269ae3ec43f7c4c59186e96ea67af85b7f05b188aad3812e678c041fc2a79",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r21-r18tag-tone-5m-repeat2-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 813435421,
+      "name": "r21-r18tag-tone-5m-repeat3-20261130-trial-evidence.zip",
+      "bytes": 49567931,
+      "sha256": "4a51d7d94b6e62fe495035b6a96fff7eff335803b16e08617672210bf280c656",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r21-r18tag-tone-5m-repeat3-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 813638570,
+      "name": "r22-r18ch13-tone-10s-20261130-trial-evidence.zip",
+      "bytes": 2354332,
+      "sha256": "d3f41194667e3e118df2ebd0cc867a881ce12e37efdab35d0e7816177997d435",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r22-r18ch13-tone-10s-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 813638575,
+      "name": "r22-r18ch13-tone-5m-20261130-trial-evidence.zip",
+      "bytes": 49378792,
+      "sha256": "c37068b94ebb8fdac5461d8ec6d9ad5bb4db77dbb53b1e1916b0de5ba4e269b8",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r22-r18ch13-tone-5m-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 813698568,
+      "name": "r22-r18ch13-tone-5m-repeat2-20261130-trial-evidence.zip",
+      "bytes": 49372699,
+      "sha256": "e70bcbc5f349190c2d55f98ab15f2f1138de775d15b85415806c1f30d3cc8e9b",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r22-r18ch13-tone-5m-repeat2-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 813680392,
+      "name": "r22-r18ch13-tone-5m-repeat3-20261130-trial-evidence.zip",
+      "bytes": 49787642,
+      "sha256": "976abe396a4e1736883175e967785a4189ca7ccab73a19e4b132a9c0db85bb0f",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r22-r18ch13-tone-5m-repeat3-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 814489784,
+      "name": "r23-asrc-frequency-check-1400hz-300s-20261130.zip",
+      "bytes": 64103259,
+      "sha256": "4e1666c42f1f72a370a2ac31583014d819817adee4a47553272e54378cf3770d",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r23-asrc-frequency-check-1400hz-300s-20261130.zip"
+    },
+    {
+      "id": 813994996,
+      "name": "r23-r18ch13-tone-30m-20261130-trial-evidence.zip",
+      "bytes": 300247085,
+      "sha256": "0b767ac0464e5580d064cf01a2a3f2c64595aa52db962fffba9ae6178170deee",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r23-r18ch13-tone-30m-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 813801752,
+      "name": "r23-r18ch13-tone-5m-20261130-trial-evidence.zip",
+      "bytes": 49076658,
+      "sha256": "83b748522c6bc1d095b491140dd7edf67ed1f7053a9f5a47f90297ec0705652f",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r23-r18ch13-tone-5m-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 813822716,
+      "name": "r23-r18ch13-tone-5m-repeat2-20261130-trial-evidence.zip",
+      "bytes": 49282614,
+      "sha256": "12fd3daa7e35467b2806bf4091c6ec4e0492a4ccbf28fa5c379b6e346ff0f4b1",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r23-r18ch13-tone-5m-repeat2-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 813848155,
+      "name": "r23-r18ch13-tone-5m-repeat3-20261130-trial-evidence.zip",
+      "bytes": 49423061,
+      "sha256": "e57ce18f4cb1d25f8098d0ba0e33d636665fd904be8a3676f47d37fe1875a903",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r23-r18ch13-tone-5m-repeat3-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 814715619,
+      "name": "r24-prefill-trim-1400hz-10cycle-analysis-20261130.zip",
+      "bytes": 22747329,
+      "sha256": "1b8243268a1505964cc670771f4b88bc24b7468720838dd0e195965d5faae5c4",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r24-prefill-trim-1400hz-10cycle-analysis-20261130.zip"
+    },
+    {
+      "id": 814715618,
+      "name": "r24-r18ch13-tone-5m-20261130.zip",
+      "bytes": 63948832,
+      "sha256": "d6c80de12116f5e2413495f538832df45e06d8461d99557b72be11b3a34849d2",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r24-r18ch13-tone-5m-20261130.zip"
+    },
+    {
+      "id": 814968029,
+      "name": "r25-hid-open-across-capture-20261130-trial-evidence.zip",
+      "bytes": 2335088,
+      "sha256": "dbe6c1746b813d2e36bea4b12155a03345d59fa5a8138bf9f781f0b7993155c2",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r25-hid-open-across-capture-20261130-trial-evidence.zip"
+    },
+    {
+      "id": 814771479,
+      "name": "r25-initial-profile-mismatch-20261130.zip",
+      "bytes": 16429040,
+      "sha256": "9749b43dbfc269c3218a193a839ad6aca13826116e70de2ae1e2a7f9ad9f4921",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r25-initial-profile-mismatch-20261130.zip"
+    },
+    {
+      "id": 814879680,
+      "name": "r25-r18ch13-persistent-source-10capture-20261130.zip",
+      "bytes": 27146281,
+      "sha256": "b7dd8ea137a97b2d8bd4b2419b17e8692859061abb146f79bf42c7761b1de7ce",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r25-r18ch13-persistent-source-10capture-20261130.zip"
+    },
+    {
+      "id": 814910644,
+      "name": "r25-r18ch13-pilot-10s-20261130.zip",
+      "bytes": 4671609,
+      "sha256": "63d66b5a3a1e3621370d818d69e88ec627521f1f4e8d1c88a89932ddd2c357aa",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r25-r18ch13-pilot-10s-20261130.zip"
+    },
+    {
+      "id": 815324079,
+      "name": "r26-capture-lifecycle-20x10s-20261201-trial-evidence.zip",
+      "bytes": 52760729,
+      "sha256": "5e2b6794b6485240ec093374f2580738f02e45271261d868409ada9857103d25",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r26-capture-lifecycle-20x10s-20261201-trial-evidence.zip"
+    },
+    {
+      "id": 815216932,
+      "name": "r26-r18ch13-sequence-10s-20261201-trial-evidence.zip",
+      "bytes": 4956363,
+      "sha256": "816cd1fe3151504bbfdc503e35306aa03bfe6fb5b3c455fa41d4f577990acea8",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r26-r18ch13-sequence-10s-20261201-trial-evidence.zip"
+    },
+    {
+      "id": 815279904,
+      "name": "r26-r18ch13-sequence-300s-20261201-trial-evidence.zip",
+      "bytes": 103031632,
+      "sha256": "03ca7e110a09bdcf85aca8fe87069879fc1ca3c428c9d07830091b2c142cca95",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r26-r18ch13-sequence-300s-20261201-trial-evidence.zip"
+    },
+    {
+      "id": 815216933,
+      "name": "r26-r18ch13-tone-10s-20261201-trial-evidence.zip",
+      "bytes": 2362460,
+      "sha256": "4cc8888ace30eeb62459356215fee6866c34ce25337bb3c9101d11f77651e9b4",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r26-r18ch13-tone-10s-20261201-trial-evidence.zip"
+    },
+    {
+      "id": 815216929,
+      "name": "r26-r18ch13-tone-300s-20261201-trial-evidence.zip",
+      "bytes": 49747128,
+      "sha256": "a43f31323241acf235769e2b1c2d76c44eacc22a60c9196d4aafbafbd38096b7",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/r26-r18ch13-tone-300s-20261201-trial-evidence.zip"
+    },
+    {
+      "id": 813508053,
+      "name": "rx-r22-playout-priority-20261130.zip",
+      "bytes": 524462,
+      "sha256": "c2c5f56fb2fbedb36cd4830d919cfcc9f8aa4834a35b4df1e290deac96cf57f4",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/rx-r22-playout-priority-20261130.zip"
+    },
+    {
+      "id": 813751620,
+      "name": "rx-r23-rx7-playout7-20261130.zip",
+      "bytes": 524498,
+      "sha256": "275856bf1284ffabd6a5377fba439cc2f5f0f7e62dfdab464267380b3e7d726f",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/rx-r23-rx7-playout7-20261130.zip"
+    },
+    {
+      "id": 814715636,
+      "name": "rx-r25-generation-lock-channel13-20261130.zip",
+      "bytes": 524344,
+      "sha256": "33842ceb6fa050b56565215e1fdb2d7e6886a57c57b11a95002661459b3301d4",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/rx-r25-generation-lock-channel13-20261130.zip"
+    },
+    {
+      "id": 814771481,
+      "name": "rx-r25-r18ch13-generation-lock-20261130.zip",
+      "bytes": 524207,
+      "sha256": "e30160a6b7a0978fca699a8a7819d808f94d1e71719acb4fb419de0b3b8fe147",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/rx-r25-r18ch13-generation-lock-20261130.zip"
+    },
+    {
+      "id": 812656292,
+      "name": "widac-r18-channel13-app-pair.zip",
+      "bytes": 1044403,
+      "sha256": "c946156149a6f415cf6dbbb5dbb4d864e2f87ba1dcc59696089f89de0523aed6",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/widac-r18-channel13-app-pair.zip"
+    },
+    {
+      "id": 815097541,
+      "name": "widac-r26-rx-channel13-20261201-app-only.zip",
+      "bytes": 524794,
+      "sha256": "cbde6a7775eb23973dccd7c196e7f03f1eec3e479a1038480b1d929151d13ec0",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/widac-r26-rx-channel13-20261201-app-only.zip"
+    },
+    {
+      "id": 815428293,
+      "name": "widac-r27-rx-no-uac-mic-prefill-20261201-app-only.zip",
+      "bytes": 524974,
+      "sha256": "f8daa89b46a56c54991d617e7d98c263e49d88ac90e53facfb1d95dd5708072b",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/widac-r27-rx-no-uac-mic-prefill-20261201-app-only.zip"
+    },
+    {
+      "id": 815501591,
+      "name": "widac-r27-rx-no-uac-mic-prefill-20261201-release-artifact-receipt.json",
+      "bytes": 1673,
+      "sha256": "75de66a00f2c807ce58a2ce2a0bd5c2cee55381fd9d3c41964015dc0526473a4",
+      "release_id": 463362372,
+      "tag": "widac-audio-udp-r18-channel13-20261130",
+      "critical": false,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-2b035b939684a7e5efe6/widac-r27-rx-no-uac-mic-prefill-20261201-release-artifact-receipt.json"
+    },
+    {
+      "id": 807001044,
+      "name": "widac_udp_audio.bin",
+      "bytes": 795488,
+      "sha256": "2508227639e47c0a7f51083b1fad8f5615b1ebe00db81f608d6a2bc1aa0dc534",
+      "release_id": 462053261,
+      "tag": "widac-audio-udp-3530348",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-249a5688a845c6bcf91f/widac_udp_audio.bin"
+    },
+    {
+      "id": 807002301,
+      "name": "widac_udp_source_tx.bin",
+      "bytes": 792160,
+      "sha256": "8e103d1447013978d296ce3153c53b6d01f0c81cd0f7a030b973579fab3cad2f",
+      "release_id": 462053261,
+      "tag": "widac-audio-udp-3530348",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/releases/download/untagged-249a5688a845c6bcf91f/widac_udp_source_tx.bin"
+    },
+    {
+      "id": 15450375006,
+      "kind": "workflow",
+      "name": "widac-r26-rx-firmware-15450375006.zip",
+      "bytes": 523898,
+      "sha256": "1c5791638138d5585b55f8067d59d79b59af8eac6a37f92dcb804fb3b798fe8e",
+      "run_id": 46569086914,
+      "source_commit": "1cb5c3962f6dcf3f1f817ab7b3b82b2b290d748d",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46569086914/artifacts/15450375006"
+    },
+    {
+      "id": 15557810016,
+      "kind": "workflow",
+      "name": "widac-r26-rx-firmware-15557810016.zip",
+      "bytes": 523896,
+      "sha256": "2cd93b09a1df67e5d40cd0e27498a0bf9a2357c62c4c3a705c66d2efdb46ef17",
+      "run_id": 46780087399,
+      "source_commit": "b25f119bd4fc1626cc2ff668a081d4f9e6422ccf",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46780087399/artifacts/15557810016"
+    },
+    {
+      "id": 15557280962,
+      "kind": "workflow",
+      "name": "widac-clock-v2-rx-firmware-15557280962.zip",
+      "bytes": 524336,
+      "sha256": "c55b31de3160898c43a586752434efeaf6da226c7a7be92e4dcbf68eeb5ec25f",
+      "run_id": 46780087399,
+      "source_commit": "b25f119bd4fc1626cc2ff668a081d4f9e6422ccf",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46780087399/artifacts/15557280962"
+    }
+  ],
+  "statement": "Repository release metadata identities only until replay_archived_audio.py verifies downloaded bytes. Draft release assets require authorized repository read access. Current board contents are unknown."
+}

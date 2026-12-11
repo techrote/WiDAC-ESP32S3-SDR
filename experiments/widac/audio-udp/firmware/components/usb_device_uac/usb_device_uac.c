@@ -85,8 +85,28 @@ typedef struct {
 
 static uac_device_t *s_uac_device = NULL;
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
+#if WIDAC_UAC_MIC_EPOCH
+#define UAC_ENTER_CRITICAL() do { if (xPortInIsrContext()) portENTER_CRITICAL_ISR(&s_mux); else portENTER_CRITICAL(&s_mux); } while (0)
+#define UAC_EXIT_CRITICAL() do { if (xPortInIsrContext()) portEXIT_CRITICAL_ISR(&s_mux); else portEXIT_CRITICAL(&s_mux); } while (0)
+#else
 #define UAC_ENTER_CRITICAL()    portENTER_CRITICAL(&s_mux)
 #define UAC_EXIT_CRITICAL()     portEXIT_CRITICAL(&s_mux)
+#endif
+
+static void notify_audio_task(TaskHandle_t handle)
+{
+#if WIDAC_UAC_MIC_EPOCH
+    /* Pinned TinyUSB audiod_xfer_isr is called directly from the DCD event
+     * handler. Endpoint callbacks can therefore run in hardware IRQ context. */
+    if (xPortInIsrContext()) {
+        BaseType_t higher_priority_task_woken = pdFALSE;
+        vTaskNotifyGiveFromISR(handle, &higher_priority_task_woken);
+        if (higher_priority_task_woken) portYIELD_FROM_ISR();
+        return;
+    }
+#endif
+    xTaskNotifyGive(handle);
+}
 
 #if WIDAC_UAC_MIC_EPOCH
 static uint32_t mic_input_epoch(void)
@@ -186,11 +206,11 @@ void uac_device_notify_bus_event(uac_device_bus_event_t event)
             s_uac_device->resume_mic_active = false;
             if (s_uac_device->spk_active) {
                 notify_stream_state(UAC_STREAM_PLAYBACK, true);
-                xTaskNotifyGive(s_uac_device->spk_task_handle);
+                notify_audio_task(s_uac_device->spk_task_handle);
             }
             if (s_uac_device->mic_active) {
                 notify_stream_state(UAC_STREAM_CAPTURE, true);
-                xTaskNotifyGive(s_uac_device->mic_task_handle);
+                notify_audio_task(s_uac_device->mic_task_handle);
             }
             ESP_LOGI(TAG, "USB resumed");
         }
@@ -480,7 +500,7 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
         s_uac_device->resume_spk_active = true;
         notify_stream_state(UAC_STREAM_PLAYBACK, true);
         s_uac_device->spk_bytes_per_ms = s_uac_device->current_sample_rate / 1000 * SPEAK_CHANNEL_NUM * CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_RX;
-        xTaskNotifyGive(s_uac_device->spk_task_handle);
+        notify_audio_task(s_uac_device->spk_task_handle);
         TU_LOG1("Speaker interface %d-%d opened", itf, alt);
         printf("Speaker interface %d-%d opened\n", itf, alt);
     }
@@ -516,7 +536,7 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
             }
         }
 #endif
-        xTaskNotifyGive(s_uac_device->mic_task_handle);
+        notify_audio_task(s_uac_device->mic_task_handle);
         TU_LOG1("Microphone interface %d-%d opened", itf, alt);
         printf("Microphone interface %d-%d opened\n", itf, alt);
     }
@@ -560,7 +580,7 @@ bool tud_audio_rx_done_isr(uint8_t rhport, uint16_t n_bytes_received, uint8_t fu
     }
 
     s_uac_device->spk_data_size = tud_audio_n_read(func_id, s_uac_device->spk_buf, bytes_require);
-    xTaskNotifyGive(s_uac_device->spk_task_handle);
+    notify_audio_task(s_uac_device->spk_task_handle);
     return true;
 }
 
@@ -574,19 +594,29 @@ bool tud_audio_tx_done_isr(uint8_t rhport, uint16_t n_bytes_sent, uint8_t func_i
     tu_fifo_t *sw_in_fifo = tud_audio_n_get_ep_in_ff(func_id);
     if (sw_in_fifo == NULL) return true;
 #if WIDAC_UAC_MIC_EPOCH
-    /* TinyUSB calls this from its USB task, despite the historical _isr name.
-     * Only that task writes the endpoint FIFO; mic task owns callback production.
+    /* TinyUSB can call this from DWC2 interrupt context. The handoff uses
+     * context-correct critical sections and task notification APIs; no DSP,
+     * application input callback, blocking lock or allocation runs here.
      * Keep pending suffixes until actual FIFO acceptance in demand mode. */
     UAC_ENTER_CRITICAL();
     mic_refresh_epoch();
     if (s_uac_device->mic_service.active &&
         s_uac_device->mic_service.pending_bytes != 0 &&
         (WIDAC_UAC_MIC_DEMAND || tu_fifo_remaining(sw_in_fifo) >= bytes_require)) {
+        const uint32_t enqueue_epoch = s_uac_device->mic_service.input_epoch;
         size_t accepted = tud_audio_n_write(func_id,
             s_uac_device->mic_buf_read + s_uac_device->mic_service.pending_offset,
             s_uac_device->mic_service.pending_bytes);
         widac_mic_service_written(&s_uac_device->mic_service, accepted,
             WIDAC_UAC_MIC_DEMAND != 0);
+        const uint32_t after_enqueue_epoch = mic_input_epoch();
+        if (after_enqueue_epoch != enqueue_epoch) {
+            /* The source epoch is owned on another core. Detect a transition
+             * during FIFO copying; accepted bytes cannot be claimed retracted. */
+            s_uac_device->mic_service.cross_epoch_queued_bytes += (uint32_t)accepted;
+            widac_mic_service_transition(&s_uac_device->mic_service,
+                s_uac_device->mic_active, after_enqueue_epoch, false);
+        }
         s_uac_device->mic_data_size = (int)s_uac_device->mic_service.pending_bytes;
     }
     const bool request = s_uac_device->mic_service.active &&
@@ -594,7 +624,7 @@ bool tud_audio_tx_done_isr(uint8_t rhport, uint16_t n_bytes_sent, uint8_t func_i
         tu_fifo_remaining(sw_in_fifo) >= bytes_require;
     UAC_EXIT_CRITICAL();
 #if WIDAC_UAC_MIC_DEMAND
-    if (request) xTaskNotifyGive(s_uac_device->mic_task_handle);
+    if (request) notify_audio_task(s_uac_device->mic_task_handle);
 #else
     (void)request;
 #endif

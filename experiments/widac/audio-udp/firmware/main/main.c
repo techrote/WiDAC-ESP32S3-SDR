@@ -649,6 +649,7 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     s_rx_output_frontier += frames;
     const int32_t callback_rate_ppm = atomic_load_explicit(&s_rx_observer_ppm, memory_order_relaxed);
     const bool callback_rate_valid = atomic_load_explicit(&s_rx_observer_valid, memory_order_relaxed);
+    const uint32_t callback_rate_generation = atomic_load_explicit(&s_rx_observer_generation, memory_order_relaxed);
     portEXIT_CRITICAL(&s_rx_frontier_lock);
 #endif
     const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
@@ -723,7 +724,8 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     bool rate_valid = false;
     bool disturbed = false;
 #if WIDAC_RX_RATE_ESTIMATOR
-    rate_valid = callback_rate_valid;
+    rate_valid = callback_rate_valid && callback_rate_generation ==
+        atomic_load_explicit(&s_rx_observer_generation, memory_order_acquire);
     rate_ppm = callback_rate_ppm;
 #endif
 #if WIDAC_RX_ADAPTIVE_JITTER
@@ -1262,9 +1264,9 @@ static void receiver_task(void *context)
             uint64_t output_frontier;
             portENTER_CRITICAL(&s_rx_frontier_lock);
             output_frontier = s_rx_output_frontier;
-            portEXIT_CRITICAL(&s_rx_frontier_lock);
             const uint32_t observer_generation = atomic_load_explicit(
-                &s_rx_observer_generation, memory_order_acquire);
+                &s_rx_observer_generation, memory_order_relaxed);
+            portEXIT_CRITICAL(&s_rx_frontier_lock);
             const bool eligible = atomic_load_explicit(&s_rx_stream_active,
                 memory_order_acquire);
             (void)widac_rate_observer_update(&s_rate_observer,
@@ -1343,6 +1345,9 @@ static void playout_task(void *context)
 #if WIDAC_RX_ADAPTIVE_JITTER
             const bool ready = widac_adaptive_playout_pop(&s_adaptive_playout,
                 &s_jitter, pcm, &info, (uint64_t)esp_timer_get_time());
+            /* A generated gap changes transport health during pop itself. */
+            atomic_store_explicit(&s_rx_transport_healthy,
+                widac_adaptive_playout_healthy(&s_adaptive_playout), memory_order_release);
 #else
             const bool ready = widac_jitter_pop(&s_jitter, pcm, &info);
 #endif
@@ -1516,11 +1521,12 @@ static void status_task(void *context)
 #if WIDAC_RX_LIFECYCLE
             widac_mic_service_t mic;
             if (uac_device_mic_service_snapshot(&mic)) {
-                ESP_LOGI(TAG, "uac-service produced=%lu queued=%lu pending=%lu epoch-discard=%lu overwrite=%lu rejected=%lu partial=%lu errors=%lu",
+                ESP_LOGI(TAG, "uac-service produced=%lu queued=%lu pending=%lu epoch-discard=%lu overwrite=%lu rejected=%lu partial=%lu errors=%lu cross-epoch=%lu",
                     (unsigned long)mic.produced_bytes, (unsigned long)mic.queued_bytes,
                     (unsigned long)mic.pending_bytes, (unsigned long)mic.discarded_epoch_bytes,
                     (unsigned long)mic.discarded_overwrite_bytes, (unsigned long)mic.rejected_callback_bytes,
-                    (unsigned long)mic.partial_writes, (unsigned long)mic.callback_errors);
+                    (unsigned long)mic.partial_writes, (unsigned long)mic.callback_errors,
+                    (unsigned long)mic.cross_epoch_queued_bytes);
             }
 #endif
         }

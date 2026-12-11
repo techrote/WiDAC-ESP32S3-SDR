@@ -202,7 +202,13 @@ unsigned widac_adaptive_playout_budget(widac_adaptive_playout_t *a,widac_jitter_
         j->primed=false;++a->metrics.rebuffer_events;disturb(a,now);
         raise_target(a,a->config.max_reserve_packets,now);
     }
-    a->urgent=used<target;
+    /* target is PRE-read occupancy. The UAC callback consumes two packets
+     * (480 frames); chasing target immediately afterward biases the ASRC PI.
+     * Keep the nominal one-packet service cadence until the post-read reserve
+     * is threatened. This adapter is for the pinned 10 ms / 480-frame profile. */
+    uint32_t low_water=target>2u*WIDAC_PACKET_FRAMES?target-2u*WIDAC_PACKET_FRAMES:0u;
+    if(low_water<2u*WIDAC_PACKET_FRAMES)low_water=2u*WIDAC_PACKET_FRAMES;
+    a->urgent=used<low_water;
     unsigned room=(WIDAC_FRAME_RING_CAPACITY-used)/WIDAC_PACKET_FRAMES,budget=0;
     if(room&&j->have_session){
         if(!j->primed){

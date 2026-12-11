@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: widac-r002-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -176,6 +177,8 @@ jobs:
           assert not r["rx_clock_log"] and not r["source_dirty"]
           assert r["compiled_hid_report_descriptor"]["sha256"] == "6552898b2396a5cad9a6af218c7a7bb9c64d19bd34c7bbc8ec60a605c003531e"
           assert hashlib.sha256((b/r["image"]).read_bytes()).hexdigest() == r["image_sha256"]
+          fields = ("source_revision", "git_tree", "rx_profile", "idf_revision", "image_size_bytes", "image_sha256", "elf_sha256", "sdkconfig_sha256", "profile_manifest_sha256", "runtime_configuration", "elf_allocated_sections")
+          print("WIDAC_TARGET_RECEIPT " + json.dumps({k:r[k] for k in fields}, sort_keys=True))
           PY
           mkdir -p "$RUNNER_TEMP/widac-r002-target"
           for file in widac_udp_audio.bin widac_udp_audio.elf widac_udp_audio.map sdkconfig widac-profile.json widac-rx-build-receipt.json widac-hid-report-descriptor.bin; do
@@ -186,4 +189,88 @@ jobs:
         with:
           name: widac-r002-${{ matrix.profile }}-rx-firmware
           path: ${{ runner.temp }}/widac-r002-target
+          if-no-files-found: error
+
+  historical-bytes:
+    name: Original physical recording and image byte recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r experiments/widac/audio-udp/tools/requirements-audio-analysis.txt
+      - name: Recover authenticated historical bytes without hardware
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python experiments/widac/audio-udp/tools/replay_archived_audio.py --scope critical --retain-archives --output "$RUNNER_TEMP/widac-r002-history"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widac-r002-historical-recovery
+          path: ${{ runner.temp }}/widac-r002-history
+          compression-level: 0
+          if-no-files-found: error
+
+  windows-evaluator:
+    name: Portable Windows recording evaluator
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build portable offline application
+        shell: pwsh
+        run: |
+          python -m pip install -r experiments/widac/audio-udp/tools/requirements-evaluator-build.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m PyInstaller --noconfirm --clean --onedir --name WiDAC-Evaluate --distpath "$env:RUNNER_TEMP/widac-evaluator" --workpath "$env:RUNNER_TEMP/widac-evaluator-work" --specpath "$env:RUNNER_TEMP/widac-evaluator-spec" experiments/widac/audio-udp/tools/evaluate_gui.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Execute packaged application and preserve historical failure
+        shell: python
+        run: |
+          import hashlib, json, os, pathlib, shutil, struct, subprocess, sys, wave
+          folder=pathlib.Path(os.environ["RUNNER_TEMP"])/"widac-evaluator/WiDAC-Evaluate"
+          exe=folder/"WiDAC-Evaluate.exe"
+          fixtures=folder/"smoke-evidence"
+          fixtures.mkdir()
+          wav=fixtures/"stereo-test.wav"
+          with wave.open(str(wav),"wb") as stream:
+              stream.setparams((2,2,48000,0,"NONE","not compressed"))
+              stream.writeframes(b"".join(struct.pack("<hh", (i*7919)%20001-10000, 10000-(i*3571)%20001) for i in range(24000)))
+          subprocess.run([str(exe),"--self-test-gui"],check=True,timeout=60)
+          subprocess.run([str(exe),"--wav",str(wav),"--output",str(fixtures/"wave.json"),"--html",str(fixtures/"wave.html")],check=True,timeout=90)
+          measured=json.loads((fixtures/"wave.json").read_text())
+          assert measured["waveform"]["frames"]==24000 and measured["physical_acceptance"]=="HOLD"
+          original=pathlib.Path("evidence/widac-audio-udp/physical/r26-capture-lifecycle-20x10s-20261201/series-summary.json")
+          shutil.copy2(original,fixtures/"historical-r26-input.json")
+          replay=subprocess.run([str(exe),"--series",str(fixtures/"historical-r26-input.json"),"--output",str(fixtures/"historical-r26.json"),"--html",str(fixtures/"historical-r26.html")],timeout=90)
+          assert replay.returncode==4, "Packaged evaluator must retain historical FAIL"
+          hist=json.loads((fixtures/"historical-r26.json").read_text())
+          assert hist["original_passes"]==15 and hist["silent_first_10ms_slices"]==19
+          shutil.copy2("docs/widac-renaissance-002/EVALUATOR.md",folder/"READ-ME.md")
+          (folder/"dependency-versions.txt").write_text(subprocess.check_output([sys.executable,"-m","pip","freeze"],text=True),encoding="utf-8")
+          identity={"schema":"widac-portable-evaluator-delivery-v1","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),"source_tree":subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip(),"host_os":"GitHub hosted Windows","physical_execution":False,"checks":{"desktop_widgets":True,"frozen_numpy_pcm_analysis":True,"historical_negative_preserved":True},"files":[]}
+          for path in sorted(folder.rglob("*")):
+              if path.is_file():
+                  identity["files"].append({"path":path.relative_to(folder).as_posix(),"bytes":path.stat().st_size,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()})
+          (folder/"delivery-receipt.json").write_text(json.dumps(identity,indent=2)+"\n",encoding="utf-8")
+          print("WIDAC_WINDOWS_EVALUATOR "+json.dumps({k:v for k,v in identity.items() if k!="files"}))
+          print("WIDAC_WINDOWS_EXE "+json.dumps(next(f for f in identity["files"] if f["path"]=="WiDAC-Evaluate.exe")))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widac-r002-windows-evaluator
+          path: ${{ runner.temp }}/widac-evaluator/WiDAC-Evaluate
           if-no-files-found: error

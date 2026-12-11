@@ -1,0 +1,62 @@
+# USB microphone service audit — experimental
+
+## Pinned call chain
+
+The checked WiDAC component lock selects Espressif TinyUSB 0.19.0~3.
+The R27 build receipt identifies its commit as
+`ab4a1817907ed865b10a712b5e03e5e0a9902df5`.
+At that exact source, [dcd_event_handler in usbd.c](https://github.com/espressif/tinyusb/blob/ab4a1817907ed865b10a712b5e03e5e0a9902df5/src/device/usbd.c)
+calls the class transfer ISR directly.
+The [audio class](https://github.com/espressif/tinyusb/blob/ab4a1817907ed865b10a712b5e03e5e0a9902df5/src/class/audio/audio_device.c)
+handles the isochronous IN path in audiod_xfer_isr, which reaches
+tud_audio_tx_done_isr through audiod_tx_xfer_isr. This callback can execute in
+DWC2 interrupt context. Its name is significant.
+
+An earlier local reconstruction incorrectly described that callback as a USB
+task callback. That claim was corrected before physical qualification. The
+initial host fixture did not model interrupt context; its scoped passes could
+not detect the mistake. The strengthened fixture enters explicit interrupt
+context and rejects task-only notification use there.
+
+## Experimental implementation
+
+Epoch-enabled component paths choose task or ISR critical-section forms using
+xPortInIsrContext. notify_audio_task chooses vTaskNotifyGiveFromISR with the
+higher-priority wake convention inside an interrupt, and xTaskNotifyGive in a
+task. The original reference path keeps its historical behavior.
+
+Microphone endpoint callbacks only move a bounded pending block, update bounded
+handoff state and request work. They execute no DSP, heap allocation, application
+input callback or blocking task mutex. The application capture callback is called
+from usb_mic_task. The advanced DSP ring mutex therefore remains task-only.
+
+Demand mode creates PCM only when the IN FIFO has capacity for the next fixed
+480-frame block and the previous block is fully accepted. Partial accepts retain
+their byte suffix. Epoch mode rejects callbacks whose USB or source generation
+changed during production, and discards old pending PCM before FIFO enqueue.
+Already enqueued endpoint/host data is outside that handoff fence.
+
+## Evidence and limits
+
+The production fixture compiles the same usb_device_uac.c against deterministic
+IDF/TinyUSB test doubles. It checks original prefill, independent no-prefill,
+generation rejection, overwrite protection, partial-write retention, and
+interrupt-safe notifications. It does not reproduce USB scheduling, hardware
+interrupt preemption, endpoint ACKs or host buffering.
+
+Hosted target compilation proves use of the actual pinned SDK APIs. Physical
+tests must still measure callback and critical-section duration, HID coexistence,
+suspend/resume, attach/detach and unchanged full-window startup acceptance.
+No board, radio or serial port was accessed by this audit.
+
+## Concurrent source-epoch boundary
+
+The source generation belongs to another core. Epoch-enabled enqueue checks it
+both before and after the bounded FIFO write. A change during that write is
+recorded in cross_epoch_queued_bytes, a subset of queued_bytes. These accepted
+bytes are not relabeled as retracted or successfully delivered current-session
+PCM. Pending suffixes are discarded under the new epoch. The strengthened
+fixture injects precisely this crossing and requires both the adverse accepted
+byte count and the new epoch. This is an observed limitation of snapshot fences;
+physical lifecycle acceptance must include it in addition to pre-publication
+rejections and existing endpoint/host queues.
