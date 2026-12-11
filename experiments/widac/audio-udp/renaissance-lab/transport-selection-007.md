@@ -21,7 +21,7 @@ The table uses identical inputs for every candidate. Ages are modeled source-USB
 
 All six modes generate 105 gap packets for 105 injected losses in the loss population. The four centered candidates each generate one gap packet during the nominally loss-free 30 ms stall. Thus the resilient rows are not lossless merely because their ring hard-zero count is zero. Packet gaps and ASRC output hard zeros are distinct quantities and must not be merged into an unsupported sample-delivery total.
 
-The v2 firmware candidates disable the rate observer entirely. Separate stable-observer-plus-v2 rows isolate controller dynamics from feedforward removal. Restoring predecessor dynamics is not uniformly better: it reduces balanced jitter gaps, slightly worsens the balanced stall underflow, and introduces 179 saturated callbacks in the nominal short case versus zero for the current dynamics.
+The v2 firmware candidates disable the rate observer entirely. Separate stable-observer-plus-v2 rows isolate controller dynamics from feedforward removal. Restoring predecessor dynamics is not uniformly better: it reduces balanced jitter gaps, slightly worsens the balanced stall underflow, and introduces 179 near-limit callbacks in the nominal short case versus zero for the current dynamics.
 
 ## Buffer placement and bounded recovery
 
@@ -45,7 +45,7 @@ The [completed long job](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/r
 
 Every exact centered candidate has zero generated gaps, ring/source hard zeros, empty USB transfers and underfilled suffixes in all three quiet-clock populations. The order below is opposing four-clock relationships in both directions, then independent sinusoidal drift.
 
-| Firmware configuration | Median ages across three cases | p99 ages across three cases | Saturated callbacks across three cases |
+| Firmware configuration | Median ages across three cases | p99 ages across three cases | Near-limit callbacks across three cases |
 |---|---|---|---|
 | Predecessor clock-v2 | 80 / 57 / 67 ms | 83 / 60 / 82 ms | 0 / 0 / 0 |
 | balanced-centered | 63 / 63 / 63 ms | 68 / 68 / 69 ms | 0 / 0 / 0 |
@@ -53,9 +53,11 @@ Every exact centered candidate has zero generated gaps, ring/source hard zeros, 
 | balanced-v2 | 63 / 63 / 63 ms | 71 / 68 / 68 ms | 55 / 230 / 179 |
 | resilient-v2 | 78 / 78 / 78 ms | 86 / 83 / 83 ms | 0 / 143 / 179 |
 
-The observer-disabled profiles apply no feedforward callbacks. All 28 previous long coupled rows reproduce checkpoint 006 exactly. Capacity-demand alternatives still generate 64,869–65,618 ring hard-zero frames in the opposing-clock case, and the gentle-controller alternatives still fail the varying-clock population. Standalone adaptive 5–40 ms also retains more than 1,000 reserve increases/decreases over two hours; the selected 10–40 ms alternative does not. These adverse findings remain in the receipt.
+The near-limit count is the existing field named correction_saturated_callbacks: it counts absolute correction at least 1,990 ppm against a 2,000 ppm bound, including values just below the exact clamp. The observer-disabled profiles apply no feedforward callbacks. All 28 previous long coupled rows reproduce checkpoint 006 exactly. Capacity-demand alternatives still generate 64,869–65,618 ring hard-zero frames in the opposing-clock case, and the gentle-controller alternatives still fail the varying-clock population. Standalone adaptive 5–40 ms also retains more than 1,000 reserve increases/decreases over two hours; the selected 10–40 ms alternative does not. These adverse findings remain in the receipt.
 
 The long cases do not replace the short disturbance campaign: they are independent-clock runs without the repeated loss/stall injections. Greater correction activity in v2 variants is measured; its audible effect and target CPU cost are not.
+
+Standalone recovery-interval endpoints differ between reference and adaptive modes. References end at the next non-underflow callback; new modes also require healthy state, including eight valid packets and 200 ms after the last disturbance. Those state intervals do not establish a normalized cross-profile settling or audible-recovery advantage.
 
 ## Physical selection remains open
 

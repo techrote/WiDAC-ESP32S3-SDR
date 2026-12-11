@@ -7539,8 +7539,8 @@
     "interpretation": "The bounded policy meets the predeclared aggregate benefit hypothesis: 1,385 to 1,025 empty USB transfers, zero added ring hard zeros and zero nominal activations. It does not prevent an isolated 25 ms task stall: 56 empty events remain. Maximum final-FIFO age rises from 6.9 to 12.9 ms; lower upstream backlog reduces modeled source-to-host maxima in the clustered population. The option remains physically unqualified and disabled in the selected clean profiles."
   },
   "short_findings": {
-    "v2_no_observer": "No blanket superiority. Balanced v2 with observation disabled reduces 13 ms jitter gaps from 16 to 9, but 30 ms network-stall hard zeros rise from 412 to 477. Nominal modeled age remains 64/71 ms median/p99. It records 179 saturated callbacks versus zero for current dynamics. Both variants lose original PCM in the jitter case.",
-    "resilient_controls": "Current and observer-disabled v2 resilient profiles both have zero hard zeros and zero generated gaps in 13 ms jitter, and zero hard zeros with one generated gap in 30 ms stalls. Nominal modeled age is 79/86 ms median/p99. The v2 variants retain greater transient saturation.",
+    "v2_no_observer": "No blanket superiority. Balanced v2 with observation disabled reduces 13 ms jitter gaps from 16 to 9, but 30 ms network-stall hard zeros rise from 412 to 477. Nominal modeled age remains 64/71 ms median/p99. It records 179 near-limit callbacks versus zero for current dynamics. Both variants lose original PCM in the jitter case.",
+    "resilient_controls": "Current and observer-disabled v2 resilient profiles both have zero hard zeros and zero generated gaps in 13 ms jitter, and zero hard zeros with one generated gap in 30 ms stalls. Nominal modeled age is 79/86 ms median/p99. The v2 variants retain greater transient near-limit correction.",
     "reserve_isolation": "At the same 1,200-frame ring target, a guarded 20 ms reserve gives zero ring hard zeros across the tested nominal, drifting-clock, jitter, stall and loss cases. Generated gaps are 0/1/105 for jitter/stall/loss. Nominal modeled age is 74/81 ms. A 10 ms reserve with a larger 1,440-frame ring retains 16 jitter gaps and 172 stall hard-zero frames. Packet reserve supplies a useful independent effect.",
     "unbuilt_parameter_result": "The 1,200-frame ring / 20 ms guard combination is a finite coupled parameter result, not an exact selected target-image configuration in this checkpoint. It requires a complete matched configuration and physical comparison before selection.",
     "baseline_tradeoff": "The predecessor clock-v2 periodic profile has nominal modeled age of 77/80 ms and no gaps or hard zeros in the no-loss jitter/stall populations. Its sparse/burst-loss case has 105 generated gaps plus 1,414 ring hard-zero frames; partial endpoint acceptance produces discarded suffix PCM and 258 empty transfers. Guarded centered candidates eliminate those additional ring/partial-acceptance failures in the matched cases, with their own latency and interruption limits."
@@ -7560,7 +7560,9 @@
     "The source USB FIFO, task schedules, endpoint FIFO and host SOF are abstract. Kernel C execution and a source-derived packet-size policy are not board execution.",
     "All-case ownership gates can pass while adverse quality scenarios fail. Histograms, traces, hashes and complete raw metrics remain in the linked artifacts.",
     "The four candidate firmware mappings are exact in configuration; subjective quality, target cycles, peak runtime SRAM and full duplex remain separately unqualified.",
-    "Age distributions cover tagged, supported input. Generated or unsupported paths without source tags do not receive artificial latency values. Inspect missing-data and hard-zero counts alongside the age distributions."
+    "Age distributions cover tagged, supported input. Generated or unsupported paths without source tags do not receive artificial latency values. Inspect missing-data and hard-zero counts alongside the age distributions.",
+    "Standalone transport recovery intervals have profile-dependent endpoints: references end at the next non-underflow callback, while new modes additionally require the controller healthy state (eight valid packets and the 200 ms quiet condition). They are operational-state intervals, not a normalized cross-profile measure of audible or occupancy settling. Use the retained traces for a common offline settling definition.",
+    "The hybrid 250 ms bound applies to one activation. A distinct later producer-need episode can start another window; recurrent faults can therefore increase the total time spent in capacity mode. The ten-phase experiment does not qualify arbitrary recovery-window duty cycles."
   ],
   "status": "Completed native, fatal-sanitizer and two-hour coupled qualification; physical HOLD.",
   "long_case_seconds": 7200,
@@ -9217,8 +9219,8 @@
   ],
   "long_findings": {
     "selected_continuity": "All four exact centered firmware candidates have zero packet gaps, ring/source hard-zero frames, empty USB transfers and underfilled suffixes in each of the three two-hour independent-clock populations. These are quiet clock populations, not two-hour network-stall qualification.",
-    "balanced": "Current and observer-disabled v2 variants both have 63 ms modeled source-to-host medians in all three populations. Current dynamics has p99 lower bounds of 68/68/69 ms; v2 has 71/68/68 ms. Current dynamics records no saturated callbacks; v2 records 55/230/179.",
-    "resilient": "Current and observer-disabled v2 variants both have 78 ms medians in all three populations. Current dynamics has p99 lower bounds of 83/83/84 ms; v2 has 86/83/83 ms. Saturated callback counts are 0/152/0 and 0/143/179, respectively.",
+    "balanced": "Current and observer-disabled v2 variants both have 63 ms modeled source-to-host medians in all three populations. Current dynamics has p99 lower bounds of 68/68/69 ms; v2 has 71/68/68 ms. Current dynamics records no near-limit callbacks; v2 records 55/230/179.",
+    "resilient": "Current and observer-disabled v2 variants both have 78 ms medians in all three populations. Current dynamics has p99 lower bounds of 83/83/84 ms; v2 has 86/83/83 ms. Near-limit callback counts are 0/152/0 and 0/143/179, respectively.",
     "no_feedforward_mapping": "Both observer-disabled v2 profiles report feedforward_enabled=false and applied_rate_callbacks=0 in every short and long row. The source mapping also disables observation itself.",
     "original_reference": "The predecessor clock-v2 periodic profile also has zero clock-population gaps and hard zeros, with modeled medians 80/57/67 ms and p99 lower bounds 83/60/82 ms for the three clocks. It remains a meaningful matched control.",
     "negative_alternatives": "Capacity demand retains 64,869 or 65,618 hard-zero frames under opposing clocks; integrated capacity retains 20,963 in varying drift. Stable-Q16, tracking and phase-assisted gentle variants retain 966/245/234 hard-zero frames in drifting-clock runs.",
@@ -9228,6 +9230,13 @@
   "following_checkpoint_review": {
     "commit": "a5a88a0646856794abb8f7a605ec3d865a0269e5",
     "source_diff": "GitHub compare007-to008 has no transport, DSP, firmware or coupled-fixture source changes.",
-    "native_reproduction": "Pending008 execution; no pass inferred from source equality."
+    "native_reproduction": "All502 Windows short coupled rows reproduce007 exactly, including selected profiles. Job149711489537 was subsequently cancelled when008 was superseded; no complete008 campaign PASS is claimed.",
+    "compiled_source009": "integration_lab.c remains exact git blob29545ef8f53dc03fcad412e7aa5949c061001fd7; only runner configuration replay and named firmware profile change for the new1200/20 candidate."
+  },
+  "measurement_definitions": {
+    "correction_saturated_callbacks": "The existing field counts callbacks with absolute correction at least 1,990 ppm, against a 2,000 ppm controller bound. It is a near-limit indicator and does not prove that the exact clamp was active on every counted callback.",
+    "hard_zero_frames": "Output frames generated by a primed ASRC after ring starvation; distinct from priming/session silence, packet-gap PCM and source-side starvation.",
+    "generated_gap_packets": "240-frame source-coordinate gaps produced by packet playout; never original delivered PCM.",
+    "source_to_host_age": "Virtual age of tagged leading supported input, at packet granularity; excludes real application/WASAPI buffering and unsupported/generated paths."
   }
 }
