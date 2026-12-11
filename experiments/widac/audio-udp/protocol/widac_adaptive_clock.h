@@ -4,6 +4,11 @@
 #include "widac_resampler.h"
 #include "widac_audio_recovery.h"
 #define WIDAC_RATE_POINTS 32u
+typedef enum {
+    WIDAC_RATE_OBSERVER_STABLE = 0,       /* Original integer-filter reference. */
+    WIDAC_RATE_OBSERVER_STABLE_Q16 = 1,   /* Same window, fractional smoothing. */
+    WIDAC_RATE_OBSERVER_TRACKING = 2      /* Shorter window for varying clocks. */
+} widac_rate_observer_profile_t;
 /* Feed accepted monotonic arrivals BEFORE jitter buffering. output_frontier
  * counts actual USB callback frames in this epoch. Timestamps only gate
  * observations, so clocks need not be synchronized. Caller owns this object
@@ -33,8 +38,15 @@ typedef struct {
     uint32_t rejected_observations;
     uint32_t resets;
     uint32_t estimates;
+    int32_t estimate_ppm_q16;
+    uint8_t profile;
+    uint8_t regression_points;
+    uint8_t minimum_points;
+    uint8_t smoothing_divisor;
 } widac_rate_observer_t;
 void widac_rate_observer_init(widac_rate_observer_t *observer);
+void widac_rate_observer_init_profile(widac_rate_observer_t *observer,
+                                      widac_rate_observer_profile_t profile);
 bool widac_rate_observer_update(widac_rate_observer_t *observer,
                                 uint64_t source_frontier,
                                 uint64_t sender_time_us,
@@ -47,6 +59,7 @@ typedef struct {
     bool recovery_enabled;
     bool rate_valid;
     bool disturbed;
+    bool gentle_phase_servo;
     int32_t rate_ppm;
     uint32_t target_frames;
     int16_t history[3][2];
@@ -64,6 +77,7 @@ void widac_adaptive_asrc_init(widac_adaptive_asrc_t *state,
                              widac_resampler_kind_t kernel, bool recovery);
 /* Coherent observer snapshot under caller's audio lock. disturbed freezes
  * integral growth. Packet queue target must not drive the PCM ring target. */
+void widac_adaptive_asrc_set_phase_servo(widac_adaptive_asrc_t *state, bool enabled);
 void widac_adaptive_asrc_set_rate(widac_adaptive_asrc_t *state,
                                  int32_t rate_ppm, bool valid, bool disturbed);
 /* Returns outputs supported by ring samples, EXCLUDING unavailable frames

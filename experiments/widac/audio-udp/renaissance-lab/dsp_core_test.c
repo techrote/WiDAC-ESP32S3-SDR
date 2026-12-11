@@ -112,6 +112,22 @@ static void observer_tests(void){
     assert(a.core.integral_ppm_q16==0&&a.core.correction_ppm==400);
     widac_adaptive_asrc_set_rate(&a,0,false,false);
     assert(a.core.integral_ppm_q16==400*65536&&a.core.correction_ppm==400);
+    a.core.filtered_error_q8=100*256;a.core.integral_ppm_q16=100*65536;
+    widac_adaptive_asrc_set_phase_servo(&a,true);
+    widac_adaptive_asrc_set_rate(&a,400,true,false);
+    assert(a.core.integral_ppm_q16== -50*65536);
+    widac_adaptive_asrc_set_rate(&a,0,false,false);
+    assert(a.core.integral_ppm_q16==100*65536);
+    for(unsigned profile=1;profile<=2;++profile){
+        widac_rate_observer_init_profile(&o,(widac_rate_observer_profile_t)profile);
+        for(unsigned k=0;k<15000;++k){
+            uint64_t observed=(uint64_t)floor(k*240.0/1.0004/480.0)*480u;
+            (void)widac_rate_observer_update(&o,(uint64_t)(k+1)*240,(uint64_t)k*5000,
+                (uint64_t)k*4998,observed,1,true);
+        }
+        assert(o.valid&&abs(o.estimate_ppm-400)<200&&o.point_count<=o.regression_points);
+        printf("{\"test\":\"observer_profile_constant_clock\",\"profile\":%u,\"truth_ppm\":400,\"estimate_ppm\":%d,\"raw_ppm\":%d,\"status\":\"PASS\"}\n",profile,o.estimate_ppm,o.raw_ppm);
+    }
     printf("{\"test\":\"observer_wrap_lifecycle_reorder_stale_and_bumpless\",\"status\":\"PASS\"}\n");
 }
 

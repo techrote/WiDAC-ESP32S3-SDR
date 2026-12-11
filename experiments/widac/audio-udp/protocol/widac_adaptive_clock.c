@@ -4,22 +4,32 @@
 static int32_t clamp32(int64_t x,int32_t limit) {
     return x>limit?limit:x< -limit?-limit:(int32_t)x;
 }
-void widac_rate_observer_init(widac_rate_observer_t *o) {if(o)memset(o,0,sizeof(*o));}
+void widac_rate_observer_init_profile(widac_rate_observer_t *o,widac_rate_observer_profile_t profile) {
+    if(!o)return;
+    memset(o,0,sizeof(*o));
+    o->profile=(uint8_t)(profile>=WIDAC_RATE_OBSERVER_STABLE&&profile<=WIDAC_RATE_OBSERVER_TRACKING?profile:WIDAC_RATE_OBSERVER_STABLE);
+    o->regression_points=o->profile==WIDAC_RATE_OBSERVER_TRACKING?16u:32u;
+    o->minimum_points=o->profile==WIDAC_RATE_OBSERVER_TRACKING?8u:16u;
+    o->smoothing_divisor=o->profile==WIDAC_RATE_OBSERVER_TRACKING?4u:16u;
+}
+void widac_rate_observer_init(widac_rate_observer_t *o) {
+    widac_rate_observer_init_profile(o,WIDAC_RATE_OBSERVER_STABLE);
+}
 static void observer_restart(widac_rate_observer_t *o) {
     o->have_origin=false;o->valid=false;o->point_count=0;o->next_point=0;
     o->bin_count=0;o->bin_source_sum=0;o->bin_output_sum=0;
-    o->estimate_ppm=0;o->raw_ppm=0;++o->resets;
+    o->estimate_ppm=0;o->estimate_ppm_q16=0;o->raw_ppm=0;++o->resets;
 }
 static bool observer_fit(widac_rate_observer_t *o) {
-    /* Source-output phase vs USB output count over 8..16 seconds.
+    /* Source-output phase vs USB output count over configured4..16 seconds.
      * Center coordinates; x uses 16-frame units to bound int64 products. */
     uint32_t n=o->point_count;
-    if(n<16u){o->valid=false;return false;}
-    uint32_t oldest=n==WIDAC_RATE_POINTS?o->next_point:0;
+    if(n<o->minimum_points){o->valid=false;return false;}
+    uint32_t oldest=n==o->regression_points?o->next_point:0;
     uint64_t bs=o->source[oldest],bo=o->output[oldest];
     int64_t sx=0,sy=0,sxx=0,sxy=0;
     for(uint32_t k=0;k<n;++k) {
-        uint32_t p=(oldest+k)%WIDAC_RATE_POINTS;
+        uint32_t p=(oldest+k)%o->regression_points;
         uint64_t od=o->output[p]-bo,sd=o->source[p]-bs;
         if(od>2000000u||sd>2000000u){o->valid=false;return false;}
         int64_t x=(int64_t)(od/16u),y=(int64_t)sd-(int64_t)od;
@@ -33,7 +43,15 @@ static bool observer_fit(widac_rate_observer_t *o) {
     if(ppm< -5000||ppm>5000) {o->valid=false;return false;}
     o->raw_ppm=(int32_t)ppm;
     int32_t bounded=clamp32(ppm,1800);
-    o->estimate_ppm=o->valid?o->estimate_ppm+(bounded-o->estimate_ppm)/16:bounded;
+    if(o->profile==WIDAC_RATE_OBSERVER_STABLE) {
+        o->estimate_ppm=o->valid?o->estimate_ppm+(bounded-o->estimate_ppm)/16:bounded;
+        o->estimate_ppm_q16=o->estimate_ppm*65536;
+    }else{
+        int32_t requested=bounded*65536;
+        o->estimate_ppm_q16=o->valid?o->estimate_ppm_q16+
+            (requested-o->estimate_ppm_q16)/o->smoothing_divisor:requested;
+        o->estimate_ppm=(o->estimate_ppm_q16+(o->estimate_ppm_q16>=0?32768:-32768))/65536;
+    }
     o->valid=true;++o->estimates;return true;
 }
 bool widac_rate_observer_update(widac_rate_observer_t *o,
@@ -68,8 +86,8 @@ bool widac_rate_observer_update(widac_rate_observer_t *o,
     if(arrival_us-o->bin_start_us<500000u)return o->valid;
     o->source[o->next_point]=o->bin_source_sum/o->bin_count;
     o->output[o->next_point]=o->bin_output_sum/o->bin_count;
-    o->next_point=(o->next_point+1u)%WIDAC_RATE_POINTS;
-    if(o->point_count<WIDAC_RATE_POINTS)++o->point_count;
+    o->next_point=(o->next_point+1u)%o->regression_points;
+    if(o->point_count<o->regression_points)++o->point_count;
     o->bin_source_sum=0;o->bin_output_sum=0;o->bin_count=0;o->bin_start_us=arrival_us;
     (void)observer_fit(o);return o->valid;
 }
@@ -80,15 +98,28 @@ void widac_adaptive_asrc_init(widac_adaptive_asrc_t *s,
     s->kernel=kernel>=WIDAC_RESAMPLER_LINEAR_Q32&&kernel<=WIDAC_RESAMPLER_FIR8?kernel:WIDAC_RESAMPLER_LINEAR_Q32;
     s->recovery_enabled=recovery;
 }
+static int32_t phase_proportional(const widac_adaptive_asrc_t *s,bool rate_valid,bool gentle) {
+    return gentle&&rate_valid?s->core.filtered_error_q8/512:3*s->core.filtered_error_q8/256;
+}
+void widac_adaptive_asrc_set_phase_servo(widac_adaptive_asrc_t *s,bool enabled) {
+    if(!s||s->gentle_phase_servo==enabled)return;
+    int32_t old=phase_proportional(s,s->rate_valid,s->gentle_phase_servo);
+    int32_t next=phase_proportional(s,s->rate_valid,enabled);
+    s->core.integral_ppm_q16=clamp32((int64_t)s->core.integral_ppm_q16+(int64_t)(old-next)*65536,1500*65536);
+    s->gentle_phase_servo=enabled;
+}
 void widac_adaptive_asrc_set_rate(widac_adaptive_asrc_t *s,
                                  int32_t rate_ppm,bool valid,bool disturbed) {
     if(!s)return;
     int32_t old_feedforward=s->rate_valid?s->rate_ppm:0;
     int32_t new_rate=clamp32(rate_ppm,1800);
     int32_t new_feedforward=valid?new_rate:0;
-    if(valid!=s->rate_valid)
+    if(valid!=s->rate_valid) {
+        int32_t old_prop=phase_proportional(s,s->rate_valid,s->gentle_phase_servo);
+        int32_t next_prop=phase_proportional(s,valid,s->gentle_phase_servo);
         s->core.integral_ppm_q16=clamp32((int64_t)s->core.integral_ppm_q16+
-            (int64_t)(old_feedforward-new_feedforward)*65536,1500*65536);
+            (int64_t)(old_feedforward-new_feedforward+old_prop-next_prop)*65536,1500*65536);
+    }
     s->rate_ppm=new_rate;s->rate_valid=valid;s->disturbed=disturbed;
 }
 static void remember(widac_adaptive_asrc_t *s,const int16_t frame[2]) {
@@ -135,11 +166,12 @@ uint32_t widac_frame_ring_read_adaptive(widac_frame_ring_t *r,widac_adaptive_asr
     uint32_t dt=frames>WIDAC_FRAME_RING_CAPACITY?WIDAC_FRAME_RING_CAPACITY:frames;
     int32_t error=(int32_t)available-(int32_t)target;
     s->core.filtered_error_q8+=(int32_t)(((int64_t)error*256-s->core.filtered_error_q8)*dt/(12000u+dt));
-    int32_t prop=3*s->core.filtered_error_q8/256;
+    int32_t prop=phase_proportional(s,s->rate_valid,s->gentle_phase_servo);
     int32_t feedforward=s->rate_valid?s->rate_ppm:0;
     int32_t integral=s->core.integral_ppm_q16;
     if(!s->disturbed)
-        integral=clamp32((int64_t)integral+(int64_t)s->core.filtered_error_q8*dt*256/48000,1500*65536);
+        integral=clamp32((int64_t)integral+(int64_t)s->core.filtered_error_q8*dt*256/
+            (48000u*(s->gentle_phase_servo&&s->rate_valid?8u:1u)),1500*65536);
     int32_t proposed=prop+integral/65536+feedforward;
     if((proposed>=-2000&&proposed<=2000)||
        (proposed>2000&&integral<s->core.integral_ppm_q16)||
