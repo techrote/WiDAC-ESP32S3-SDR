@@ -1,7 +1,7 @@
 # One selector controls actual compiled features. The historical switch remains
 # a compatibility alias; it never silently enables a new Renaissance feature.
 set(WIDAC_RX_PROFILE "original" CACHE STRING "Experimental RX profile; physical qualification required")
-set(WIDAC_RX_PROFILES original clock-v2 compact-rx linear-v3 linear-v2-control estimator estimator-q16 estimator-tracking estimator-phase phase-v2-control observer-servo resampler resampler-fir8 resampler-fir16 jitter lifecycle usb-demand usb-demand-centered usb-demand-hybrid diagnostic-centered packet-recovery packet-recovery-hold packet-recovery-guarded balanced-centered resilient-centered fidelity-centered integrated-low integrated-balanced integrated-resilient)
+set(WIDAC_RX_PROFILES original clock-v2 compact-rx linear-v3 linear-v2-control estimator estimator-q16 estimator-tracking estimator-phase phase-v2-control observer-servo resampler resampler-fir8 resampler-fir16 jitter lifecycle usb-demand usb-demand-centered usb-demand-hybrid diagnostic-centered packet-recovery packet-recovery-hold packet-recovery-guarded balanced-centered resilient-centered fidelity-centered balanced-v2 resilient-v2 fidelity-v2 integrated-low integrated-balanced integrated-resilient)
 set_property(CACHE WIDAC_RX_PROFILE PROPERTY STRINGS ${WIDAC_RX_PROFILES})
 if(NOT WIDAC_RX_PROFILE IN_LIST WIDAC_RX_PROFILES)
     message(FATAL_ERROR "Unknown WIDAC_RX_PROFILE: ${WIDAC_RX_PROFILE}")
@@ -135,6 +135,24 @@ elseif(WIDAC_EFFECTIVE_PROFILE MATCHES "^(balanced|resilient|fidelity)-centered$
         set(WIDAC_PROFILE_RESERVE_MS 20)
         set(WIDAC_PROFILE_TARGET 1440)
     elseif(WIDAC_EFFECTIVE_PROFILE STREQUAL "fidelity-centered")
+        set(WIDAC_PROFILE_KERNEL 3)
+    endif()
+elseif(WIDAC_EFFECTIVE_PROFILE MATCHES "^(balanced|resilient|fidelity)-v2$")
+    # Matched guarded/centered candidates using the qualified predecessor
+    # dynamics. Observer/feedforward stays off; existing centered profiles
+    # remain unchanged for the paired controller/feedforward comparison.
+    set(WIDAC_PROFILE_ASRC 1)
+    set(WIDAC_PROFILE_V2_CONTROL 1)
+    set(WIDAC_PROFILE_KERNEL 1)
+    set(WIDAC_PROFILE_JITTER 1)
+    set(WIDAC_PROFILE_JITTER_GUARD 1)
+    set(WIDAC_PROFILE_LIFECYCLE 1)
+    set(WIDAC_PROFILE_USB_DEMAND 1)
+    set(WIDAC_PROFILE_USB_CENTERED 1)
+    if(WIDAC_EFFECTIVE_PROFILE STREQUAL "resilient-v2")
+        set(WIDAC_PROFILE_RESERVE_MS 20)
+        set(WIDAC_PROFILE_TARGET 1440)
+    elseif(WIDAC_EFFECTIVE_PROFILE STREQUAL "fidelity-v2")
         set(WIDAC_PROFILE_KERNEL 3)
     endif()
 elseif(WIDAC_EFFECTIVE_PROFILE MATCHES "^integrated-")

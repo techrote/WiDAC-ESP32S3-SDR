@@ -164,3 +164,47 @@ requires each corrected first notification to observe 192 bytes/ms, while
 original paths still expose zero at that point. This is coherent configuration
 publication; the original FIFO prefill and strict startup acceptance are
 unchanged. Actual first endpoint/sample timing remains physical qualification.
+
+
+## Source-epoch FIFO discard investigation: deferred
+
+The pending-block generation fence deliberately does not clear PCM already in
+the TinyUSB IN software FIFO. The coupled source-restart experiment recorded
+preceding-epoch FIFO frames after the pending fence; that is a modeled queue
+observation, not a measured recording. Do not label a fenced callback as proof
+that the entire USB/host path contains only current-session PCM.
+
+At the pinned audio_device.c, tud_audio_n_clear_ep_in_ff calls tu_fifo_clear.
+The [pinned FIFO implementation](https://github.com/espressif/tinyusb/blob/ab4a1817907ed865b10a712b5e03e5e0a9902df5/src/common/tusb_fifo.c)
+resets both rd_idx and wr_idx, locking optional read/write mutexes first. The
+pinned audio class installs neither mutex, so this particular API is nonblocking
+for its statically initialized audio FIFOs. That alone does not establish safe
+concurrent ownership: the documented single-reader/single-writer independence
+of normal FIFO operations does not make a two-index clear independent.
+
+DWC2 defaults to the linear-buffer audio path. audiod_tx_xfer_isr first reads
+software PCM, submits a new transfer, and only then calls the component's
+completion callback. Clearing from that callback cannot retract the just-loaded
+0-to-49-frame full-speed packet or any earlier host buffer. Its n_bytes_sent
+argument describes the preceding completed transfer, so it is not an exact
+count of the newly queued crossing. An implementation would have to retain an
+explicit unknown/already-scheduled category rather than invent a delivered or
+retracted frame count.
+
+The component lock protects pending publication and ordinary FIFO enqueue, but
+not the class's preceding linear read, alternate-setting/reset FIFO clears, or
+the existing task-side initial prefill loop. The class schedules its first
+zero-length transfer before invoking the component's set-interface callback.
+A direct new clear in mic_refresh_epoch, including the producer-task invocation,
+would therefore add an unproven second FIFO-index owner. A post-submit-only
+clear is more narrowly scoped but still requires a verified class/lifecycle
+ownership contract and serialized startup prefill. The present native UAC
+fixture substitutes the FIFO/class boundary and cannot prove that contract.
+
+No source-epoch FIFO clear has been enabled. A bounded follow-up should add an
+opt-in pinned class-consumer hook before its next FIFO read, test the actual
+class with task/IRQ/reset interleavings, preserve the original 539-frame initial
+prefill, and account separately for software-discarded bytes and already-queued
+hardware/host audio. It must then receive a target build and physical source
+restart comparison. Existing references, pending-fence counters, HID layouts
+and startup criteria remain unchanged.

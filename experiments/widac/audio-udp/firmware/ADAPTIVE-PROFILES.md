@@ -281,3 +281,27 @@ cancelled at a source or USB epoch change. This is an experimental response to
 producer scheduling delay, not packet-loss repair or a guarantee against a
 first unseen interruption. Its latency/control transients and clustered-stall
 results must be retained separately from steady-state centered behavior.
+
+
+## Guarded centered candidates with predecessor dynamics
+
+balanced-v2 and resilient-v2 retain the corresponding centered guarded queue,
+fixed ring target, cubic kernel, epoch fence and default prefill. They enable
+predecessor P3/I3 controller dynamics and disable the rate observer/feedforward.
+These two changes are explicit: comparison with balanced-centered or
+resilient-centered is not a single-factor estimator experiment. The direct
+linear-v2-control and phase-v2-control controls, and the coupled matrix's
+separate controller/feedforward combinations, establish those causal comparisons.
+
+| Candidate | Target / queue minimum | Kernel | Controller / observer |
+|---|---|---|---|
+| balanced-v2 | 1200 frames / 10 ms | Cubic 1 | Predecessor dynamics / off |
+| resilient-v2 | 1440 frames / 20 ms | Cubic 1 | Predecessor dynamics / off |
+| fidelity-v2 | 1200 frames / 10 ms | FIR16 3 | Predecessor dynamics / off |
+
+The 40 ms adaptive ceiling, reserve guard, normal phase policy, centered demand,
+539-frame initial FIFO prefill and no-concealment accounting are unchanged.
+Hybrid refill, compact allocation, runtime metrics and speaker ownership remain
+independent off-by-default options. fidelity-v2 differs from balanced-v2 only
+in interpolation; target execution cost remains unmeasured. All three remain
+experimental until exact-source native, target-build and physical qualification.
