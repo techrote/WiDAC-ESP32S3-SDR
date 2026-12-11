@@ -65,6 +65,29 @@ static void recovery_tests(void){
     assert(r.hard_zero_frames==1&&r.concealed_frames==0&&out[0]==0&&out[1]==0);
     printf("{\"test\":\"bounded_recovery\",\"status\":\"PASS\",\"maximum_continuation_frames\":240,\"recovery_modified_frames\":48}\n");
 }
+
+static void recovery_alternative_tests(void){
+    double return_error[3]={0};
+    for(unsigned mode=0;mode<3;++mode){
+        widac_audio_recovery_t s;widac_audio_recovery_init_mode(&s,(widac_audio_recovery_mode_t)mode);
+        int16_t original[2],out[2];
+        for(unsigned i=0;i<700;++i){
+            original[0]=(int16_t)(12000*sin(6.283185307179586*997*i/48000));
+            original[1]=(int16_t)(12000*cos(6.283185307179586*997*i/48000));
+            bool available=i<480||i>=528;
+            widac_audio_recovery_process(&s,available?original:NULL,available,out);
+            if(i>=528&&i<576)for(unsigned c=0;c<2;++c){
+                double error=out[c]-(double)original[c];return_error[mode]+=error*error;
+            }
+        }
+        assert(s.unavailable_output_frames==48&&s.concealed_frames==48&&s.hard_zero_frames==0);
+        assert(s.loss_events==1&&s.recovery_modified_frames<=48);
+        printf("{\"test\":\"recovery_alternative_tone\",\"mode\":%u,\"return_rmse_lsb\":%.6f,\"held_events\":%u,\"guarded_rejections\":%u,\"unavailable_output_frames\":48}\n",
+            mode,sqrt(return_error[mode]/96),s.held_events,s.guarded_rejections);
+    }
+    assert(return_error[WIDAC_RECOVERY_GUARDED]<return_error[WIDAC_RECOVERY_AR2]);
+}
+
 static void ring_tests(void){
     for(unsigned kind=0;kind<3;++kind){
         widac_frame_ring_t r;widac_frame_ring_init(&r);uint32_t start=UINT32_MAX-1500u;
@@ -197,7 +220,7 @@ static void benchmark(void){
 }
 
 int main(void){
-    kernel_tests();recovery_tests();ring_tests();reader_oracle_tests();observer_tests();benchmark();
+    kernel_tests();recovery_tests();recovery_alternative_tests();ring_tests();reader_oracle_tests();observer_tests();benchmark();
     printf("{\"test\":\"state_sizes\",\"asrc_bytes\":%zu,\"observer_bytes\":%zu,\"recovery_bytes\":%zu,\"fir_table_bytes\":2080,\"heap_allocations\":0,\"evidence_class\":\"host_build\"}\n",sizeof(widac_adaptive_asrc_t),sizeof(widac_rate_observer_t),sizeof(widac_audio_recovery_t));
     return 0;
 }
