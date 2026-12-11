@@ -1,6 +1,10 @@
 include("${CMAKE_CURRENT_LIST_DIR}/widac_profiles.cmake")
+set(WIDAC_REVERSE_SOURCES)
+if(WIDAC_DUPLEX_EXPERIMENT)
+    list(APPEND WIDAC_REVERSE_SOURCES "widac_reverse_core.c" "widac_reverse_audio.c")
+endif()
 idf_component_register(
-    SRCS "main.c" "usb_descriptors.c"
+    SRCS "main.c" "usb_descriptors.c" ${WIDAC_REVERSE_SOURCES}
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_wire.c"
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_jitter.c"
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_frame_ring.c"
@@ -38,6 +42,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     WIDAC_RX_COMPACT_RAM=${WIDAC_PROFILE_COMPACT_RAM}
     WIDAC_RX_RUNTIME_METRICS=${WIDAC_PROFILE_RUNTIME_METRICS}
     WIDAC_SPK_HANDOFF=${WIDAC_PROFILE_SPK_HANDOFF}
+    WIDAC_DUPLEX_EXPERIMENT=${WIDAC_PROFILE_DUPLEX}
     WIDAC_RX_TARGET_FRAMES=${WIDAC_PROFILE_TARGET}
     WIDAC_RX_JITTER_RESERVE_MS=${WIDAC_PROFILE_RESERVE_MS}
 )

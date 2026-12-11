@@ -186,3 +186,33 @@ diagnostics. See USB-SERVICE-AUDIT.md for the pre-existing IRQ/consumer race,
 its independently injected fixture, full-slot pressure and the in-flight
 lifecycle limitation. Reference image restoration and original default
 behavior remain available with the option off.
+
+## Disabled reverse-audio experiment
+
+`-DWIDAC_DUPLEX_EXPERIMENT=ON` / `-DuplexExperiment` adds a version-labelled
+reverse direction on UDP49001 while the original UDP49000 path and HID reports
+keep their contracts. Both roles enable microphone epoch fencing, centered
+demand and owned speaker handoff. The exact flags and compiled reverse adapter
+are checked in the receipt. The option is off by default and incompatible with
+compact RX allocation.
+
+On the Source/TX board, the otherwise silent USB capture endpoint receives
+reverse audio using the previously unused s_rx_ring and s_jitter. On the
+Sink/RX board, the otherwise ignored USB playback endpoint sends reverse audio
+using the previously unused s_tx_ring. Playback uses the existing mute/volume
+gain policy. The reverse source and capture ring targets are independently
+720 and 1200 frames. Existing microphone prefill remains unchanged.
+
+Initialization precedes Wi-Fi and UAC activation. Stream and peer events fence
+the reverse epoch; the Source microphone epoch getter also detects accepted new
+reverse-source sessions. The adapter uses nonblocking callback ownership and
+separate zero/rejection counters when it cannot acquire the core. Its single
+8192-byte task, priority 3 on core 1, is additional task-stack memory; the two
+PCM rings and source jitter object are reused rather than duplicated.
+
+The reverse module retains source missing/generated-gap, ring hard-zero,
+callback-lock zero/rejection, socket generation and post-enqueue epoch
+observations. Reverse activation currently clears prebuffer and records resulting
+startup zeros. Full-duplex airtime, contention, USB coexistence and continuity
+remain separate physical qualification requirements. A successful pair of
+target builds or independent one-way runs is not full-duplex acceptance.

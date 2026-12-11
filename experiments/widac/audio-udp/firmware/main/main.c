@@ -28,6 +28,9 @@
 #include "widac_jitter.h"
 #include "widac_underflow_trace.h"
 #include "widac_wire.h"
+#if WIDAC_DUPLEX_EXPERIMENT
+#include "widac_reverse_audio.h"
+#endif
 #ifdef WIDAC_RX_CLOCK_V2
 #include "widac_clock_candidate.h"
 #endif
@@ -58,6 +61,12 @@
 #define WIDAC_SSID "WIDAC-" WIDAC_NETWORK_TAG
 #define WIDAC_PASSWORD "widac-s3-link"
 #define WIDAC_UDP_PORT 49000
+#if WIDAC_DUPLEX_EXPERIMENT
+_Static_assert(WIDAC_REVERSE_PORT == WIDAC_UDP_PORT + 1u,
+               "Reverse experiment must use its distinct UDP port");
+_Static_assert(WIDAC_REVERSE_EXPERIMENT_VERSION == 1u,
+               "Review adapter and receipt before changing reverse experiment version");
+#endif
 #define WIDAC_UDP_PERIOD_MS 5
 #define WIDAC_TX_ASRC_TARGET_FRAMES 720u
 #ifndef WIDAC_RX_PROFILE_NAME
@@ -491,6 +500,14 @@ static void rx_rate_invalidate(void)
 #endif
 #endif
 
+#if WIDAC_DUPLEX_EXPERIMENT && WIDAC_ROLE_TX
+static uint32_t reverse_input_epoch(void *context)
+{
+    (void)context;
+    return widac_reverse_audio_epoch();
+}
+#endif
+
 static void add_counter(_Atomic uint32_t *counter, uint32_t value)
 {
     atomic_fetch_add_explicit(counter, value, memory_order_relaxed);
@@ -636,7 +653,7 @@ static void record_rx_session_reset_silence(uint32_t missing_frames)
 }
 #endif
 
-#if WIDAC_ROLE_TX
+#if WIDAC_ROLE_TX && !WIDAC_DUPLEX_EXPERIMENT
 static void zero_capture(uint8_t *buffer, size_t length, size_t *bytes_read)
 {
     memset(buffer, 0, length);
@@ -650,9 +667,11 @@ static esp_err_t playback_cb(uint8_t *buffer, size_t length, void *context)
     const uint32_t frames = (uint32_t)(length / WIDAC_FRAME_BYTES);
     const uint32_t invalid = (uint32_t)(length % WIDAC_FRAME_BYTES);
     add_counter(&s_stats.tx_usb_frames, frames);
+#if WIDAC_ROLE_TX || WIDAC_DUPLEX_EXPERIMENT
 #if WIDAC_ROLE_TX
     const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
     atomic_store_explicit(&s_last_tx_callback_ms, now_ms, memory_order_release);
+#endif
     int16_t *samples = (int16_t *)buffer;
     const uint32_t gain = atomic_load_explicit(&s_tx_gain_q16, memory_order_relaxed);
     const bool muted = atomic_load_explicit(&s_tx_muted, memory_order_relaxed);
@@ -669,23 +688,33 @@ static esp_err_t playback_cb(uint8_t *buffer, size_t length, void *context)
             samples[i] = (int16_t)scaled;
         }
     }
+#if WIDAC_ROLE_TX
     const uint32_t accepted = widac_frame_ring_write(&s_tx_ring, (const int16_t *)buffer, frames);
     add_counter(&s_stats.tx_ring_dropped, frames - accepted);
+#endif
 #else
     (void)buffer;
 #endif
     if (invalid != 0) {
         ESP_LOGW(TAG, "playback callback returned %u non-frame bytes", (unsigned)invalid);
     }
+#if WIDAC_DUPLEX_EXPERIMENT && !WIDAC_ROLE_TX
+    return widac_reverse_audio_playback(buffer, length);
+#else
     return ESP_OK;
+#endif
 }
 
 static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, void *context)
 {
     (void)context;
 #if WIDAC_ROLE_TX
+#if WIDAC_DUPLEX_EXPERIMENT
+    return widac_reverse_audio_capture(buffer, length, bytes_read);
+#else
     zero_capture(buffer, length, bytes_read);
     return ESP_OK;
+#endif
 #else
 #if WIDAC_RX_OBSERVER_PHASE
     const uint64_t callback_event_us = (uint64_t)esp_timer_get_time();
@@ -857,6 +886,9 @@ static void set_volume(uint32_t volume, void *context)
 static void set_stream_state(uac_stream_direction_t direction, bool active, void *context)
 {
     (void)context;
+#if WIDAC_DUPLEX_EXPERIMENT
+    widac_reverse_audio_stream_changed(direction == UAC_STREAM_CAPTURE, active);
+#endif
 #if WIDAC_ROLE_TX
     if (direction == UAC_STREAM_PLAYBACK) {
         bool previous = atomic_exchange_explicit(&s_tx_stream_active, active, memory_order_acq_rel);
@@ -889,6 +921,9 @@ static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *d
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         add_counter(&s_wifi_leave_events, 1);
         atomic_store_explicit(&s_wifi_connected, false, memory_order_release);
+#if WIDAC_DUPLEX_EXPERIMENT
+        widac_reverse_audio_peer_changed();
+#endif
 #if WIDAC_RX_LIFECYCLE && !WIDAC_ROLE_TX
         /* Session invalidation and queue discard share the pop's owning lock.
          * Keep lifetime diagnostics; an old queued packet cannot acquire the
@@ -919,11 +954,17 @@ static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *d
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         const ip_event_got_ip_t *event = (const ip_event_got_ip_t *)data;
         atomic_store_explicit(&s_wifi_connected, true, memory_order_release);
+#if WIDAC_DUPLEX_EXPERIMENT
+        widac_reverse_audio_peer_changed();
+#endif
         ESP_LOGI(TAG, "Wi-Fi station address " IPSTR, IP2STR(&event->ip_info.ip));
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STADISCONNECTED) {
 #if WIDAC_ROLE_TX
         add_counter(&s_wifi_leave_events, 1);
         atomic_store_explicit(&s_wifi_connected, false, memory_order_release);
+#if WIDAC_DUPLEX_EXPERIMENT
+        widac_reverse_audio_peer_changed();
+#endif
         atomic_fetch_add_explicit(&s_tx_session_generation, 1, memory_order_acq_rel);
         add_counter(&s_tx_ap_leave_events, 1);
 #endif
@@ -932,6 +973,9 @@ static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *d
 #if WIDAC_ROLE_TX
         add_counter(&s_wifi_join_events, 1);
         atomic_store_explicit(&s_wifi_connected, true, memory_order_release);
+#if WIDAC_DUPLEX_EXPERIMENT
+        widac_reverse_audio_peer_changed();
+#endif
         atomic_fetch_add_explicit(&s_tx_session_generation, 1, memory_order_acq_rel);
         add_counter(&s_tx_ap_join_events, 1);
 #endif
@@ -2001,12 +2045,21 @@ void app_main(void)
         &playout_config) ? ESP_OK : ESP_ERR_INVALID_ARG);
 #endif
 #endif
+#if WIDAC_DUPLEX_EXPERIMENT
+#if WIDAC_ROLE_TX
+    ESP_ERROR_CHECK(widac_reverse_audio_init(true, &s_rx_ring, &s_jitter, &s_wifi_connected));
+#else
+    ESP_ERROR_CHECK(widac_reverse_audio_init(false, &s_tx_ring, NULL, &s_wifi_connected));
+#endif
+#endif
     start_wifi();
 
     uac_device_config_t config = {
         .output_cb = playback_cb,
         .input_cb = capture_cb,
-#if WIDAC_RX_LIFECYCLE && !WIDAC_ROLE_TX
+#if WIDAC_DUPLEX_EXPERIMENT && WIDAC_ROLE_TX
+        .input_epoch_cb = reverse_input_epoch,
+#elif WIDAC_RX_LIFECYCLE && !WIDAC_ROLE_TX
         .input_epoch_cb = rx_input_epoch,
 #endif
         .set_mute_cb = set_mute,
@@ -2030,6 +2083,10 @@ void app_main(void)
     BaseType_t rx_ok = xTaskCreatePinnedToCore(receiver_task,"widac_rx",6144,NULL,7,WIDAC_RX_RECEIVER_HANDLE,1);
     BaseType_t play_ok = xTaskCreatePinnedToCore(playout_task,"widac_play",6144,NULL,7,WIDAC_RX_PLAYOUT_HANDLE,1);
     ESP_ERROR_CHECK(rx_ok == pdPASS && play_ok == pdPASS ? ESP_OK : ESP_FAIL);
+#endif
+#if WIDAC_DUPLEX_EXPERIMENT
+    ESP_ERROR_CHECK(widac_reverse_audio_start());
+    ESP_LOGW(TAG, "Experimental reverse audio v1 enabled on UDP49001; full-duplex physical qualification pending");
 #endif
     BaseType_t wifi_diag_ok = xTaskCreatePinnedToCore(wifi_diagnostics_task,"widac_wifi_diag",4096,NULL,2,NULL,1);
     ESP_ERROR_CHECK(wifi_diag_ok == pdPASS ? ESP_OK : ESP_FAIL);
