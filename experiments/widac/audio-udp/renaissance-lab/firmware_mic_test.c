@@ -21,7 +21,7 @@ static void reset_fixture(void){
     if(s_uac_device){free(s_uac_device);s_uac_device=NULL;}
     fixture_fifo.used=0;fixture_fifo.depth=CFG_TUD_AUDIO_FUNC_1_EP_IN_SW_BUF_SZ;
     fixture_accepted_size=0;fixture_accept_limit=UINT32_MAX;fixture_no_fifo=false;
-    fixture_notifications=0;fixture_lock_depth=0;epoch=1;callback_calls=0;callback_fault=0;sample_byte=0;
+    fixture_notifications=0;fixture_lock_depth=0;fixture_isr=false;fixture_isr_notifications=0;fixture_task_api_in_isr=0;epoch=1;callback_calls=0;callback_fault=0;sample_byte=0;
     uac_device_config_t cfg={.skip_tinyusb_init=true,.input_cb=input,.input_epoch_cb=input_epoch,.spk_itf_num=1,.mic_itf_num=2};
     CHECK(uac_device_init(&cfg)==ESP_OK);
     tusb_control_request_t open={.wIndex=2,.wValue=1};
@@ -32,7 +32,15 @@ static void produce_once(void){
     if(!setjmp(fixture_task_return))usb_mic_task(NULL);
     fixture_running_task=false;CHECK(fixture_lock_depth==0);
 }
-static void drain_endpoint(void){CHECK(tud_audio_tx_done_isr(0,192,0,0x81,1));CHECK(fixture_lock_depth==0);}
+static void drain_endpoint(void){
+    fixture_isr=true;
+    CHECK(tud_audio_tx_done_isr(0,192,0,0x81,1));
+    fixture_isr=false;
+    CHECK(fixture_lock_depth==0);
+#if WIDAC_UAC_MIC_EPOCH
+    CHECK(fixture_task_api_in_isr==0);
+#endif
+}
 int main(void){
     reset_fixture();
 #if CONFIG_UAC_MIC_PREFILL_ON_START
@@ -55,6 +63,9 @@ int main(void){
     CHECK(fixture_accepted[0]==2); /* Block 1 was overwritten by legacy service. */
 #endif
     CHECK(s_uac_device->mic_data_size==0);
+#if WIDAC_UAC_MIC_DEMAND
+    CHECK(fixture_isr_notifications>0);
+#endif
     reset_fixture();fixture_fifo.used=fixture_fifo.depth;
     produce_once();
 #if WIDAC_UAC_MIC_DEMAND

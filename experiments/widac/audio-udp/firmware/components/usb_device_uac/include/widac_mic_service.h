@@ -7,7 +7,7 @@
 #include <string.h>
 
 /* Production microphone handoff policy. The UAC adapter serializes every call
- * with its existing task-context critical section. No allocation or waiting.
+ * with a context-correct task/ISR critical section. No allocation or waiting.
  * Byte/event counters wrap modulo 2^32, like the existing HID diagnostics. */
 typedef struct {
     uint32_t generation;

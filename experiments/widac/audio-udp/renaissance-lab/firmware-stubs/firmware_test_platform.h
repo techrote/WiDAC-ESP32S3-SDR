@@ -94,15 +94,24 @@ static unsigned fixture_lock_depth;
 #define portEXIT_CRITICAL(m) do {(void)(m);assert(fixture_lock_depth);--fixture_lock_depth;} while (0)
 #define pdPASS 1
 #define pdTRUE 1
+#define pdFALSE 0
 #define pdFAIL 0
 #define portMAX_DELAY UINT32_MAX
 #define pdMS_TO_TICKS(x) (x)
 #define tskNO_AFFINITY -1
+static bool fixture_isr;
+static unsigned fixture_isr_notifications;
+static unsigned fixture_task_api_in_isr;
+static inline bool xPortInIsrContext(void){return fixture_isr;}
+#define portENTER_CRITICAL_ISR(m) portENTER_CRITICAL(m)
+#define portEXIT_CRITICAL_ISR(m) portEXIT_CRITICAL(m)
+#define portYIELD_FROM_ISR() do {} while (0)
 static unsigned fixture_notifications;
 static unsigned fixture_task_waits;
 static bool fixture_running_task;
 static jmp_buf fixture_task_return;
-static inline void xTaskNotifyGive(TaskHandle_t task) {(void)task;++fixture_notifications;}
+static inline void xTaskNotifyGive(TaskHandle_t task) {(void)task;++fixture_notifications;if(fixture_isr)++fixture_task_api_in_isr;}
+static inline void vTaskNotifyGiveFromISR(TaskHandle_t task,BaseType_t *woken){(void)task;assert(fixture_isr);++fixture_notifications;++fixture_isr_notifications;*woken=pdFALSE;}
 static inline unsigned ulTaskNotifyTake(int clear, unsigned ticks) {(void)clear;(void)ticks;if (fixture_running_task && ++fixture_task_waits>1)longjmp(fixture_task_return,1);return 1;}
 static inline TickType_t xTaskGetTickCount(void) {return 0;}
 static inline void vTaskDelayUntil(TickType_t *t,TickType_t dt){*t+=dt;if(fixture_running_task)longjmp(fixture_task_return,1);}
