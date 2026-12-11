@@ -151,6 +151,14 @@ def main():
                 for scenario in (0, 4, 6):
                     receipt["target_sweep"] += replay(
                         args.seconds, 5, scenario, target=target, group="target-sweep")
+        if args.targets:
+            for name in ("integrated-guarded-centered", "integrated-guarded-resilient-centered"):
+                if name in profile_ids:
+                    for target in (720, 960, 1200, 1440, 2400):
+                        for scenario in (0, 4, 5, 6, 9):
+                            receipt["target_sweep"] += replay(
+                                args.seconds, profile_ids[name], scenario, target=target,
+                                group=f"selected-target-{name}")
         receipt["microphone_task_phase_pool"] = []
         if mic_recovery:
             for phase in range(10):
