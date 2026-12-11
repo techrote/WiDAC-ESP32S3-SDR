@@ -26,10 +26,22 @@ EXPORT uint32_t widac_dsp_probe_resample(const int16_t *input,uint32_t input_fra
     }
     return clipped;
 }
-EXPORT void widac_dsp_probe_recovery(const int16_t *input,const uint8_t *available,
-                                     int16_t *output,uint32_t frames,uint64_t *counts){
-    widac_audio_recovery_t state;widac_audio_recovery_init(&state);
+static void probe_recovery(const int16_t *input,const uint8_t *available,
+                           int16_t *output,uint32_t frames,unsigned mode,uint64_t *counts){
+    widac_audio_recovery_t state;
+    widac_audio_recovery_init_mode(&state,(widac_audio_recovery_mode_t)mode);
     for(uint32_t i=0;i<frames;++i)widac_audio_recovery_process(&state,input+2u*i,available[i]!=0,output+2u*i);
     counts[0]=state.unavailable_output_frames;counts[1]=state.concealed_frames;
     counts[2]=state.hard_zero_frames;counts[3]=state.recovery_modified_frames;counts[4]=state.loss_events;
+    counts[5]=state.guarded_rejections;counts[6]=state.held_events;
+    counts[7]=state.last_residual_q16;counts[8]=state.last_coefficient_change_q14;
+}
+EXPORT void widac_dsp_probe_recovery(const int16_t *input,const uint8_t *available,
+                                     int16_t *output,uint32_t frames,uint64_t *counts){
+    uint64_t all[9];probe_recovery(input,available,output,frames,WIDAC_RECOVERY_AR2,all);
+    for(unsigned i=0;i<5;++i)counts[i]=all[i];
+}
+EXPORT void widac_dsp_probe_recovery_mode(const int16_t *input,const uint8_t *available,
+                                         int16_t *output,uint32_t frames,unsigned mode,uint64_t *counts){
+    probe_recovery(input,available,output,frames,mode,counts);
 }

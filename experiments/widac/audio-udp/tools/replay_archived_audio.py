@@ -78,16 +78,17 @@ def inspect_archive(path, entry, output, scratch, analyze):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", default=str(Path(__file__).resolve().parents[4] / "evidence/widac-audio-udp/adaptive-wireless-audio-002/historical-assets.json"))
-    parser.add_argument("--scope", choices=("critical", "lineage"), default="critical")
+    parser.add_argument("--scope", choices=("critical", "lineage", "workflow", "available"), default="critical")
     parser.add_argument("--output", required=True)
     parser.add_argument("--retain-archives", action="store_true")
+    parser.add_argument("--local-assets", type=Path, help="Read only exact named archived files from this folder; do not access GitHub")
     args = parser.parse_args()
     index = json.loads(Path(args.index).read_text(encoding="utf-8"))
     if index.get("repository") != REPOSITORY or index.get("schema") != "widac-historical-asset-index-v1":
         raise SystemExit("Wrong historical asset index")
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=False)
-    assets = [a for a in index["assets"] if args.scope == "lineage" or a["critical"]]
+    assets = [a for a in index["assets"] if (args.scope == "lineage" or args.scope == "critical" and a["critical"] or args.scope == "workflow" and a.get("kind") == "workflow" or args.scope == "available" and a.get("kind") in ("workflow", "repository"))]
     report = {"schema": "widac-historical-byte-recovery-v1", "evidence_class": "ARCHIVED_PHYSICAL_BYTES_REANALYSED_OFFLINE",
               "physical_acceptance": "HOLD", "new_physical_execution": False, "scope": args.scope,
               "index_sha256": file_hash(args.index), "assets": [], "all_requested_bytes_verified": False,
@@ -99,21 +100,39 @@ def main():
             row = {"id": entry["id"], "name": entry["name"], "expected_sha256": entry["sha256"], "expected_bytes": entry["bytes"], "source_url": entry["url"]}
             archive_path = scratch / entry["name"]
             try:
-                if not isinstance(entry["id"], int) or entry["bytes"] > 1024**3:
+                if (entry.get("kind") != "repository" and not isinstance(entry["id"], int)) or entry["bytes"] > 1024**3:
                     raise ValueError("Invalid bounded asset metadata")
                 endpoint = (f"repos/{REPOSITORY}/actions/artifacts/{entry['id']}/zip" if entry.get("kind") == "workflow" else f"repos/{REPOSITORY}/releases/assets/{entry['id']}")
-                with archive_path.open("wb") as stream:
-                    request = subprocess.run(["gh", "api", endpoint,
-                                              "-H", "Accept: application/octet-stream"], stdout=stream,
-                                             stderr=subprocess.PIPE, timeout=300)
-                if request.returncode:
-                    raise RuntimeError("Authorized release read failed: " + request.stderr.decode("utf-8", "replace")[:500])
+                if entry.get("kind") == "repository" and not args.local_assets:
+                    source = Path(__file__).resolve().parents[4] / safe_member(entry["repository_path"])
+                    shutil.copy2(source, archive_path)
+                    row["read_method"] = "AUTHENTICATED_REPOSITORY_COPY"
+                elif args.local_assets:
+                    candidates = (args.local_assets / str(entry["id"]) / entry["name"], args.local_assets / entry["name"])
+                    source = next((p for p in candidates if p.is_file()), None)
+                    if source is None:
+                        raise FileNotFoundError("Exact indexed archive is missing from --local-assets")
+                    shutil.copy2(source, archive_path)
+                    row["read_method"] = "LOCAL_NAMED_ARCHIVE"
+                else:
+                    with archive_path.open("wb") as stream:
+                        request = subprocess.run(["gh", "api", endpoint,
+                                                  "-H", ("Accept: application/vnd.github+json" if entry.get("kind") == "workflow" else "Accept: application/octet-stream")], stdout=stream,
+                                                 stderr=subprocess.PIPE, timeout=300)
+                    if request.returncode:
+                        raise RuntimeError("Authorized asset read failed: " + request.stderr.decode("utf-8", "replace")[:500])
+                    row["read_method"] = "AUTHORIZED_GITHUB_API"
                 row["actual_bytes"] = archive_path.stat().st_size
                 row["actual_sha256"] = file_hash(archive_path)
                 if row["actual_bytes"] != entry["bytes"] or row["actual_sha256"] != entry["sha256"]:
                     raise ValueError("Release asset bytes differ from authenticated metadata")
                 if archive_path.suffix.lower() == ".zip":
                     details = inspect_archive(archive_path, entry, output, scratch, entry["critical"])
+                    for expected in entry.get("member_expectations", []):
+                        matches = [r for r in details["members"] if r["path"] == expected["name"] or r["path"].endswith("/" + expected["name"])]
+                        if len(matches) != 1 or matches[0]["sha256"] != expected["sha256"] or matches[0]["bytes"] != expected["sizeBytes"]:
+                            raise ValueError("Historical member manifest mismatch: " + expected["name"])
+                    details["original_member_manifest_verified"] = bool(entry.get("member_expectations"))
                     details_name = f"asset-{entry['id']}-members.json"
                     save(output / details_name, details)
                     row.update({"member_index": details_name, "members": len(details["members"]), "waveforms": len(details["waveforms"]), "zip_crc_verified": details["zip_crc_verified"]})

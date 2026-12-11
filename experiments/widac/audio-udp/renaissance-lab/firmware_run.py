@@ -32,14 +32,18 @@ def main():
     if args.disable_leak_check:
         run_env['ASAN_OPTIONS'] = 'detect_leaks=0'
     with tempfile.TemporaryDirectory(prefix='widac-mic-') as tmp:
-        for name, epoch, demand, prefill in [('original', 0, 0, 1),
-                                             ('r27-no-prefill', 0, 0, 0),
-                                             ('lifecycle', 1, 0, 1),
-                                             ('usb-demand', 1, 1, 1),
-                                             ('usb-demand-r27', 1, 1, 0)]:
+        for name, epoch, demand, prefill, centered in [
+                ('original', 0, 0, 1, 0),
+                ('r27-no-prefill', 0, 0, 0, 0),
+                ('lifecycle', 1, 0, 1, 0),
+                ('usb-demand', 1, 1, 1, 0),
+                ('usb-demand-r27', 1, 1, 0, 0),
+                ('usb-demand-centered', 1, 1, 1, 1),
+                ('usb-demand-centered-r27', 1, 1, 0, 1)]:
             exe = Path(tmp) / (name + ('.exe' if os.name == 'nt' else ''))
             command = [compiler, *flags, f'-DWIDAC_UAC_MIC_EPOCH={epoch}',
                        f'-DWIDAC_UAC_MIC_DEMAND={demand}',
+                       f'-DWIDAC_UAC_MIC_CENTERED={centered}',
                        f'-DCONFIG_UAC_MIC_PREFILL_ON_START={prefill}',
                        '-I' + str(root / 'firmware-stubs'),
                        '-I' + str(component / 'include'), str(root / 'firmware_mic_test.c'),

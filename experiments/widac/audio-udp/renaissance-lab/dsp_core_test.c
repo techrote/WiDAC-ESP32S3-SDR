@@ -65,6 +65,29 @@ static void recovery_tests(void){
     assert(r.hard_zero_frames==1&&r.concealed_frames==0&&out[0]==0&&out[1]==0);
     printf("{\"test\":\"bounded_recovery\",\"status\":\"PASS\",\"maximum_continuation_frames\":240,\"recovery_modified_frames\":48}\n");
 }
+
+static void recovery_alternative_tests(void){
+    double return_error[3]={0};
+    for(unsigned mode=0;mode<3;++mode){
+        widac_audio_recovery_t s;widac_audio_recovery_init_mode(&s,(widac_audio_recovery_mode_t)mode);
+        int16_t original[2],out[2];
+        for(unsigned i=0;i<700;++i){
+            original[0]=(int16_t)(12000*sin(6.283185307179586*997*i/48000));
+            original[1]=(int16_t)(12000*cos(6.283185307179586*997*i/48000));
+            bool available=i<480||i>=528;
+            widac_audio_recovery_process(&s,available?original:NULL,available,out);
+            if(i>=528&&i<576)for(unsigned c=0;c<2;++c){
+                double error=out[c]-(double)original[c];return_error[mode]+=error*error;
+            }
+        }
+        assert(s.unavailable_output_frames==48&&s.concealed_frames==48&&s.hard_zero_frames==0);
+        assert(s.loss_events==1&&s.recovery_modified_frames<=48);
+        printf("{\"test\":\"recovery_alternative_tone\",\"mode\":%u,\"return_rmse_lsb\":%.6f,\"held_events\":%u,\"guarded_rejections\":%u,\"unavailable_output_frames\":48}\n",
+            mode,sqrt(return_error[mode]/96),s.held_events,s.guarded_rejections);
+    }
+    assert(return_error[WIDAC_RECOVERY_GUARDED]<return_error[WIDAC_RECOVERY_AR2]);
+}
+
 static void ring_tests(void){
     for(unsigned kind=0;kind<3;++kind){
         widac_frame_ring_t r;widac_frame_ring_init(&r);uint32_t start=UINT32_MAX-1500u;
@@ -112,6 +135,22 @@ static void observer_tests(void){
     assert(a.core.integral_ppm_q16==0&&a.core.correction_ppm==400);
     widac_adaptive_asrc_set_rate(&a,0,false,false);
     assert(a.core.integral_ppm_q16==400*65536&&a.core.correction_ppm==400);
+    a.core.filtered_error_q8=100*256;a.core.integral_ppm_q16=100*65536;
+    widac_adaptive_asrc_set_phase_servo(&a,true);
+    widac_adaptive_asrc_set_rate(&a,400,true,false);
+    assert(a.core.integral_ppm_q16== -50*65536);
+    widac_adaptive_asrc_set_rate(&a,0,false,false);
+    assert(a.core.integral_ppm_q16==100*65536);
+    for(unsigned profile=1;profile<=2;++profile){
+        widac_rate_observer_init_profile(&o,(widac_rate_observer_profile_t)profile);
+        for(unsigned k=0;k<15000;++k){
+            uint64_t observed=(uint64_t)floor(k*240.0/1.0004/480.0)*480u;
+            (void)widac_rate_observer_update(&o,(uint64_t)(k+1)*240,(uint64_t)k*5000,
+                (uint64_t)k*4998,observed,1,true);
+        }
+        assert(o.valid&&abs(o.estimate_ppm-400)<200&&o.point_count<=o.regression_points);
+        printf("{\"test\":\"observer_profile_constant_clock\",\"profile\":%u,\"truth_ppm\":400,\"estimate_ppm\":%d,\"raw_ppm\":%d,\"status\":\"PASS\"}\n",profile,o.estimate_ppm,o.raw_ppm);
+    }
     printf("{\"test\":\"observer_wrap_lifecycle_reorder_stale_and_bumpless\",\"status\":\"PASS\"}\n");
 }
 
@@ -181,7 +220,7 @@ static void benchmark(void){
 }
 
 int main(void){
-    kernel_tests();recovery_tests();ring_tests();reader_oracle_tests();observer_tests();benchmark();
+    kernel_tests();recovery_tests();recovery_alternative_tests();ring_tests();reader_oracle_tests();observer_tests();benchmark();
     printf("{\"test\":\"state_sizes\",\"asrc_bytes\":%zu,\"observer_bytes\":%zu,\"recovery_bytes\":%zu,\"fir_table_bytes\":2080,\"heap_allocations\":0,\"evidence_class\":\"host_build\"}\n",sizeof(widac_adaptive_asrc_t),sizeof(widac_rate_observer_t),sizeof(widac_audio_recovery_t));
     return 0;
 }

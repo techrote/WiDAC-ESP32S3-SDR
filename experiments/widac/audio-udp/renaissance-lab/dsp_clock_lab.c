@@ -23,16 +23,22 @@ static unsigned percentile(const uint64_t *h,unsigned count,uint64_t total,unsig
     for(unsigned i=0;i<count;++i){n+=h[i];if(n>=goal)return i;}
     return count-1;
 }
+static void configure_observer(widac_rate_observer_t *o,unsigned variant){
+    widac_rate_observer_init_profile(o,variant>=5?WIDAC_RATE_OBSERVER_TRACKING:
+        variant==4?WIDAC_RATE_OBSERVER_STABLE_Q16:WIDAC_RATE_OBSERVER_STABLE);
+}
 static void run(unsigned seconds,unsigned variant,unsigned target,case_t c){
     widac_frame_ring_t r;widac_frame_ring_init(&r);
     atomic_store(&r.read_frame,UINT32_MAX-1234);atomic_store(&r.write_frame,UINT32_MAX-1234);
     widac_asrc_t legacy={0};widac_adaptive_asrc_t a;widac_adaptive_asrc_init(&a,WIDAC_RESAMPLER_LINEAR_Q32,false);
-    widac_rate_observer_t o;widac_rate_observer_init(&o);
+    widac_rate_observer_t o;configure_observer(&o,variant);
+    widac_adaptive_asrc_set_phase_servo(&a,variant==6);
     event_t queue[QUEUE];unsigned head=0,count=0;uint64_t previous_arrival=0;
     uint64_t source=0,sink=7*MS,reset=c.stress==2?15*1000*MS:NEVER,end=(uint64_t)seconds*1000*MS;
     uint64_t produced=0,accepted=0,dropped=0,consumed=0,trimmed=0,waiting=0,hard=0,output=0,valid=0;
     uint64_t output_epoch=0,callbacks=0,occupied_samples=0,occupancy[4097]={0},rate_error[4001]={0},rate_samples=0;
     uint64_t first_valid=NEVER,observer_first=NEVER,unprimed_calls=0;
+    uint64_t correction_error[4001]={0},correction_samples=0;double correction_error2=0;
     uint32_t generation=1;int prev_ppm=0;unsigned max_step=0,max_pending=0;double step_sum=0,rate_error2=0;
     int16_t pcm[480],out[960];rng=UINT32_C(0xabc11742);
     while(1){
@@ -60,7 +66,7 @@ static void run(unsigned seconds,unsigned variant,unsigned target,case_t c){
         }else if(t==reset){
             trimmed+=widac_frame_ring_used(&r);widac_frame_ring_keep_latest(&r,0);
             memset(&legacy,0,sizeof(legacy));widac_adaptive_asrc_init(&a,WIDAC_RESAMPLER_LINEAR_Q32,false);
-            widac_rate_observer_init(&o);output_epoch=0;++generation;reset+=15*1000*MS;prev_ppm=0;
+            configure_observer(&o,variant);widac_adaptive_asrc_set_phase_servo(&a,variant==6);output_epoch=0;++generation;reset+=15*1000*MS;prev_ppm=0;
         }else{
             uint32_t before=widac_frame_ring_used(&r),rd=atomic_load(&r.read_frame),uf=0;
             bool was=variant<2?legacy.primed:a.core.primed;
@@ -77,6 +83,11 @@ static void run(unsigned seconds,unsigned variant,unsigned target,case_t c){
             int correction=variant<2?legacy.correction_ppm:a.core.correction_ppm;
             unsigned step=(unsigned)abs(correction-prev_ppm);if(step>max_step)max_step=step;step_sum+=step;prev_ppm=correction;
             if(t>=10*1000*MS){++occupancy[before];++occupied_samples;}
+            if(t>=30*1000*MS){
+                int truth=(int)(((double)(1000000+sp)/(1000000+rp)-1)*1000000);
+                unsigned error=(unsigned)abs(correction-truth);if(error>4000)error=4000;
+                ++correction_error[error];++correction_samples;correction_error2+=(double)error*error;
+            }
             if(o.valid&&t>=30*1000*MS){
                 int truth=(int)(((double)(1000000+sp)/(1000000+rp)-1)*1000000);
                 unsigned error=(unsigned)abs(o.estimate_ppm-truth);if(error>4000)error=4000;
@@ -88,22 +99,27 @@ static void run(unsigned seconds,unsigned variant,unsigned target,case_t c){
         assert(used<=4096&&accepted==consumed+trimmed+used);
         assert(produced==accepted+dropped+(uint64_t)count*240&&output==valid+waiting+hard);
     }
-    const char *name=variant==0?"legacy_q16":variant==1?"clock_v2":variant==2?"adaptive_pi_slew":"arrival_rate_plus_pi";
-    printf("{\"variant\":\"%s\",\"target_frames\":%u,\"virtual_seconds\":%u,\"source_ppm\":%d,\"sink_ppm\":%d,\"stress\":%u,\"variable_drift\":%u,\"generated_frames\":%" PRIu64 ",\"accepted_frames\":%" PRIu64 ",\"dropped_frames\":%" PRIu64 ",\"consumed_frames\":%" PRIu64 ",\"trimmed_frames\":%" PRIu64 ",\"source_pending_frames\":%u,\"final_ring_frames\":%u,\"output_frames\":%" PRIu64 ",\"ring_supported_frames\":%" PRIu64 ",\"priming_zero_frames\":%" PRIu64 ",\"hard_zero_frames\":%" PRIu64 ",\"first_supported_app_ms\":%.3f,\"unprimed_callbacks\":%" PRIu64 ",\"occupancy_p50\":%u,\"occupancy_p95\":%u,\"occupancy_p99\":%u,\"max_pending_packets\":%u,\"max_correction_step_ppm\":%u,\"mean_correction_step_ppm\":%.6f,\"final_correction_ppm\":%d,\"observer_first_valid_ms\":%.3f,\"observer_final_ppm\":%d,\"observer_error_p50_ppm\":%u,\"observer_error_p95_ppm\":%u,\"observer_error_rmse_ppm\":%.6f,\"observer_error_samples\":%" PRIu64 ",\"accounting\":\"PASS\",\"physical\":false}\n",
+    const char *name=variant==0?"legacy_q16":variant==1?"clock_v2":variant==2?"adaptive_pi_slew":
+        variant==3?"arrival_rate_plus_pi":variant==4?"arrival_rate_q16_plus_pi":
+        variant==5?"tracking_rate_plus_pi":"tracking_rate_gentle_phase";
+    printf("{\"variant\":\"%s\",\"target_frames\":%u,\"virtual_seconds\":%u,\"source_ppm\":%d,\"sink_ppm\":%d,\"stress\":%u,\"variable_drift\":%u,\"generated_frames\":%" PRIu64 ",\"accepted_frames\":%" PRIu64 ",\"dropped_frames\":%" PRIu64 ",\"consumed_frames\":%" PRIu64 ",\"trimmed_frames\":%" PRIu64 ",\"source_pending_frames\":%u,\"final_ring_frames\":%u,\"output_frames\":%" PRIu64 ",\"ring_supported_frames\":%" PRIu64 ",\"priming_zero_frames\":%" PRIu64 ",\"hard_zero_frames\":%" PRIu64 ",\"first_supported_app_ms\":%.3f,\"unprimed_callbacks\":%" PRIu64 ",\"occupancy_p50\":%u,\"occupancy_p95\":%u,\"occupancy_p99\":%u,\"max_pending_packets\":%u,\"max_correction_step_ppm\":%u,\"mean_correction_step_ppm\":%.6f,\"final_correction_ppm\":%d,\"observer_first_valid_ms\":%.3f,\"observer_final_ppm\":%d,\"observer_error_p50_ppm\":%u,\"observer_error_p95_ppm\":%u,\"observer_error_rmse_ppm\":%.6f,\"observer_error_samples\":%" PRIu64 ",\"correction_error_p50_ppm\":%u,\"correction_error_p95_ppm\":%u,\"correction_error_rmse_ppm\":%.6f,\"correction_error_samples\":%" PRIu64 ",\"accounting\":\"PASS\",\"physical\":false}\n",
         name,target,seconds,c.source_ppm,c.sink_ppm,c.stress,c.variable,produced,accepted,dropped,consumed,trimmed,
         count*240,widac_frame_ring_used(&r),output,valid,waiting,hard,first_valid==NEVER?-1.0:(double)(first_valid-7*MS)/MS,unprimed_calls,
         percentile(occupancy,4097,occupied_samples,50),percentile(occupancy,4097,occupied_samples,95),
         percentile(occupancy,4097,occupied_samples,99),max_pending,max_step,callbacks?step_sum/callbacks:0,prev_ppm,
         observer_first==NEVER?-1.0:(double)observer_first/MS,o.estimate_ppm,
         rate_samples?percentile(rate_error,4001,rate_samples,50):0,
-        rate_samples?percentile(rate_error,4001,rate_samples,95):0,rate_samples?sqrt(rate_error2/rate_samples):0,rate_samples);
+        rate_samples?percentile(rate_error,4001,rate_samples,95):0,rate_samples?sqrt(rate_error2/rate_samples):0,rate_samples,
+        correction_samples?percentile(correction_error,4001,correction_samples,50):0,
+        correction_samples?percentile(correction_error,4001,correction_samples,95):0,
+        correction_samples?sqrt(correction_error2/correction_samples):0,correction_samples);
 }
 int main(int argc,char **argv){
     unsigned seconds=argc>1?(unsigned)strtoul(argv[1],NULL,10):120;if(seconds<30||seconds>14400)return 2;
     for(unsigned i=0;i<48000;++i){double t=6.283185307179586*i/48000;wave[i][0]=(int16_t)(12000*sin(997*t)+4000*sin(6001*t));wave[i][1]=(int16_t)(8000*sin(431*t)+5000*sin(16001*t));}
     const case_t cases[]={{200,-200,0,0},{-200,200,0,0},{900,-300,1,0},{-900,300,1,0},
         {1200,-300,1,0},{-200,300,1,1},{200,-200,3,0},{900,-200,2,0}};
-    for(unsigned v=0;v<4;++v)for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i)run(seconds,v,v?1200:960,cases[i]);
+    for(unsigned v=0;v<7;++v)for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i)run(seconds,v,v?1200:960,cases[i]);
     /* Same observer/controller at each reserve and matched clock-v2 controls.
      * Additional reserve above one 10ms callback: 5,10,20,40ms. */
     const unsigned targets[]={720,960,1440,2400};

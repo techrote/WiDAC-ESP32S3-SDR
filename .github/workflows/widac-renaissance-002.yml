@@ -62,6 +62,12 @@ jobs:
           args = [sys.executable, "experiments/widac/audio-udp/tools/evaluate_recordings.py", "--series", "evidence/widac-audio-udp/physical/r26-capture-lifecycle-20x10s-20261201/series-summary.json", "--output", str(out/"historical-r26.json"), "--html", str(out/"historical-r26.html")]
           p = subprocess.run(args)
           assert p.returncode == 4, "Historical FAIL must remain an adverse result"
+      - name: Install speech generator for reproducible auditions
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng
       - name: Run DSP kernels, numerical references and matched clock population
         shell: bash
         run: |
@@ -70,9 +76,10 @@ jobs:
             export PATH="/c/mingw64/bin:$PATH"
           fi
           audio=()
-          if [[ "$RUNNER_OS" == "Linux" ]]; then audio+=(--audio); fi
+          if [[ "$RUNNER_OS" == "Linux" ]]; then audio+=(--audio --require-speech); fi
           python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output "$RUNNER_TEMP/widac-r002/dsp" --clock-seconds 120 "${audio[@]}"
           python experiments/widac/audio-udp/renaissance-lab/run_transport.py --seconds 120 --output "$RUNNER_TEMP/widac-r002/transport.json"
+          python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 60 --targets --output "$RUNNER_TEMP/widac-r002/integration.json"
       - name: Sanitize DSP and adaptive transport cores
         if: runner.os == 'Linux'
         shell: bash
@@ -80,6 +87,7 @@ jobs:
           set -euo pipefail
           python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --sanitize --output "$RUNNER_TEMP/widac-r002/dsp-sanitizers"
           python experiments/widac/audio-udp/renaissance-lab/run_transport.py --sanitize --seconds 40 --output "$RUNNER_TEMP/widac-r002/transport-sanitizers.json"
+          python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 30 --sanitize --output "$RUNNER_TEMP/widac-r002/integration-sanitizers.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -107,6 +115,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/widac-r002-long"
           python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output "$RUNNER_TEMP/widac-r002-long/dsp" --clock-seconds 7200
           python experiments/widac/audio-udp/renaissance-lab/run_transport.py --seconds 120 --long-seconds 7200 --output "$RUNNER_TEMP/widac-r002-long/transport.json"
+          python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 60 --long-seconds 7200 --output "$RUNNER_TEMP/widac-r002-long/integration.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -122,7 +131,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        profile: [linear-v3, estimator, resampler, jitter, lifecycle, usb-demand, packet-recovery, integrated-low, integrated-balanced, integrated-resilient]
+        profile: [linear-v3, estimator, estimator-q16, estimator-tracking, observer-servo, resampler, jitter, lifecycle, usb-demand, usb-demand-centered, diagnostic-centered, compact-rx, packet-recovery, integrated-low, integrated-balanced, integrated-resilient]
     env:
       PROFILE: ${{ matrix.profile }}
       IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e
@@ -192,7 +201,7 @@ jobs:
           if-no-files-found: error
 
   historical-bytes:
-    name: Original physical recording and image byte recovery
+    name: Available original recordings and exact-source images
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -208,7 +217,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python experiments/widac/audio-udp/tools/replay_archived_audio.py --scope critical --retain-archives --output "$RUNNER_TEMP/widac-r002-history"
+        run: python experiments/widac/audio-udp/tools/replay_archived_audio.py --scope available --retain-archives --output "$RUNNER_TEMP/widac-r002-history"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

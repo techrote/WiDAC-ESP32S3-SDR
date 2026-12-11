@@ -161,12 +161,17 @@ def compiled_number(command, macro):
 macro_fields = {
     "adaptive_asrc": "WIDAC_RX_ADAPTIVE_ASRC",
     "estimator": "WIDAC_RX_RATE_ESTIMATOR",
+    "observer_profile": "WIDAC_RX_OBSERVER_PROFILE",
+    "phase_servo": "WIDAC_RX_PHASE_SERVO",
     "kernel": "WIDAC_RX_KERNEL",
     "recovery": "WIDAC_RX_RECOVERY",
     "adaptive_jitter": "WIDAC_RX_ADAPTIVE_JITTER",
     "lifecycle": "WIDAC_RX_LIFECYCLE",
     "usb_demand": "WIDAC_RX_USB_DEMAND",
+    "usb_centered": "WIDAC_RX_USB_CENTERED",
     "packet_recovery": "WIDAC_RX_PACKET_RECOVERY",
+    "compact_rx_ram": "WIDAC_RX_COMPACT_RAM",
+    "runtime_metrics": "WIDAC_RX_RUNTIME_METRICS",
     "ring_target_frames": "WIDAC_RX_TARGET_FRAMES",
     "jitter_reserve_ms": "WIDAC_RX_JITTER_RESERVE_MS",
 }
@@ -180,12 +185,27 @@ uac_entries = [e for e in compile_entries if (pathlib.Path(e["directory"]) / e["
 if len(uac_entries) != 1:
     raise SystemExit("Could not uniquely identify compiled usb_device_uac.c")
 uac_command = uac_entries[0].get("command") or " ".join(uac_entries[0].get("arguments", []))
-for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand")):
+for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand"), ("WIDAC_UAC_MIC_CENTERED", "usb_centered")):
     if compiled_number(uac_command, macro) != profile[field]:
         raise SystemExit(f"UAC profile/compiler mismatch: {macro}")
 elf_sections = []
+elf_static_objects = {}
 with (build / "widac_udp_audio.elf").open("rb") as stream:
     elf = ELFFile(stream)
+    symtab = elf.get_section_by_name(".symtab")
+    for name in ("s_tx_ring", "s_rx_ring", "s_jitter", "s_adaptive_playout",
+                 "s_rate_observer", "s_rx_adaptive_asrc", "s_packet_recovery"):
+        symbols = symtab.get_symbol_by_name(name) if symtab else []
+        if symbols:
+            if len(symbols) != 1:
+                raise SystemExit(f"Ambiguous static object: {name}")
+            symbol = symbols[0]
+            elf_static_objects[name] = {
+                "size_bytes": int(symbol["st_size"]),
+                "address": f"0x{int(symbol['st_value']):08x}",
+            }
+    if profile["compact_rx_ram"] and "s_tx_ring" in elf_static_objects:
+        raise SystemExit("Compact RX still allocates the unused TX ring")
     for section in elf.iter_sections():
         if int(section["sh_flags"]) & 2:  # SHF_ALLOC: actual linked target sections
             elf_sections.append({
@@ -206,6 +226,7 @@ record = {
     "elf_size_bytes": (build / "widac_udp_audio.elf").stat().st_size,
     "map_sha256": optional_sha(build / "widac_udp_audio.map"),
     "elf_allocated_sections": elf_sections,
+    "elf_static_objects": elf_static_objects,
     "runtime_configuration": {
         name: sdkconfig_value(build / "sdkconfig", name)
         for name in ("SPIRAM", "FREERTOS_HZ", "FREERTOS_SUPPORT_STATIC_ALLOCATION",

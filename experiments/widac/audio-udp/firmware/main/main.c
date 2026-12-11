@@ -40,6 +40,10 @@
 #if WIDAC_RX_PACKET_RECOVERY
 #include "widac_packet_recovery.h"
 #endif
+#if WIDAC_RX_RUNTIME_METRICS
+#include "esp_heap_caps.h"
+#include "widac_runtime_metrics.h"
+#endif
 
 #ifndef WIDAC_ROLE_TX
 #error WIDAC_ROLE_TX must be set by the build profile
@@ -271,7 +275,9 @@ static _Atomic uint32_t s_tx_send_other_errors;
 static _Atomic uint32_t s_tx_ap_join_events;
 static _Atomic uint32_t s_tx_ap_leave_events;
 #endif
+#if WIDAC_ROLE_TX || !WIDAC_RX_COMPACT_RAM
 static widac_frame_ring_t s_tx_ring;
+#endif
 static widac_frame_ring_t s_rx_ring;
 #if WIDAC_ROLE_TX
 static widac_asrc_t s_tx_asrc;
@@ -305,12 +311,42 @@ static uint64_t s_rx_last_accepted_packet_time_us;
  * performed while held. The actual maximum hold time needs target measurement. */
 static StaticSemaphore_t s_rx_ring_mutex_storage;
 static SemaphoreHandle_t s_rx_ring_mutex;
-#define RX_RING_ENTER() do { BaseType_t taken = xSemaphoreTake(s_rx_ring_mutex, portMAX_DELAY); configASSERT(taken == pdTRUE); (void)taken; } while (0)
-#define RX_RING_EXIT() do { BaseType_t given = xSemaphoreGive(s_rx_ring_mutex); configASSERT(given == pdTRUE); (void)given; } while (0)
+#define RX_RING_RAW_ENTER() do { BaseType_t taken = xSemaphoreTake(s_rx_ring_mutex, portMAX_DELAY); configASSERT(taken == pdTRUE); (void)taken; } while (0)
+#define RX_RING_RAW_EXIT() do { BaseType_t given = xSemaphoreGive(s_rx_ring_mutex); configASSERT(given == pdTRUE); (void)given; } while (0)
 #else
 static portMUX_TYPE s_rx_ring_lock = portMUX_INITIALIZER_UNLOCKED;
-#define RX_RING_ENTER() portENTER_CRITICAL(&s_rx_ring_lock)
-#define RX_RING_EXIT() portEXIT_CRITICAL(&s_rx_ring_lock)
+#define RX_RING_RAW_ENTER() portENTER_CRITICAL(&s_rx_ring_lock)
+#define RX_RING_RAW_EXIT() portEXIT_CRITICAL(&s_rx_ring_lock)
+#endif
+#if WIDAC_RX_RUNTIME_METRICS
+static widac_runtime_histogram_t s_rx_callback_time, s_rx_lock_wait_time, s_rx_lock_hold_time;
+static uint32_t s_rx_lock_acquired_us, s_rx_lock_wait_us; /* protected by ring ownership */
+static TaskHandle_t s_rx_receiver_task, s_rx_playout_task;
+static _Atomic uintptr_t s_rx_capture_task;
+#define WIDAC_RX_RECEIVER_HANDLE (&s_rx_receiver_task)
+#define WIDAC_RX_PLAYOUT_HANDLE (&s_rx_playout_task)
+static void rx_ring_enter_measured(void)
+{
+    const uint32_t before = (uint32_t)esp_timer_get_time();
+    RX_RING_RAW_ENTER();
+    s_rx_lock_acquired_us = (uint32_t)esp_timer_get_time();
+    s_rx_lock_wait_us = s_rx_lock_acquired_us - before;
+}
+static void rx_ring_exit_measured(void)
+{
+    const uint32_t held = (uint32_t)esp_timer_get_time() - s_rx_lock_acquired_us;
+    const uint32_t waited = s_rx_lock_wait_us;
+    RX_RING_RAW_EXIT();
+    widac_runtime_histogram_record(&s_rx_lock_wait_time, waited);
+    widac_runtime_histogram_record(&s_rx_lock_hold_time, held);
+}
+#define RX_RING_ENTER() rx_ring_enter_measured()
+#define RX_RING_EXIT() rx_ring_exit_measured()
+#else
+#define WIDAC_RX_RECEIVER_HANDLE NULL
+#define WIDAC_RX_PLAYOUT_HANDLE NULL
+#define RX_RING_ENTER() RX_RING_RAW_ENTER()
+#define RX_RING_EXIT() RX_RING_RAW_EXIT()
 #endif
 #if WIDAC_RX_RATE_ESTIMATOR
 static widac_rate_observer_t s_rate_observer; /* receiver task only */
@@ -421,6 +457,9 @@ static void rx_asrc_reset(void)
 #if WIDAC_RX_ADAPTIVE_ASRC
     widac_adaptive_asrc_init(&s_rx_adaptive_asrc,
         (widac_resampler_kind_t)WIDAC_RX_KERNEL, WIDAC_RX_RECOVERY != 0);
+#if WIDAC_RX_PHASE_SERVO
+    widac_adaptive_asrc_set_phase_servo(&s_rx_adaptive_asrc, true);
+#endif
 #else
     memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
 #endif
@@ -492,6 +531,9 @@ static void record_rx_callback(uint32_t started_us, uint32_t frames,
     const uint64_t now_us64 = (uint64_t)esp_timer_get_time();
     const uint32_t now_us = (uint32_t)now_us64;
     const uint32_t duration_us = now_us - started_us;
+#if WIDAC_RX_RUNTIME_METRICS
+    widac_runtime_histogram_record(&s_rx_callback_time, duration_us);
+#endif
     atomic_store_explicit(&s_rx_callback_last_us, duration_us, memory_order_relaxed);
     update_max_counter(&s_rx_callback_max_us, duration_us);
     if (missing_frames != 0) {
@@ -640,6 +682,9 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     return ESP_OK;
 #else
     const uint32_t callback_started_us = (uint32_t)esp_timer_get_time();
+#if WIDAC_RX_RUNTIME_METRICS
+    atomic_store_explicit(&s_rx_capture_task, (uintptr_t)xTaskGetCurrentTaskHandle(), memory_order_relaxed);
+#endif
     const uint32_t frames = (uint32_t)(length / WIDAC_FRAME_BYTES);
     const uint32_t invalid = (uint32_t)(length % WIDAC_FRAME_BYTES);
 #if WIDAC_RX_RATE_ESTIMATOR
@@ -1491,6 +1536,40 @@ static widac_status_report_t make_status(void)
     return r;
 }
 
+#if WIDAC_RX_RUNTIME_METRICS
+static void log_runtime_histogram(const char *name, const widac_runtime_histogram_t *h)
+{
+    ESP_LOGI(TAG, "runtime-us %s bins<=10,25,50,100,250,500,1000,inf=[%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu] last=%lu",
+        name,
+        (unsigned long)atomic_load_explicit(&h->bins[0], memory_order_relaxed),
+        (unsigned long)atomic_load_explicit(&h->bins[1], memory_order_relaxed),
+        (unsigned long)atomic_load_explicit(&h->bins[2], memory_order_relaxed),
+        (unsigned long)atomic_load_explicit(&h->bins[3], memory_order_relaxed),
+        (unsigned long)atomic_load_explicit(&h->bins[4], memory_order_relaxed),
+        (unsigned long)atomic_load_explicit(&h->bins[5], memory_order_relaxed),
+        (unsigned long)atomic_load_explicit(&h->bins[6], memory_order_relaxed),
+        (unsigned long)atomic_load_explicit(&h->bins[7], memory_order_relaxed),
+        (unsigned long)atomic_load_explicit(&h->last_us, memory_order_relaxed));
+}
+static unsigned long runtime_stack_free(TaskHandle_t task)
+{
+    return task ? (unsigned long)uxTaskGetStackHighWaterMark(task) : 0;
+}
+static void log_rx_runtime(void)
+{
+    log_runtime_histogram("callback", &s_rx_callback_time);
+    log_runtime_histogram("ring-wait", &s_rx_lock_wait_time);
+    log_runtime_histogram("ring-hold", &s_rx_lock_hold_time);
+    const TaskHandle_t capture = (TaskHandle_t)atomic_load_explicit(&s_rx_capture_task, memory_order_relaxed);
+    ESP_LOGI(TAG, "runtime-memory internal-free=%lu internal-min=%lu stack-free-min-bytes rx=%lu play=%lu mic=%lu mic-known=%u status=%lu",
+        (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+        (unsigned long)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+        runtime_stack_free(s_rx_receiver_task), runtime_stack_free(s_rx_playout_task),
+        runtime_stack_free(capture), capture != NULL ? 1u : 0u,
+        (unsigned long)uxTaskGetStackHighWaterMark(NULL));
+}
+#endif
+
 static void status_task(void *context)
 {
     (void)context;
@@ -1503,6 +1582,11 @@ static void status_task(void *context)
                               memory_order_relaxed);
         update_max_counter(&s_hid_diagnostics.max_loop_interval_us, interval_us);
         add_counter(&s_hid_diagnostics.status_task_cycles, 1);
+#if WIDAC_RX_RUNTIME_METRICS
+        /* Task context only; instrumentation/logging cost must be measured. */
+        if (atomic_load_explicit(&s_hid_diagnostics.status_task_cycles, memory_order_relaxed) % 100u == 0)
+            log_rx_runtime();
+#endif
 #if defined(WIDAC_RX_CLOCK_V2) && defined(WIDAC_RX_CLOCK_LOG)
         /* Optional diagnostic profile only, at most one line per ~10 s.
          * Never use logging in a timing-acceptance run without measuring its cost. */
@@ -1863,7 +1947,9 @@ void tud_resume_cb(void)
 
 void app_main(void)
 {
+#if WIDAC_ROLE_TX || !WIDAC_RX_COMPACT_RAM
     widac_frame_ring_init(&s_tx_ring);
+#endif
     widac_frame_ring_init(&s_rx_ring);
     widac_jitter_init(&s_jitter);
 #if WIDAC_RX_PACKET_RECOVERY
@@ -1876,7 +1962,12 @@ void app_main(void)
 #endif
     rx_asrc_reset();
 #if WIDAC_RX_RATE_ESTIMATOR
+#if WIDAC_RX_OBSERVER_PROFILE
+    widac_rate_observer_init_profile(&s_rate_observer,
+        (widac_rate_observer_profile_t)WIDAC_RX_OBSERVER_PROFILE);
+#else
     widac_rate_observer_init(&s_rate_observer);
+#endif
 #endif
 #if WIDAC_RX_ADAPTIVE_JITTER
     const widac_adaptive_playout_config_t playout_config =
@@ -1911,8 +2002,8 @@ void app_main(void)
     /* R23 isolates receiver service after R22 improved playout cadence but had
      * one burst with missing sequence slots and ring underflow. Keep the higher
      * playout priority and restore RX to 7; leave buffers and packet profile fixed. */
-    BaseType_t rx_ok = xTaskCreatePinnedToCore(receiver_task,"widac_rx",6144,NULL,7,NULL,1);
-    BaseType_t play_ok = xTaskCreatePinnedToCore(playout_task,"widac_play",6144,NULL,7,NULL,1);
+    BaseType_t rx_ok = xTaskCreatePinnedToCore(receiver_task,"widac_rx",6144,NULL,7,WIDAC_RX_RECEIVER_HANDLE,1);
+    BaseType_t play_ok = xTaskCreatePinnedToCore(playout_task,"widac_play",6144,NULL,7,WIDAC_RX_PLAYOUT_HANDLE,1);
     ESP_ERROR_CHECK(rx_ok == pdPASS && play_ok == pdPASS ? ESP_OK : ESP_FAIL);
 #endif
     BaseType_t wifi_diag_ok = xTaskCreatePinnedToCore(wifi_diagnostics_task,"widac_wifi_diag",4096,NULL,2,NULL,1);

@@ -1,0 +1,35 @@
+{
+  "schema": "widac-r002-checkpoint-v1",
+  "checkpoint": "004-coupled-clocks-and-usb-policy",
+  "utc": "2026-12-11T01:39:50Z",
+  "base_commit": "e8453b12df8483d88244191d0cc8848be39a28b0",
+  "donors": {
+    "firmware": "8cb543c05f34ffb6ce1a74793b1fb456dee13fde",
+    "transport": "698e19021f708a1f707e127e4743f67d8a8398e0",
+    "dsp": "b16e51e84e4f59a476115dcdca613f88b67648ac"
+  },
+  "prior_run": {
+    "id": 48689946597,
+    "source": "e8453b12df8483d88244191d0cc8848be39a28b0",
+    "engineering_jobs_passed": 14,
+    "historical_byte_job": "FAILED_403_DRAFT_RELEASE_AND_415_ARTIFACT_HEADER"
+  },
+  "changes": [
+    "Actual C coupled packet/ASRC/UAC service model with pinned TinyUSB47/48/49 flow control",
+    "Independent centered USB demand policy and compact-RX allocation candidates",
+    "Stable fractional/tracking rate observers and gentle phase feedback alternatives",
+    "Guarded and held-waveform recovery with independent source-relative error",
+    "Required speech audition with espeak-ng fallback",
+    "Portable evaluator already compiled and executed on hosted Windows",
+    "Recover available archived R20/R21 WAV copies and exact R28/predecessor workflow images",
+    "Reverse-audio C core staged; not connected to firmware and not yet qualified"
+  ],
+  "pending": [
+    "Fresh Linux/Windows/sanitizer/ESP32 compilation",
+    "Evaluate matched coupled cases and retain failures",
+    "Connect and test disabled reverse-audio adapter",
+    "Physical source/USB/host and owner acceptance"
+  ],
+  "physical_execution": false,
+  "disposition": "DRAFT_HOLD"
+}

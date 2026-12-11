@@ -379,6 +379,397 @@
       "source_commit": "b25f119bd4fc1626cc2ff668a081d4f9e6422ccf",
       "critical": true,
       "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46780087399/artifacts/15557280962"
+    },
+    {
+      "id": "git-r18-channel13-idle-pair-10s-20261130",
+      "kind": "repository",
+      "name": "r18-channel13-idle-pair-10s-20261130-trial-evidence.zip",
+      "repository_path": "evidence/widac-audio-udp/physical/r18-channel13-idle-pair-10s-20261130/trial-evidence.zip",
+      "source_commit": "b25f119bd4fc1626cc2ff668a081d4f9e6422ccf",
+      "git_blob_sha": "9b99106c0cc3b2a3589be19093b7e00d47ee00b1",
+      "bytes": 11069,
+      "sha256": "d2ff0d720b8c58c7fc241d32d1a731cf685f36f3596fd637b10307a66f5573d3",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/blob/b25f119bd4fc1626cc2ff668a081d4f9e6422ccf/evidence/widac-audio-udp/physical/r18-channel13-idle-pair-10s-20261130/trial-evidence.zip",
+      "member_expectations": [
+        {
+          "name": "paired-idle-receipt.json",
+          "sizeBytes": 3540,
+          "sha256": "4a79f58ad6f568d9080ee9a997d9b1653fb21178efd0232ba12b1490965bc3aa"
+        },
+        {
+          "name": "sink-hid.jsonl",
+          "sizeBytes": 56787,
+          "sha256": "55b413bd14f39139c0c29582792e0b984f1df4cdc04c4329a96ff982982a0580"
+        },
+        {
+          "name": "sink-summary.json",
+          "sizeBytes": 1275,
+          "sha256": "a3ffb50b31a5035c2374ee59251778410dc4e6171914ba81bc2ac6ccb43cbd20"
+        },
+        {
+          "name": "sink.stderr.txt",
+          "sizeBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "source-hid.jsonl",
+          "sizeBytes": 57193,
+          "sha256": "4473d4425964d61adfa254636a59efacd4b1f181d913ff1006e376aa2400cf6c"
+        },
+        {
+          "name": "source-summary.json",
+          "sizeBytes": 1278,
+          "sha256": "64bb73f68212590eed84a716772a1b1c8ee0d4be699e79312bcbbcaf74db32a5"
+        },
+        {
+          "name": "source.stderr.txt",
+          "sizeBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "id": "git-r20-r19tag-tone-10s-20261130",
+      "kind": "repository",
+      "name": "r20-r19tag-tone-10s-20261130-trial-evidence.zip",
+      "repository_path": "evidence/widac-audio-udp/physical/r20-r19tag-tone-10s-20261130/trial-evidence.zip",
+      "source_commit": "b25f119bd4fc1626cc2ff668a081d4f9e6422ccf",
+      "git_blob_sha": "243f6ee5de9f75a74625d18704224a2c80a4bed2",
+      "bytes": 2342319,
+      "sha256": "e8c085bc4b7ac56dd3a68cd3d27eef44c5a9810211b006f2c8a8ab548dd9cb33",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/blob/b25f119bd4fc1626cc2ff668a081d4f9e6422ccf/evidence/widac-audio-udp/physical/r20-r19tag-tone-10s-20261130/trial-evidence.zip",
+      "member_expectations": [
+        {
+          "name": "source-tone.wav",
+          "sizeBytes": 3840046,
+          "sha256": "ec66f413274bee98ea1bb7a568b1ccbd43f74d6e082ac56522f7590cf7df50f9"
+        },
+        {
+          "name": "sink-capture.wav",
+          "sizeBytes": 1927726,
+          "sha256": "1d9e266e47cf3d25dbea55d05487c2e2aabf11c899b5cb541efcd40111c16c04"
+        },
+        {
+          "name": "source-generation.json",
+          "sizeBytes": 461,
+          "sha256": "5ff4d8485e4638385ff5c2c4e77b33a1ee3b81ccbd70dc42443728a3135f3da9"
+        },
+        {
+          "name": "source-playing.json",
+          "sizeBytes": 149,
+          "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+        },
+        {
+          "name": "sink-capture.receipt.json",
+          "sizeBytes": 3605,
+          "sha256": "39bd9b418a4e65d0433156422beaf519982df0b50f9a1e10d06a2957d6555673"
+        },
+        {
+          "name": "trial-receipt.json",
+          "sizeBytes": 24095,
+          "sha256": "e3fa04a1a1da2c32a396b68fd21e3cac8940e1a78cfab7de05fd868dae1ceb6b"
+        },
+        {
+          "name": "source-hid.jsonl",
+          "sizeBytes": 138021,
+          "sha256": "5ece83f041b7b2384252e97f73380ac40f47ceeff9892e900908bea7b6e6e0e8"
+        },
+        {
+          "name": "sink-hid.jsonl",
+          "sizeBytes": 134570,
+          "sha256": "04226e7d694d8d43baf730494cd656ebe2f92eebeb7ead0d536fc3fba926fc9e"
+        },
+        {
+          "name": "source-hid.stdout.json",
+          "sizeBytes": 1279,
+          "sha256": "8bc040f73c832322707f90f9dbaab667e8175f702f098dfe8c8ecd8a0c0a6bd0"
+        },
+        {
+          "name": "sink-hid.stdout.json",
+          "sizeBytes": 1275,
+          "sha256": "ef7f53c5c9d405484bb3e002432a56754137daf6dfc1951643b756f1bc40f5ec"
+        },
+        {
+          "name": "player.stdout.json",
+          "sizeBytes": 441,
+          "sha256": "fc230163f16cbf8c360e23b0f5d114f723b788168e96accd3e3a6565cbf2ba6d"
+        },
+        {
+          "name": "capture.stdout.json",
+          "sizeBytes": 3607,
+          "sha256": "a84ddd5afd8288bca8c4001ecb64492503e9443f2eb47176dbdbe817d966f0fa"
+        },
+        {
+          "name": "tone-analysis.json",
+          "sizeBytes": 1703,
+          "sha256": "8a33440a9417edc0a98e790e375f4446ced3649444cfafd5a661a0d6098dc83c"
+        },
+        {
+          "name": "tone-stream-assessment.json",
+          "sizeBytes": 7836,
+          "sha256": "f9ee02b0191374cc56dd8db6497a192dde064222beaa012b836a710d22a83dd1"
+        },
+        {
+          "name": "source-feature.jsonl",
+          "sizeBytes": 65757,
+          "sha256": "b7bf797cebc23a7ff60fed30bbe851a2ee97a4d0a8c1c663b4b98443f42e7abb"
+        },
+        {
+          "name": "source-feature.stdout.json",
+          "sizeBytes": 2525,
+          "sha256": "eefbd185ae716e5d1080d2bf841ff6b6cff5b037e5b8a21f772faec4114845cb"
+        },
+        {
+          "name": "source-feature.stderr.txt",
+          "sizeBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "sink-feature.jsonl",
+          "sizeBytes": 134024,
+          "sha256": "9bad664e1380bebf71fb91149c7423759a1ec36b2da67040fc12a38333f42d57"
+        },
+        {
+          "name": "sink-feature.stdout.json",
+          "sizeBytes": 4631,
+          "sha256": "cfaec1f2cc329267b9e2a0dcfb3cf62afa9068df87273325e1face612eecacc4"
+        },
+        {
+          "name": "sink-feature.stderr.txt",
+          "sizeBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "id": "git-r21-r18tag-tone-10s-20261130",
+      "kind": "repository",
+      "name": "r21-r18tag-tone-10s-20261130-trial-evidence.zip",
+      "repository_path": "evidence/widac-audio-udp/physical/r21-r18tag-tone-10s-20261130/trial-evidence.zip",
+      "source_commit": "b25f119bd4fc1626cc2ff668a081d4f9e6422ccf",
+      "git_blob_sha": "4e8b0278d1e4d2f16169af5e9e481c09fe7e0f94",
+      "bytes": 2355861,
+      "sha256": "aa532247d61e3e716f3ec61679d46db9de22b24550cbe36cc65dc768e133b425",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/blob/b25f119bd4fc1626cc2ff668a081d4f9e6422ccf/evidence/widac-audio-udp/physical/r21-r18tag-tone-10s-20261130/trial-evidence.zip",
+      "member_expectations": [
+        {
+          "name": "source-tone.wav",
+          "sizeBytes": 3840046,
+          "sha256": "ec66f413274bee98ea1bb7a568b1ccbd43f74d6e082ac56522f7590cf7df50f9"
+        },
+        {
+          "name": "sink-capture.wav",
+          "sizeBytes": 1927726,
+          "sha256": "c385114315a0b4282a1ae49e9d7b9a00a6056d9911c472773740e9b14581fc3b"
+        },
+        {
+          "name": "source-generation.json",
+          "sizeBytes": 461,
+          "sha256": "5ff4d8485e4638385ff5c2c4e77b33a1ee3b81ccbd70dc42443728a3135f3da9"
+        },
+        {
+          "name": "source-playing.json",
+          "sizeBytes": 149,
+          "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+        },
+        {
+          "name": "sink-capture.receipt.json",
+          "sizeBytes": 3607,
+          "sha256": "db8ca25a6d867ea411aad7ff6d030ae7dee19c7c5291927c897106f53515b46f"
+        },
+        {
+          "name": "trial-receipt.json",
+          "sizeBytes": 24487,
+          "sha256": "cdfdff290daccdfa1fd14862e68d5484523e19ab526c115020583be75c8de95b"
+        },
+        {
+          "name": "source-hid.jsonl",
+          "sizeBytes": 138816,
+          "sha256": "170c4ae98c2a8af8fb0ec5c3a2fbae16b38ff46da6249520f03075aa1353aa6e"
+        },
+        {
+          "name": "sink-hid.jsonl",
+          "sizeBytes": 135173,
+          "sha256": "74f6cc6b4046f093a8963a16484b4f2cbd240fa3fa52613b4d38ddb0cff207da"
+        },
+        {
+          "name": "source-hid.stdout.json",
+          "sizeBytes": 1279,
+          "sha256": "c475db2af2ca7708bc4d75c8797330b3dc2fababb0e69c19b5002bdea4604ef1"
+        },
+        {
+          "name": "sink-hid.stdout.json",
+          "sizeBytes": 1275,
+          "sha256": "a5c63955e145d643364eac1cd8179810230c52b30e1b849ff99c604f573f1e36"
+        },
+        {
+          "name": "player.stdout.json",
+          "sizeBytes": 441,
+          "sha256": "7859aedd02136ad8fc2bf70ee1079e11fd4740f62a9f64239b886f25f9cfdd9a"
+        },
+        {
+          "name": "capture.stdout.json",
+          "sizeBytes": 3609,
+          "sha256": "0c6a11915e08dcd80223c0d43799b8370983388195d857ecbc6165b803d6f655"
+        },
+        {
+          "name": "tone-analysis.json",
+          "sizeBytes": 1709,
+          "sha256": "d4d2b6aad0150290eb048bf1ebaefb0257d3add07736fa40f48ab12062ddb960"
+        },
+        {
+          "name": "tone-stream-assessment.json",
+          "sizeBytes": 7849,
+          "sha256": "b0e517ebe7d757fddb57cb4316c9dc4dafb0821b9ff04eb9756d4b21e3d36d59"
+        },
+        {
+          "name": "source-feature.jsonl",
+          "sizeBytes": 64493,
+          "sha256": "874c8ab91e63dba663a5d7adc3cfef715426546e9284e8e9168d8331eb28885b"
+        },
+        {
+          "name": "source-feature.stdout.json",
+          "sizeBytes": 2528,
+          "sha256": "2990eadfb87c3e0659f8fe8943868c61a1655771a0dafe1fba3902291abb1beb"
+        },
+        {
+          "name": "source-feature.stderr.txt",
+          "sizeBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "sink-feature.jsonl",
+          "sizeBytes": 129137,
+          "sha256": "0613b25306b1be094082de8820c20d9c534a7942a851df451e0dfa5e5927991f"
+        },
+        {
+          "name": "sink-feature.stdout.json",
+          "sizeBytes": 4575,
+          "sha256": "16a213f7871a7738be6146002800ddb13dbed6fddb9e193229f207f2103e8d0d"
+        },
+        {
+          "name": "sink-feature.stderr.txt",
+          "sizeBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "id": "git-r21-r18tag-tone-10s-repeat2-20261130",
+      "kind": "repository",
+      "name": "r21-r18tag-tone-10s-repeat2-20261130-trial-evidence.zip",
+      "repository_path": "evidence/widac-audio-udp/physical/r21-r18tag-tone-10s-repeat2-20261130/trial-evidence.zip",
+      "source_commit": "b25f119bd4fc1626cc2ff668a081d4f9e6422ccf",
+      "git_blob_sha": "9c11aab91b9ec681d61f1d262ee29ba0388a539b",
+      "bytes": 2345906,
+      "sha256": "6f9d50b0f840400c0854a347642a74072d2a46ccfeb6172759de744c79c31c8a",
+      "critical": true,
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/blob/b25f119bd4fc1626cc2ff668a081d4f9e6422ccf/evidence/widac-audio-udp/physical/r21-r18tag-tone-10s-repeat2-20261130/trial-evidence.zip",
+      "member_expectations": [
+        {
+          "name": "source-tone.wav",
+          "sizeBytes": 3840046,
+          "sha256": "ec66f413274bee98ea1bb7a568b1ccbd43f74d6e082ac56522f7590cf7df50f9"
+        },
+        {
+          "name": "sink-capture.wav",
+          "sizeBytes": 1927726,
+          "sha256": "ea47a7c11de83a643aca92f90897f9d99f863ba79d628e7ce301221cf2fda051"
+        },
+        {
+          "name": "source-generation.json",
+          "sizeBytes": 461,
+          "sha256": "5ff4d8485e4638385ff5c2c4e77b33a1ee3b81ccbd70dc42443728a3135f3da9"
+        },
+        {
+          "name": "source-playing.json",
+          "sizeBytes": 149,
+          "sha256": "479a8c0f377f204be5a84c1b02381ff08d617c367b304eddadc63dfb7d5c0946"
+        },
+        {
+          "name": "sink-capture.receipt.json",
+          "sizeBytes": 3606,
+          "sha256": "8248d9f02ce8a3509be5f357305f6bc088a491146ecde74eb2f0ddc440137eaa"
+        },
+        {
+          "name": "trial-receipt.json",
+          "sizeBytes": 24593,
+          "sha256": "8d850ebb7e842ac2b11185474fd643499235025233ab104d4a564238a1594a0f"
+        },
+        {
+          "name": "source-hid.jsonl",
+          "sizeBytes": 138854,
+          "sha256": "17665f9c13c6bfdbe774057aa96c647fb65a081847934f1353cc5191aa30a30c"
+        },
+        {
+          "name": "sink-hid.jsonl",
+          "sizeBytes": 136063,
+          "sha256": "b3a260d8d04133d36f5007c62c10bfd482e853848cf59d512bd6ad8a679e8cad"
+        },
+        {
+          "name": "source-hid.stdout.json",
+          "sizeBytes": 1280,
+          "sha256": "8c0afc75cc57fce81de55fb383666372c624485d413750a5e74795f28adc87fc"
+        },
+        {
+          "name": "sink-hid.stdout.json",
+          "sizeBytes": 1275,
+          "sha256": "6d5f7b45dbc0bf886251e307c0177f4a4e8976f0decab07f1a41aa8272471b78"
+        },
+        {
+          "name": "player.stdout.json",
+          "sizeBytes": 441,
+          "sha256": "76c3f08a56266aed9fe305b1f7a3346d55a84775458841f997bed922533251e2"
+        },
+        {
+          "name": "capture.stdout.json",
+          "sizeBytes": 3608,
+          "sha256": "076d3b90153f635fc2a39cc86f9bb8eb97e6cebef31b46748d0db54480815986"
+        },
+        {
+          "name": "tone-analysis.json",
+          "sizeBytes": 1706,
+          "sha256": "9c844f2a8498f2feac06076641c66ff9632935d46bebdbd2b163bbb9bc4d3003"
+        },
+        {
+          "name": "tone-stream-assessment.json",
+          "sizeBytes": 7856,
+          "sha256": "693f9f184141d3e13156516bfce2a05656ad6308ce496753400c9bd7261d7e62"
+        },
+        {
+          "name": "source-feature.jsonl",
+          "sizeBytes": 64494,
+          "sha256": "86095cc260b34cf01a8fc57b466ad5ad178e20e293be6d236da3038e9381064c"
+        },
+        {
+          "name": "source-feature.stdout.json",
+          "sizeBytes": 2528,
+          "sha256": "cac6f754f4825f85d011c86a90cab24066a5b75c431fd1afe02dff60c5c319cd"
+        },
+        {
+          "name": "source-feature.stderr.txt",
+          "sizeBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "sink-feature.jsonl",
+          "sizeBytes": 130090,
+          "sha256": "fb802dd954b9b4802e357853b55cf22d62874890fc118ed952ce30adaa3a232f"
+        },
+        {
+          "name": "sink-feature.stdout.json",
+          "sizeBytes": 4595,
+          "sha256": "d16f34c98e8b622b30f64370340ece161c16479a7ce06d0d9f7ec10a4195ad46"
+        },
+        {
+          "name": "sink-feature.stderr.txt",
+          "sizeBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
     }
   ],
   "statement": "Repository release metadata identities only until replay_archived_audio.py verifies downloaded bytes. Draft release assets require authorized repository read access. Current board contents are unknown."
