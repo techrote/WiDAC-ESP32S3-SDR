@@ -199,7 +199,7 @@ def main():
         "An underfilled transfer suffix is unknown/stale, never claimed as original delivery or hard-zero generation.",
         "Source-epoch pending fencing is disabled for original/clock-v2 profiles and enabled for new profiles; already enqueued old FIFO audio remains separately counted.",
         "The endpoint close/reopen scenario clears and prefills the modeled FIFO; it does not represent USB bus suspend/resume.",
-        "Packet-to-host age measures the leading input packet of one supported ASRC block; it excludes source USB packetization and is not physical end-to-end latency.",
+        "Packet-to-host age begins at packet production. Source-USB-to-packet and source-USB-to-host ages track the leading supported input through both actual ASRCs and modeled FIFOs, with packet-granularity tags; none includes real application or WASAPI buffering.",
         "FIFO ages include a deterministic 100 us microphone task notification latency; this is a scenario input, not measured ESP32 scheduling.",
         "First 10 ms startup silence retains default 539-frame FIFO prefill. No strict R27/R28 startup acceptance is established.",
         "Higher-order resampling and PLC do not turn ring-supported or generated frames into proven original-source delivery.",
@@ -218,6 +218,8 @@ def main():
             "correction_saturated_callbacks", "mean_correction_change_ppm",
             "packet_to_host_p50_ms_lower", "packet_to_host_p99_ms_lower",
             "packet_to_host_max_ms", "callback_to_host_p50_ms_lower",
+            "source_usb_to_packet_p50_ms_lower", "source_usb_to_packet_p99_ms_lower",
+            "source_usb_to_host_p50_ms_lower", "source_usb_to_host_p99_ms_lower", "source_usb_to_host_max_ms",
             "first_10ms_silent_slices", "first_10ms_slices")
     for row in all_rows:
         print("INTEGRATION_CASE " + json.dumps({k: row[k] for k in keys}, sort_keys=True))
