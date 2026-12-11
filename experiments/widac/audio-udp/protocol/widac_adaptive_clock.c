@@ -91,6 +91,65 @@ bool widac_rate_observer_update(widac_rate_observer_t *o,
     o->bin_source_sum=0;o->bin_output_sum=0;o->bin_count=0;o->bin_start_us=arrival_us;
     (void)observer_fit(o);return o->valid;
 }
+/* Coarse callback counters carry a 480-frame staircase. Over a short rate
+ * window that staircase can alias a slowly changing relative clock phase.
+ * This opt-in path projects from the last actual callback demand timestamp.
+ * It does not synthesize delivered audio frames or change any counters. */
+bool widac_rate_observer_update_phase(widac_rate_observer_t *o,
+                                      uint64_t source,uint64_t sender_us,uint64_t arrival_us,
+                                      uint64_t output,uint64_t output_event_us,
+                                      uint32_t generation,bool eligible) {
+    if(!o)return false;
+    if(!eligible||(!output&&!output_event_us)) {
+        o->phase_have_anchor=false;o->phase_good_intervals=0;
+        return widac_rate_observer_update(o,source,sender_us,arrival_us,output,generation,false);
+    }
+    if(o->phase_have_anchor&&o->phase_generation!=generation) {
+        o->phase_have_anchor=false;o->phase_good_intervals=0;
+        observer_restart(o);
+    }
+    uint64_t age=arrival_us-output_event_us;
+    /* A callback can race a timestamp sampled just before its coherent
+     * snapshot. Skip that observation rather than extrapolating backwards. */
+    if(age>UINT64_MAX/2u){++o->phase_invalid_intervals;return o->valid;}
+    if(age>20000u) {
+        ++o->phase_invalid_intervals;o->phase_have_anchor=false;o->phase_good_intervals=0;
+        return widac_rate_observer_update(o,source,sender_us,arrival_us,output,generation,false);
+    }
+    if(!o->phase_have_anchor) {
+        o->phase_output_frame=output;o->phase_output_time_us=output_event_us;
+        o->phase_generation=generation;o->phase_us_per_frame_q16=0;
+        o->phase_good_intervals=0;o->phase_have_anchor=true;
+        return widac_rate_observer_update(o,source,sender_us,arrival_us,output,generation,false);
+    }
+    uint64_t df=output-o->phase_output_frame,dt=output_event_us-o->phase_output_time_us;
+    if(df||dt) {
+        bool plausible=df&&df<=9600u&&dt&&dt<=200000u;
+        uint32_t sample=plausible?(uint32_t)((dt<<16)/df):0;
+        /* ±25% individual scheduling jitter is allowed. Genuine long callback
+         * stalls invalidate the estimate instead of becoming clock feedforward. */
+        plausible=plausible&&sample>=16u*65536u&&sample<=26u*65536u;
+        o->phase_output_frame=output;o->phase_output_time_us=output_event_us;
+        if(!plausible) {
+            ++o->phase_invalid_intervals;o->phase_good_intervals=0;o->phase_us_per_frame_q16=0;
+            return widac_rate_observer_update(o,source,sender_us,arrival_us,output,generation,false);
+        }
+        if(!o->phase_good_intervals)o->phase_us_per_frame_q16=sample;
+        else o->phase_us_per_frame_q16=(uint32_t)((int32_t)o->phase_us_per_frame_q16+
+            ((int32_t)sample-(int32_t)o->phase_us_per_frame_q16)/8);
+        if(o->phase_good_intervals<255u)++o->phase_good_intervals;
+    }
+    if(o->phase_good_intervals<3u)
+        return widac_rate_observer_update(o,source,sender_us,arrival_us,output,generation,false);
+    uint64_t projected=output+(age*65536u+o->phase_us_per_frame_q16/2u)/o->phase_us_per_frame_q16;
+    /* Bounded callback jitter may make the new clock coordinate fall behind
+     * the previous projection. Hold that coordinate; never move time backwards. */
+    if(o->have_origin&&o->generation==generation&&projected-o->last_output>UINT64_MAX/2u) {
+        projected=o->last_output;++o->phase_monotonic_clamps;
+    }
+    ++o->phase_projected_observations;
+    return widac_rate_observer_update(o,source,sender_us,arrival_us,projected,generation,true);
+}
 void widac_adaptive_asrc_init(widac_adaptive_asrc_t *s,
                              widac_resampler_kind_t kernel,bool recovery) {
     if(!s)return;

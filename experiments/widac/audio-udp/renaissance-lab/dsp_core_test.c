@@ -158,6 +158,27 @@ static void observer_tests(void){
     printf("{\"test\":\"observer_wrap_lifecycle_reorder_stale_and_bumpless\",\"status\":\"PASS\"}\n");
 }
 
+static void phase_observer_tests(void){
+    for(unsigned profile=1;profile<=2;++profile){
+        widac_rate_observer_t o;
+        widac_rate_observer_init_profile(&o,(widac_rate_observer_profile_t)profile);
+        uint64_t output=0,event=0,arrival=0;
+        for(unsigned k=0;k<15000;++k){
+            arrival=(uint64_t)k*4998u;
+            if(arrival>=7000u){uint64_t index=(arrival-7000u)/10000u;output=(index+1u)*480u;event=7000u+index*10000u;}
+            (void)widac_rate_observer_update_phase(&o,(uint64_t)(k+1u)*240u,
+                (uint64_t)k*5000u,arrival,output,event,1,true);
+        }
+        assert(o.valid&&abs(o.estimate_ppm-400)<20);
+        printf("{\"test\":\"phase_observer_constant_clock\",\"profile\":%u,\"truth_ppm\":400,\"estimate_ppm\":%d,\"raw_ppm\":%d,\"final_absolute_error_ppm\":%d,\"accuracy_goal_below_ppm\":20,\"accuracy_goal_pass\":true,\"projected_observations\":%u,\"clamped_observations\":%u,\"physical\":false}\n",
+            profile,o.estimate_ppm,o.raw_ppm,abs(o.estimate_ppm-400),o.phase_projected_observations,o.phase_monotonic_clamps);
+        (void)widac_rate_observer_update_phase(&o,4000000,80000000,arrival+30000u,
+            output,event,1,true);assert(!o.valid&&!o.phase_have_anchor);
+        (void)widac_rate_observer_update_phase(&o,240,0,arrival+40000u,480,arrival+39000u,2,true);
+        assert(!o.valid&&o.phase_generation==2&&o.phase_good_intervals==0);
+    }
+}
+
 static int16_t source_sample(int64_t index,unsigned c){
     if(index<0)index=0;
     uint64_t v=(uint64_t)index;
@@ -225,7 +246,7 @@ static void benchmark(void){
 
 int main(void){
     setvbuf(stdout,NULL,_IONBF,0); /* Retain partial receipts on assertion failure. */
-    kernel_tests();recovery_tests();recovery_alternative_tests();ring_tests();reader_oracle_tests();observer_tests();benchmark();
+    kernel_tests();recovery_tests();recovery_alternative_tests();ring_tests();reader_oracle_tests();observer_tests();phase_observer_tests();benchmark();
     printf("{\"test\":\"state_sizes\",\"asrc_bytes\":%zu,\"observer_bytes\":%zu,\"recovery_bytes\":%zu,\"fir_table_bytes\":6240,\"fir8_table_bytes\":2080,\"fir16_table_bytes\":4160,\"heap_allocations\":0,\"evidence_class\":\"host_build\"}\n",sizeof(widac_adaptive_asrc_t),sizeof(widac_rate_observer_t),sizeof(widac_audio_recovery_t));
     return 0;
 }
