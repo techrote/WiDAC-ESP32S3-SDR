@@ -243,6 +243,43 @@ def alignment(reference, captured, maximum_lag_ms=500):
             "interpretation": "File origins need a measured common clock/trigger before lag is hardware latency. Periodic/silent matches are rejected. ASRC residual is not packet loss."}
 
 
+def latency_observations(path):
+    """Summarize independently acquired timestamps; no inferred synchronization."""
+    v = read_json(path)
+    if v.get("schema") != "widac-latency-observations-v1":
+        raise ValueError("Expected latency observations schema")
+    rows = v.get("observations")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 100000:
+        raise ValueError("Latency requires 1..100000 observations")
+    basis = v.get("clock_basis")
+    calibrated = basis in ("common-hardware-trigger", "common-host-monotonic", "measured-clock-calibration")
+    offset = v.get("capture_minus_source_clock_offset_us", 0)
+    uncertainty = v.get("clock_uncertainty_us")
+    if not isinstance(offset, (int, float)) or not math.isfinite(offset):
+        raise ValueError("Finite clock offset required")
+    if uncertainty is not None and (not isinstance(uncertainty, (int, float)) or not math.isfinite(uncertainty) or uncertainty < 0):
+        raise ValueError("Clock uncertainty must be finite and nonnegative")
+    seen, values = set(), []
+    for row in rows:
+        key = row.get("measurement_id")
+        if not isinstance(key, str) or not key or key in seen:
+            raise ValueError("Unique measurement IDs required")
+        seen.add(key)
+        a, b = row.get("source_event_us"), row.get("capture_event_us")
+        if not all(isinstance(x, (int, float)) and math.isfinite(x) and x >= 0 for x in (a, b)):
+            raise ValueError("Invalid event timestamp")
+        values.append((b-a-offset)/1000)
+    provenance = v.get("calibration_evidence")
+    established = calibrated and uncertainty is not None and isinstance(provenance, str) and bool(provenance)
+    inconsistent = established and min(values) < -uncertainty/1000
+    status = "INCONSISTENT_CLOCK_BINDING" if inconsistent else "DECLARED_CALIBRATED_OBSERVATIONS" if established else "UNCALIBRATED_OBSERVATIONS"
+    return {"file": Path(path).name, "sha256": file_hash(path), "status": status,
+            "clock_basis": basis, "clock_uncertainty_us": uncertainty,
+            "calibration_evidence": provenance, "observed_difference_ms": distribution(values),
+            "hardware_latency_ms": distribution(values) if established and not inconsistent else None,
+            "interpretation": "Timestamp identity, trigger path and calibration evidence are supplied by the physical campaign, not verified by this offline summarizer. Unsynchronized clocks never produce a hardware-latency result."}
+
+
 def trial_summary(path):
     v = read_json(path)
     if v.get("schema") != "widac-physical-trial-v1":
@@ -325,7 +362,9 @@ def compare(manifest):
             result["trial"] = trial_summary(resolve("trial"))
         if resolve("series"):
             result["series"] = evaluate_series(resolve("series"))
-        if not any(k in result for k in ("recording", "trial", "series")):
+        if resolve("latency"):
+            result["latency"] = latency_observations(resolve("latency"))
+        if not any(k in result for k in ("recording", "trial", "series", "latency")):
             raise ValueError("Candidate has no usable evidence")
         candidates.append(result)
     return {"schema": "widac-recording-comparison-v1", "physical_acceptance": "HOLD",

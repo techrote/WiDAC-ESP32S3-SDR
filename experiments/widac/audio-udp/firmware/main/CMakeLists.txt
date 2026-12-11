@@ -1,28 +1,38 @@
+include("${CMAKE_CURRENT_LIST_DIR}/widac_profiles.cmake")
 idf_component_register(
     SRCS "main.c" "usb_descriptors.c"
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_wire.c"
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_jitter.c"
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_frame_ring.c"
          "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_underflow_trace.c"
+         "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_adaptive_clock.c"
+         "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_resampler.c"
+         "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_audio_recovery.c"
+         "${CMAKE_CURRENT_LIST_DIR}/../../protocol/widac_adaptive_playout.c"
     INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../protocol"
     REQUIRES usb_device_uac espressif__tinyusb esp_event esp_netif esp_wifi nvs_flash esp_timer
 )
 idf_component_set_property(main WHOLE_ARCHIVE ON)
 
-option(WIDAC_RX_CLOCK_V2 "Experimental RX Q32 PI and adaptive packet service" OFF)
-option(WIDAC_RX_CLOCK_LOG "Optional low-frequency experimental clock diagnostics" OFF)
-if(WIDAC_RX_CLOCK_V2)
-    if(WIDAC_ROLE STREQUAL "tx")
-        message(FATAL_ERROR "WIDAC_RX_CLOCK_V2 is RX-only")
-    endif()
+if(WIDAC_PROFILE_CLOCK_V2)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE WIDAC_RX_CLOCK_V2=1)
 endif()
 if(WIDAC_RX_CLOCK_LOG)
-    if(NOT WIDAC_RX_CLOCK_V2)
-        message(FATAL_ERROR "WIDAC_RX_CLOCK_LOG requires WIDAC_RX_CLOCK_V2")
-    endif()
     target_compile_definitions(${COMPONENT_LIB} PRIVATE WIDAC_RX_CLOCK_LOG=1)
 endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    WIDAC_RX_PROFILE_NAME="${WIDAC_EFFECTIVE_PROFILE}"
+    WIDAC_RX_ADAPTIVE_ASRC=${WIDAC_PROFILE_ASRC}
+    WIDAC_RX_RATE_ESTIMATOR=${WIDAC_PROFILE_ESTIMATOR}
+    WIDAC_RX_KERNEL=${WIDAC_PROFILE_KERNEL}
+    WIDAC_RX_RECOVERY=${WIDAC_PROFILE_RECOVERY}
+    WIDAC_RX_ADAPTIVE_JITTER=${WIDAC_PROFILE_JITTER}
+    WIDAC_RX_LIFECYCLE=${WIDAC_PROFILE_LIFECYCLE}
+    WIDAC_RX_USB_DEMAND=${WIDAC_PROFILE_USB_DEMAND}
+    WIDAC_RX_PACKET_RECOVERY=${WIDAC_PROFILE_PACKET_RECOVERY}
+    WIDAC_RX_TARGET_FRAMES=${WIDAC_PROFILE_TARGET}
+    WIDAC_RX_JITTER_RESERVE_MS=${WIDAC_PROFILE_RESERVE_MS}
+)
 
 if(NOT DEFINED WIDAC_WIFI_COUNTRY_CODE)
     set(WIDAC_WIFI_COUNTRY_CODE "01")
@@ -76,4 +86,10 @@ target_include_directories(${UAC_COMPONENT_LIB} BEFORE PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}"
     "${UAC_COMPONENT_ROOT}/tusb"
     "${UAC_COMPONENT_ROOT}/tusb_uac"
+)
+
+# Component-local switches preserve the historical path when both are zero.
+target_compile_definitions(${UAC_COMPONENT_LIB} PRIVATE
+    WIDAC_UAC_MIC_EPOCH=${WIDAC_PROFILE_LIFECYCLE}
+    WIDAC_UAC_MIC_DEMAND=${WIDAC_PROFILE_USB_DEMAND}
 )

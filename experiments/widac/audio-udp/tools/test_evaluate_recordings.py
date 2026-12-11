@@ -153,5 +153,32 @@ class RecordingEvaluation(unittest.TestCase):
             m.alignment(np.ones((5000, 2)), np.ones((5000, 2)), -1)
 
 
+    def test_calibrated_and_uncalibrated_latency(self):
+        v = {"schema": "widac-latency-observations-v1", "clock_basis": "common-host-monotonic",
+             "clock_uncertainty_us": 100, "calibration_evidence": "owner-trigger-001.json",
+             "observations": [{"measurement_id": str(i), "source_event_us": i*100000, "capture_event_us": i*100000+20000+i*1000} for i in range(4)]}
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "latency.json"
+            path.write_text(json.dumps(v))
+            result = m.latency_observations(path)
+            self.assertEqual(result["hardware_latency_ms"]["median"], 21.5)
+            v["clock_basis"] = "independent-unsynchronized"
+            path.write_text(json.dumps(v))
+            result = m.latency_observations(path)
+            self.assertIsNone(result["hardware_latency_ms"])
+            self.assertEqual(result["status"], "UNCALIBRATED_OBSERVATIONS")
+
+    def test_bad_latency_clock_binding(self):
+        v = {"schema": "widac-latency-observations-v1", "clock_basis": "common-host-monotonic",
+             "clock_uncertainty_us": 1, "calibration_evidence": "trigger",
+             "observations": [{"measurement_id": "0", "source_event_us": 1000, "capture_event_us": 0}]}
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "latency.json"
+            path.write_text(json.dumps(v))
+            result = m.latency_observations(path)
+            self.assertEqual(result["status"], "INCONSISTENT_CLOCK_BINDING")
+            self.assertIsNone(result["hardware_latency_ms"])
+
+
 if __name__ == "__main__":
     unittest.main()

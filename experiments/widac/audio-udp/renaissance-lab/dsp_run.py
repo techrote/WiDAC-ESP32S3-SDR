@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Build and execute actual target-oriented C DSP kernels offline.
+No device, radio, network, HID, COM, or owner-machine access.
+"""
+from __future__ import annotations
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shlex
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+PROTOCOL = HERE.parent / "protocol"
+SOURCES = [PROTOCOL / p for p in ("widac_frame_ring.c", "widac_resampler.c",
+    "widac_audio_recovery.c", "widac_adaptive_clock.c")]
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+def run(command, log):
+    result = subprocess.run([str(x) for x in command], capture_output=True, text=True)
+    log.write_text(result.stdout + result.stderr, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError(f"command failed ({result.returncode}): {command}; see {log}")
+    return result.stdout
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--sanitize", action="store_true")
+    p.add_argument("--audio", action="store_true")
+    p.add_argument("--clock-seconds", type=int, default=0)
+    a = p.parse_args()
+    a.output.mkdir(parents=True, exist_ok=False)
+    cc = shlex.split(os.environ.get("CC", "gcc" if os.name == "nt" else "cc"))
+    flags = ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-I", str(PROTOCOL)]
+    if a.sanitize:
+        flags += ["-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+    compiler = run(cc + ["--version"], a.output / "compiler.txt").splitlines()[0]
+    executable = a.output / ("dsp-core.exe" if os.name == "nt" else "dsp-core")
+    command = cc + flags + [str(x) for x in SOURCES] + [str(HERE/"dsp_core_test.c"), "-lm", "-o", str(executable)]
+    run(command, a.output / "build-core.log")
+    rows = [json.loads(line) for line in run([executable], a.output/"core.jsonl").splitlines()]
+    report = {"schema": 1, "disposition": "Experimental/Draft/HOLD", "evidence_class": "host_C_execution",
+        "physical_execution": False, "target_cycles_measured": False, "platform": platform.platform(),
+        "compiler": compiler, "command": command, "core_sha256": digest(executable), "core": rows}
+    if a.clock_seconds:
+        clock = a.output / ("dsp-clock.exe" if os.name == "nt" else "dsp-clock")
+        run(cc+flags+[str(x) for x in SOURCES]+[str(HERE/"dsp_clock_lab.c"),"-lm","-o",str(clock)], a.output/"build-clock.log")
+        report["clock"] = [json.loads(line) for line in run([clock, str(a.clock_seconds)],a.output/"clock.jsonl").splitlines()]
+        report["clock_sha256"] = digest(clock)
+    if a.audio:
+        if a.sanitize:
+            raise ValueError("Run audio probing in a separate unsanitized process; sanitizer core has already run.")
+        shared = a.output / ("widac-dsp.dll" if os.name == "nt" else "libwidac-dsp.so")
+        run(cc+flags+["-shared"]+([] if os.name=="nt" else ["-fPIC"])+[str(x) for x in SOURCES]+
+            [str(HERE/"dsp_probe.c"),"-lm","-o",str(shared)],a.output/"build-probe.log")
+        run([sys.executable,HERE/"dsp_quality.py","--library",shared,"--output",a.output/"audio"],a.output/"quality.log")
+        report["quality"] = json.loads((a.output/"audio"/"quality.json").read_text(encoding="utf-8"))
+        report["probe_sha256"] = digest(shared)
+    tracked = list(SOURCES)+list(PROTOCOL.glob("widac_*clock.h"))+[PROTOCOL/"widac_frame_ring.h",
+        PROTOCOL/"widac_resampler.h",PROTOCOL/"widac_audio_recovery.h"]+list(HERE.glob("dsp_*"))
+    report["source_sha256"] = {str(x.relative_to(HERE.parent)):digest(x) for x in sorted(set(tracked)) if x.is_file()}
+    (a.output/"summary.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps({"status":"PASS","summary":str(a.output/"summary.json"),"physical":"NOT_RUN"}))
+if __name__ == "__main__":
+    main()
