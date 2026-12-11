@@ -95,8 +95,8 @@ static const profile profiles[PROFILES]={
     ,{"integrated-guarded-v2-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true,false,true,true}
     ,{"integrated-guarded-resilient-v2-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true,false,true,true}
     ,{"integrated-tracking-phase-v2-centered",2,2,10,1200,1,true,true,true,false,2,false,true,true,false,false,true,true}
-    ,{"guarded-balanced-v2-no-feedforward",2,2,10,1200,1,true,true,true,false,0,false,true,false,true,false,true,false}
-    ,{"guarded-resilient-v2-no-feedforward",2,2,20,1440,1,true,true,true,false,0,false,true,false,true,false,true,false}
+    ,{"guarded-balanced-v2-no-feedforward",2,2,10,1200,1,false,true,true,false,0,false,true,false,true,false,true,false}
+    ,{"guarded-resilient-v2-no-feedforward",2,2,20,1440,1,false,true,true,false,0,false,true,false,true,false,true,false}
 #endif
 };
 static const char *scenario_names[SCENARIOS]={

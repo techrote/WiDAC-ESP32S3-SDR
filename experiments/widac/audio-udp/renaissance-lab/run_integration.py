@@ -264,7 +264,7 @@ def main():
         "Time-varying drift and severe loss can fail quality while all accounting gates pass; inspect every retained case.",
         "Observer variants name their combined factors; phase projection and gentle servo are separately selectable. They remain laboratory candidates.",
         "Guarded profiles change only the explicit queue reserve hold rule, leaving the ASRC target fixed. Default transport remains unguarded until comparison justifies selection.",
-        "The two no-feedforward v2-control candidates still run the STABLE rate observer for diagnostics, but never apply its estimate. Available observer estimates and applied-rate callback counts are separate.",
+        "The two no-feedforward v2-control candidates disable the observer entirely, matching firmware balanced-v2 and resilient-v2. Stable-observer v2-control rows remain separate comparison factors; available estimates and applied-rate callback counts are separate.",
     ]
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print("INTEGRATION_POLICY " + json.dumps(receipt["policy_boundaries"], sort_keys=True))
