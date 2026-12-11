@@ -23,7 +23,8 @@
     "transport_long_case_seconds": 7200,
     "transport_repeated_short_cases": 140,
     "transport_repeated_short_seconds": 120,
-    "transport_aggregate_virtual_hours": 40.666666666666664
+    "transport_aggregate_virtual_hours": 40.666666666666664,
+    "sanitizer_receipt_limit": "Earlier005/006 sanitizer runners captured stderr and did not force UBSan recovery to be fatal. Ownership assertions and fatal failures remain evidence, but those receipts alone cannot prove absence of recoverable UBSan findings. The next campaign adds -fno-sanitize-recover=all and must rerun before strict sanitizer qualification."
   },
   "artifact": {
     "id": 16479193032,
