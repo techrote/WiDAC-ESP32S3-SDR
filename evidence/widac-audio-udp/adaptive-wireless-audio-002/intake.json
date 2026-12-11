@@ -1,0 +1,40 @@
+{
+  "schema": "widac-renaissance-002-intake-v1",
+  "observed_utc": "2026-12-11T00:50:22.977144+00:00",
+  "predecessor_commit": "b25f119bd4fc1626cc2ff668a081d4f9e6422ccf",
+  "predecessor_tree": "612647c0013ed0623b7f7de133bf0ad748f9b90c",
+  "physical_branch_commit": "1cb5c3962f6dcf3f1f817ab7b3b82b2b290d748d",
+  "predecessor_audio_ci_run": 46780087399,
+  "predecessor_foundation_ci_run": 46780087410,
+  "artifacts": [
+    {
+      "archive": "predecessor-15557280962.zip",
+      "archive_sha256": "c55b31de3160898c43a586752434efeaf6da226c7a7be92e4dcbf68eeb5ec25f",
+      "archive_bytes": 524336,
+      "app_sha256": "7ac2ca35307e45d3cb63244ae5cee1ed1a1c0b28dae61bd74a7a381469903def",
+      "descriptor_sha256": "6552898b2396a5cad9a6af218c7a7bb9c64d19bd34c7bbc8ec60a605c003531e",
+      "clock_v2": true,
+      "source_tree_sha256": "376f5d681b39c55d023c76666334f2592853a403a70245baa7930cdaede9af21",
+      "verified_locally": true
+    },
+    {
+      "archive": "predecessor-15557810016.zip",
+      "archive_sha256": "2cd93b09a1df67e5d40cd0e27498a0bf9a2357c62c4c3a705c66d2efdb46ef17",
+      "archive_bytes": 523896,
+      "app_sha256": "ef916a862f95fb52b15e039fca9c81be3338817d7860e125d1b71cbea80ce788",
+      "descriptor_sha256": "6552898b2396a5cad9a6af218c7a7bb9c64d19bd34c7bbc8ec60a605c003531e",
+      "clock_v2": false,
+      "source_tree_sha256": "376f5d681b39c55d023c76666334f2592853a403a70245baa7930cdaede9af21",
+      "verified_locally": true
+    }
+  ],
+  "raw_physical_archives": "Draft release assets indexed; direct unauthenticated download returns 404. Original raw WAVs not yet recovered. Repository receipts are recovered, never substitute for raw traces.",
+  "later_unpublished_study": {
+    "report_library_id": "libfile_2a166a36f59c8191915093cabf37afc6",
+    "overlay_library_id": "libfile_ea608a5e6de88191be781a94b08b771a",
+    "overlay_sha256": "37a50981aff04ecd22f7273e88ac11b55e33fa4c455fd8dd52f9f560b93e96bd",
+    "use": "Additional audio sweeps recovered as adverse comparison inputs. No unpublished target changes assumed."
+  },
+  "hardware_execution": false,
+  "physical_acceptance": "HOLD"
+}
