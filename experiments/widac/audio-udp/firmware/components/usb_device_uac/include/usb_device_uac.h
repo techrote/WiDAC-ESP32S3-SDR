@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include "esp_err.h"
 #include "widac_mic_service.h"
+#include "widac_spk_service.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -76,6 +77,8 @@ void uac_device_notify_bus_event(uac_device_bus_event_t event);
 /* Optional diagnostic snapshot, not a USB/HID wire contract. Returns false for
  * the untouched reference path. These are enqueue counters, not host delivery. */
 bool uac_device_mic_service_snapshot(widac_mic_service_t *snapshot);
+/* Optional owned speaker handoff; callback-offered bytes are not delivery. */
+bool uac_device_spk_service_snapshot(widac_spk_service_t *snapshot);
 
 #ifdef __cplusplus
 }

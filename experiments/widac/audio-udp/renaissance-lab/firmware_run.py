@@ -32,18 +32,21 @@ def main():
     if args.disable_leak_check:
         run_env['ASAN_OPTIONS'] = 'detect_leaks=0'
     with tempfile.TemporaryDirectory(prefix='widac-mic-') as tmp:
-        for name, epoch, demand, prefill, centered in [
-                ('original', 0, 0, 1, 0),
-                ('r27-no-prefill', 0, 0, 0, 0),
-                ('lifecycle', 1, 0, 1, 0),
-                ('usb-demand', 1, 1, 1, 0),
-                ('usb-demand-r27', 1, 1, 0, 0),
-                ('usb-demand-centered', 1, 1, 1, 1),
-                ('usb-demand-centered-r27', 1, 1, 0, 1)]:
+        for name, epoch, demand, prefill, centered, speaker in [
+                ('original', 0, 0, 1, 0, 0),
+                ('r27-no-prefill', 0, 0, 0, 0, 0),
+                ('lifecycle', 1, 0, 1, 0, 0),
+                ('usb-demand', 1, 1, 1, 0, 0),
+                ('usb-demand-r27', 1, 1, 0, 0, 0),
+                ('usb-demand-centered', 1, 1, 1, 1, 0),
+                ('usb-demand-centered-r27', 1, 1, 0, 1, 0),
+                ('speaker-owned', 0, 0, 1, 0, 1),
+                ('duplex-owned', 1, 1, 1, 1, 1)]:
             exe = Path(tmp) / (name + ('.exe' if os.name == 'nt' else ''))
             command = [compiler, *flags, f'-DWIDAC_UAC_MIC_EPOCH={epoch}',
                        f'-DWIDAC_UAC_MIC_DEMAND={demand}',
                        f'-DWIDAC_UAC_MIC_CENTERED={centered}',
+                       f'-DWIDAC_UAC_SPK_HANDOFF={speaker}',
                        f'-DCONFIG_UAC_MIC_PREFILL_ON_START={prefill}',
                        '-I' + str(root / 'firmware-stubs'),
                        '-I' + str(component / 'include'), str(root / 'firmware_mic_test.c'),
@@ -71,7 +74,8 @@ def main():
             result.update(profile=name, executable_sha256=digest(exe), flags=flags)
             cases.append(result)
     sources = [component / 'usb_device_uac.c', component / 'include/usb_device_uac.h',
-               component / 'include/widac_mic_service.h', root / 'firmware_mic_test.c']
+               component / 'include/widac_mic_service.h', component / 'include/widac_spk_service.h',
+               root / 'firmware_mic_test.c']
     sources += sorted((root / 'firmware-stubs').rglob('*.h'))
     sources += [root / 'firmware_packet_recovery_test.c',
                 root.parent / 'firmware/main/widac_packet_recovery.h',

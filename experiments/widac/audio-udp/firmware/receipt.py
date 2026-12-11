@@ -173,6 +173,7 @@ macro_fields = {
     "packet_recovery_mode": "WIDAC_RX_PACKET_RECOVERY_MODE",
     "compact_rx_ram": "WIDAC_RX_COMPACT_RAM",
     "runtime_metrics": "WIDAC_RX_RUNTIME_METRICS",
+    "speaker_handoff": "WIDAC_SPK_HANDOFF",
     "ring_target_frames": "WIDAC_RX_TARGET_FRAMES",
     "jitter_reserve_ms": "WIDAC_RX_JITTER_RESERVE_MS",
 }
@@ -186,7 +187,7 @@ uac_entries = [e for e in compile_entries if (pathlib.Path(e["directory"]) / e["
 if len(uac_entries) != 1:
     raise SystemExit("Could not uniquely identify compiled usb_device_uac.c")
 uac_command = uac_entries[0].get("command") or " ".join(uac_entries[0].get("arguments", []))
-for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand"), ("WIDAC_UAC_MIC_CENTERED", "usb_centered")):
+for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand"), ("WIDAC_UAC_MIC_CENTERED", "usb_centered"), ("WIDAC_UAC_SPK_HANDOFF", "speaker_handoff")):
     if compiled_number(uac_command, macro) != profile[field]:
         raise SystemExit(f"UAC profile/compiler mismatch: {macro}")
 elf_sections = []

@@ -116,7 +116,8 @@ static inline unsigned ulTaskNotifyTake(int clear, unsigned ticks) {(void)clear;
 static inline TickType_t xTaskGetTickCount(void) {return 0;}
 static inline void vTaskDelayUntil(TickType_t *t,TickType_t dt){*t+=dt;if(fixture_running_task)longjmp(fixture_task_return,1);}
 static inline BaseType_t xTaskCreatePinnedToCore(void (*fn)(void *),const char *name,unsigned stack,void *arg,unsigned priority,TaskHandle_t *handle,int core){(void)fn;(void)name;(void)stack;(void)arg;(void)priority;(void)core;if(handle)*handle=(void *)1;return pdPASS;}
-static inline int64_t esp_timer_get_time(void) {return 1000000;}
+static int64_t fixture_now_us = 1000000;
+static inline int64_t esp_timer_get_time(void) {return fixture_now_us;}
 static inline void tud_task(void) {}
 static inline bool tusb_init(void) {return true;}
 typedef struct {uint16_t used,depth;} tu_fifo_t;
@@ -132,7 +133,9 @@ static inline uint16_t tu_fifo_remaining(tu_fifo_t *f){return f->depth-f->used;}
 static inline uint16_t tu_fifo_depth(tu_fifo_t *f){return f->depth;}
 static inline uint16_t tud_audio_n_write(uint8_t id,const void *data,uint16_t bytes){(void)id;if(fixture_on_write){void (*hook)(void)=fixture_on_write;fixture_on_write=NULL;hook();}uint16_t n=bytes;if(n>tu_fifo_remaining(&fixture_fifo))n=tu_fifo_remaining(&fixture_fifo);if(n>fixture_accept_limit)n=(uint16_t)fixture_accept_limit;assert(fixture_accepted_size+n<=sizeof(fixture_accepted));memcpy(fixture_accepted+fixture_accepted_size,data,n);fixture_accepted_size+=n;fixture_fifo.used+=n;return n;}
 static inline uint16_t tud_audio_write(const void *data,uint16_t bytes){return tud_audio_n_write(0,data,bytes);}
-static inline void tud_audio_n_clear_ep_out_ff(uint8_t id){(void)id;}
-static inline int tud_audio_n_available(uint8_t id){(void)id;return 0;}
-static inline int tud_audio_n_read(uint8_t id,void *dst,size_t n){(void)id;(void)dst;(void)n;return 0;}
+static unsigned fixture_spk_available;
+static uint8_t fixture_spk_byte;
+static inline void tud_audio_n_clear_ep_out_ff(uint8_t id){(void)id;fixture_spk_available=0;}
+static inline int tud_audio_n_available(uint8_t id){(void)id;return (int)fixture_spk_available;}
+static inline int tud_audio_n_read(uint8_t id,void *dst,size_t n){(void)id;if(n>fixture_spk_available)n=fixture_spk_available;memset(dst,fixture_spk_byte,n);fixture_spk_available-=(unsigned)n;return (int)n;}
 #endif

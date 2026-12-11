@@ -163,3 +163,19 @@ allowance. Compare compact memory, runtime instrumentation and recovery
 separately. The parent CODEX-HANDOVER.md owns exact board identities, excluded
 ports, authorization and restoration instructions. This document does not
 authorize flashing, RF activation, COM access or a physical PASS.
+
+## Independent speaker handoff option
+
+Both device roles accept `-DWIDAC_SPK_HANDOFF=ON` or `-SpeakerHandoff`.
+The manifest and receipt record speaker_handoff and verify the main/component
+compiler flags. It changes ownership of the existing speaker buffer without
+adding PCM storage; it does not silently change an RX resampler or USB
+microphone policy. Compare an otherwise matched TX reference with this flag
+before interpreting a duplex experiment. It is not enabled by any existing
+one-way profile.
+
+The optional uac_device_spk_service_snapshot getter exposes bounded internal
+diagnostics. See USB-SERVICE-AUDIT.md for the pre-existing IRQ/consumer race,
+its independently injected fixture, full-slot pressure and the in-flight
+lifecycle limitation. Reference image restoration and original default
+behavior remain available with the option off.

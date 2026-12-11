@@ -11,7 +11,8 @@ param(
     [switch]$RxClockV2,
     [switch]$RxClockLog,
     [switch]$RxCompactRam,
-    [switch]$RxRuntimeMetrics
+    [switch]$RxRuntimeMetrics,
+    [switch]$SpeakerHandoff
 )
 $ErrorActionPreference='Stop'
 $sdkCommit=(& git -C $IdfRoot rev-parse HEAD).Trim()
@@ -40,6 +41,7 @@ $configureArgs += @('-D',('WIDAC_RX_CLOCK_V2=' + $(if($RxClockV2){'ON'}else{'OFF
 $configureArgs += @('-D',('WIDAC_RX_CLOCK_LOG=' + $(if($RxClockLog){'ON'}else{'OFF'})))
 $configureArgs += @('-D',('WIDAC_RX_COMPACT_RAM=' + $(if($RxCompactRam){'ON'}else{'OFF'})))
 $configureArgs += @('-D',('WIDAC_RX_RUNTIME_METRICS=' + $(if($RxRuntimeMetrics){'ON'}else{'OFF'})))
+$configureArgs += @('-D',('WIDAC_SPK_HANDOFF=' + $(if($SpeakerHandoff){'ON'}else{'OFF'})))
 if($Role -eq 'tx') { $configureArgs += @('-D',"WIDAC_AP_CHANNEL=$ApChannel") }
 if($ExtraSdkconfigDefaults) {
     $extraDefaults=(Resolve-Path -LiteralPath $ExtraSdkconfigDefaults).Path

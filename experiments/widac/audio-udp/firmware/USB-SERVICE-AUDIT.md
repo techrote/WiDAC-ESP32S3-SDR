@@ -93,3 +93,34 @@ The blackout is a static local variable. Empty FIFO returns do not decrement
 or clear it; a source epoch or USB stream toggle does not directly reset it.
 The new adapter does not patch this pinned class behavior. Any eventual driver
 correction needs a separate fixture, target build and physical comparison.
+
+## Optional speaker ownership
+
+The original component uses one speaker buffer: the audio OUT ISR fills it and
+sets spk_data_size, while usb_spk_task calls output_cb on the same memory and
+then unconditionally clears spk_data_size. An IRQ during that callback can both
+change PCM being read and have its new size cleared by the previous consumer.
+The production fixture now injects that schedule and retains it as an expected
+negative for original builds.
+
+WIDAC_SPK_HANDOFF is a separate off-by-default build option. It partitions the
+existing 4,312-byte speaker buffer into two 2,156-byte slots; no additional PCM
+buffer is allocated. Each slot is free, ready or held by a task callback. The
+ISR only fills a free slot, never one being read. A full pair leaves the data
+in the existing TinyUSB FIFO and increments backpressure_events. That is
+pressure observation, not a fabricated loss count. The speaker task consumes
+at most two slots per wake; callbacks run outside the critical section.
+
+USB lifecycle changes discard ready slots, while an in-flight slot remains
+immutable until its callback returns. cross_epoch_callback_bytes records that
+adverse offered-byte boundary; it does not pretend the application callback
+was retracted. callback_offered_bytes is not physical delivery. A bounded
+snapshot API exposes drained/offered/discarded bytes, pressure/oversize/error
+counts and cross-epoch callback bytes without changing HID layouts.
+
+This option also enables task/ISR-correct lock and notification forms even
+without microphone epoch mode. The fixture tests IRQ during output_cb,
+third-block backpressure and later drain, source-buffer bounds, pending discard,
+and suspend/resume during output_cb. It does not execute DWC2 or validate FIFO
+overflow under sustained target scheduling pressure. Original allocation and
+behavior remain independently selectable.
