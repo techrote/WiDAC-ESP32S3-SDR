@@ -70,11 +70,25 @@ def firmware(folder, commit, tree):
     need(r["role"] in ("rx", "tx"), "Unknown role")
     need(r["role"] != "tx" or r["ap_channel"] == 13, "Source channel mismatch")
     verify(folder, r["image"], r["image_sha256"], r["image_size_bytes"])
+    app_bytes = (folder / r["image"]).read_bytes()
+    product = "Source" if r["role"] == "tx" else "Sink"
+    opposite = "Sink" if r["role"] == "tx" else "Source"
+    for suffix in ("", " status"):
+        need(("WiDAC UDP " + product + suffix + "\0").encode("ascii") in app_bytes, "Compiled role product string absent")
+        need(("WiDAC UDP " + opposite + suffix + "\0").encode("ascii") not in app_bytes, "Opposite role product string in app")
     verify(folder, "widac_udp_audio.elf", r["elf_sha256"], r["elf_size_bytes"])
     for filename, key in (("widac_udp_audio.map", "map_sha256"), ("sdkconfig", "sdkconfig_sha256"), ("widac-profile.json", "profile_manifest_sha256")):
         verify(folder, filename, r[key])
     profile = json.loads((folder / "widac-profile.json").read_text())
     need(profile == r["rx_profile"], "Compiled profile mismatch")
+    special = {
+        "original-rx-no-prefill-control": ("original", "rx"),
+        "reference-source-tx": ("original", "tx"), "owned-source-tx": ("original", "tx"),
+        "duplex-source-tx": ("original", "tx"), "duplex-sink-rx": ("usb-demand-centered", "rx"),
+        "balanced-hybrid-centered-rx": ("balanced-centered", "rx"),
+    }
+    expected_profile, expected_role = special.get(folder.name, (folder.name.removesuffix("-rx"), "rx"))
+    need(profile["profile"] == expected_profile and r["role"] == expected_role, "Artifact label/profile/role mismatch")
     desc = r["compiled_hid_report_descriptor"]
     need(desc["sha256"] == HID and desc["size_bytes"] == 79, "HID contract changed")
     verify(folder, desc["artifact"], HID, 79)
@@ -87,7 +101,7 @@ def firmware(folder, commit, tree):
     dram = sum(x["size_bytes"] for x in r["elf_allocated_sections"] if x["name"] in (".dram0.data", ".dram0.bss"))
     return {"directory": folder.name, "receipt": receipts[0].name, "role": r["role"], "profile": profile,
             "source_commit": commit, "source_tree": tree, "application_sha256": r["image_sha256"],
-            "application_bytes": r["image_size_bytes"], "microphone_prefill": r["uac_mic_prefill_on_start"], "elf_sha256": r["elf_sha256"],
+            "application_bytes": r["image_size_bytes"], "compiled_role_product_strings_verified": True, "microphone_prefill": r["uac_mic_prefill_on_start"], "elf_sha256": r["elf_sha256"],
             "sdkconfig_sha256": r["sdkconfig_sha256"], "profile_manifest_sha256": r["profile_manifest_sha256"],
             "linked_dram_data_bss_bytes": dram, "memory_scope": "Static linked DRAM; excludes runtime heaps and stacks",
             "reverse_configuration": r["reverse_configuration"]}
@@ -134,7 +148,8 @@ def main():
     names = [x["name"] for x in artifacts]
     need(len(names) == len(set(names)), "Duplicate artifact name")
     firmwares = [x for x in artifacts if x["name"].endswith("-firmware")]
-    need(len(firmwares) == len(targets), "Firmware artifact population incomplete")
+    expected_firmware = {"widac-r002-" + j["name"][len("ESP32-S3 "):] + "-firmware" for j in targets}
+    need({x["name"] for x in firmwares} == expected_firmware, "Firmware artifacts do not match exact successful target labels")
     other = {"widac-r002-offline-ubuntu-latest", "widac-r002-offline-windows-latest", "widac-r002-long-clocks", "widac-r002-historical-recovery", "widac-r002-windows-evaluator"}
     need(set(names) == {x["name"] for x in firmwares} | other, "Evidence artifact population mismatch")
     images, archives = [], []
@@ -182,10 +197,25 @@ def main():
         "changed_sdkconfig_values": changed, "profile_manifest_identical": True,
         "historical_binary_reproduction": False, "physical_acceptance": "HOLD",
     })
+    print("WIDAC_R27_FACTOR " + (bundle / "R27-FACTOR-RECEIPT.json").read_text().replace("\n", ""), flush=True)
+    factor_checks = []
+    for reference, candidate, expected in (
+        ("resilient-centered-rx", "resilient-1200-centered-rx", {"profile": ["resilient-centered", "resilient-1200-centered"], "ring_target_frames": [1440, 1200]}),
+        ("balanced-centered-rx", "balanced-hybrid-centered-rx", {"usb_hybrid": [0, 1]}),
+        ("reference-source-tx", "owned-source-tx", {"speaker_handoff": [0, 1]}),
+    ):
+        left, right = by_name[reference]["profile"], by_name[candidate]["profile"]
+        changes = {k: [left.get(k), right.get(k)] for k in left.keys() | right.keys() if left.get(k) != right.get(k)}
+        need(changes == expected, f"Unintended configuration factor changed: {candidate}")
+        factor_checks.append({"reference": reference, "candidate": candidate, "profile_changes": changes})
+    write(bundle / "FACTOR-CHECKS.json", {"source_commit": commit, "checks": factor_checks})
+    print("WIDAC_FACTOR_CHECKS " + json.dumps(factor_checks, sort_keys=True), flush=True)
     docs = bundle / "docs"
     docs.mkdir()
     for name in ("CODEX-HANDOVER.md", "ENGINEERING-REPORT.md"):
         need((a.delivery / name).is_file(), f"Missing final document {name}")
+        document = (a.delivery / name).read_text(encoding="utf-8")
+        need("_PLACEHOLDER" not in document and "report assembly checkpoint" not in document.lower(), "Unfinished delivery document")
         shutil.copy2(a.delivery / name, bundle / name)
     document_sources = [
         "docs/widac-renaissance-002/EVALUATOR.md",
@@ -231,7 +261,7 @@ Write-Host ("Verified {0} files. Physical acceptance remains HOLD." -f $manifest
         "**Experimental / Draft / HOLD. No physical board execution or acceptance occurred in this cloud mission.**\n\n"
         "Start with CODEX-HANDOVER.md for board identities, exclusions, existing local authorization and the R27/R28-first campaign. ENGINEERING-REPORT.md explains measured trade-offs and retained failures.\n\n"
         "QUALIFICATION.json binds the CI run and source. FIRMWARE-INDEX.json binds every compiled image and its settings. Each firmware directory contains its ELF, app, map, sdkconfig, profile manifest and build receipt.\n\n"
-        "Launch Windows-Evaluator/WiDAC-Evaluate.exe. Keep its complete _internal directory intact. This offline tool is optional for ordinary audio use.\n\n"
+        "Extract to a short path such as C:/WiDAC002. Launch Windows-Evaluator/WiDAC-Evaluate.exe. Keep its complete _internal directory intact. This offline tool is optional for ordinary audio use.\n\n"
         "Generated auditions are under evidence/offline-ubuntu-latest/dsp/audio. The DSP quality.json describes their comparisons; these are not board recordings. Available historical originals and unchanged outcomes are under evidence/historical-recovery.\n\n"
         "The source directory is the exact compiled repository. Change into source before executing repository-relative handover commands. Root delivery documents may be newer; both identities are recorded. Root handover links point into source.\n\n"
         "Run VERIFY-PACKAGE.ps1 to check every manifest entry. Verification never flashes, opens audio endpoints or changes boards.\n\n"

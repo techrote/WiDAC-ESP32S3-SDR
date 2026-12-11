@@ -232,7 +232,15 @@ independently requested.
 |---|---:|---|---|
 | balanced-centered | 1200 frames | 10 / 40 ms | Guarded reserve plus centered UAC |
 | resilient-centered | 1440 frames | 20 / 40 ms | Additional fixed ring and initial queue reserve |
+| resilient-1200-centered | 1200 frames | 20 / 40 ms | resilient-centered with only the ring target reduced |
 | fidelity-centered | 1200 frames | 10 / 40 ms | balanced-centered with FIR16 kernel 3 only |
+
+resilient-1200-centered is a configuration-only ring-target comparison against
+resilient-centered. It retains cubic interpolation, the original STABLE observer,
+current adaptive-controller dynamics and the same guarded 20/40 ms queue settings.
+The 240-frame target difference is 5 ms at 48 kHz; total pipeline latency and
+fault outcomes must come from its matched short and long coupled populations.
+It does not change a runtime algorithm or the existing resilient-centered profile.
 
 All use the existing 10 ms gap wait, 5 s stable decay, 50 ms outage and 1 ms
 margin. The PCM target remains fixed: queue reserve changes cannot retune the
@@ -274,6 +282,12 @@ usb-demand-hybrid is usb-demand-centered plus a bounded recovery window.
 already centered, demand-driven, epoch-fenced configuration; other combinations
 are rejected. The actual main/UAC compiler flags are checked in the receipt.
 All selected centered and duplex configurations leave it off by default.
+For the separately labelled balanced hybrid comparison, use
+`-DWIDAC_ROLE=rx -DWIDAC_RX_PROFILE=balanced-centered -DWIDAC_RX_USB_HYBRID=ON`
+or `build.ps1 -Role rx -RxProfile balanced-centered -RxUsbHybrid` with the
+required pinned-SDK/output arguments. The compiled profile name stays
+balanced-centered and its usb_hybrid field becomes 1; compare that field and
+receipt hashes rather than treating an artifact label as a new profile.
 
 An actual production need that remains unmet for 3 ms allows capacity refill for
 250 ms, once per need episode. The window does not enlarge the FIFO and is

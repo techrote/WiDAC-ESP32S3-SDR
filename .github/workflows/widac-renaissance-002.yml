@@ -12,7 +12,7 @@ permissions:
   actions: read
 concurrency:
   group: widac-r002-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   offline:
     name: Production source and recording evaluator (${{ matrix.os }})
@@ -184,6 +184,8 @@ jobs:
       max-parallel: 4
       matrix:
         include:
+          - {profile: resilient-1200-centered, role: rx, duplex: 'OFF', label: resilient-1200-centered-rx}
+          - {profile: balanced-centered, role: rx, duplex: 'OFF', hybrid: 'ON', label: balanced-hybrid-centered-rx}
           - {profile: original, role: rx, duplex: 'OFF', prefill: 'n', label: original-rx-no-prefill-control}
           - {profile: balanced-v2, role: rx, duplex: 'OFF', label: balanced-v2-rx}
           - {profile: resilient-v2, role: rx, duplex: 'OFF', label: resilient-v2-rx}
@@ -227,6 +229,7 @@ jobs:
       DUPLEX: ${{ matrix.duplex }}
       SPEAKER: ${{ matrix.speaker || 'OFF' }}
       MIC_PREFILL: ${{ matrix.prefill || 'y' }}
+      HYBRID: ${{ matrix.hybrid || 'OFF' }}
       IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e
       PROJECT: experiments/widac/audio-udp/firmware
     steps:
@@ -265,11 +268,11 @@ jobs:
           fi
           test ! -e "$build/sdkconfig"
           idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" -D SDKCONFIG_DEFAULTS="$defaults" \
-            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
+            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_RX_USB_HYBRID="$HYBRID" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
             -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 reconfigure
           python "$PROJECT/patch_tinyusb_hid_instrumentation.py" --component-root "$PROJECT/managed_components/espressif__tinyusb" --lock-path "$PROJECT/dependencies.lock"
           idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" -D SDKCONFIG_DEFAULTS="$defaults" \
-            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
+            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_RX_USB_HYBRID="$HYBRID" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
             -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 build
           python "$PROJECT/receipt.py" --build "$build" --sdk "$sdk" --role "$ROLE" --ap-channel 13 --wifi-country-code GB --network-tag R18-CH13 > "$build/receipt.stdout.json"
           python - "$build" <<'PY'
@@ -278,6 +281,8 @@ jobs:
           r=json.loads((b/("widac-"+os.environ["ROLE"]+"-build-receipt.json")).read_text())
           assert r["role"] == os.environ["ROLE"] and r["rx_profile"]["profile"] == os.environ["PROFILE"], r
           assert bool(r["rx_profile"]["duplex_experiment"]) == (os.environ["DUPLEX"] == "ON"), r
+          if os.environ["HYBRID"] == "ON":
+              assert r["rx_profile"]["usb_hybrid"] == 1 and r["rx_profile"]["profile"] == "balanced-centered"
           assert r["idf_revision"] == os.environ["IDF_SHA"]
           assert r["source_revision"] == subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
           assert r["uac_mic_prefill_on_start"] == os.environ["MIC_PREFILL"]
