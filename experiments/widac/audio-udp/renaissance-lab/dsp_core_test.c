@@ -11,7 +11,7 @@ static uint32_t rng=UINT32_C(0x94c8f115);
 static uint32_t random32(void){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return rng;}
 static double sinc(double x){return fabs(x)<1e-12?1:sin(3.14159265358979323846*x)/(3.14159265358979323846*x);}
 static double bounded(double x){return x>32767?32767:x< -32768?-32768:x;}
-static double reference(const int16_t w[8][2],unsigned c,double t,unsigned kind){
+static double reference(const int16_t w[][2],unsigned c,double t,unsigned kind){
     if(kind==0)return bounded(w[3][c]*(1-t)+w[4][c]*t);
     if(kind==1){
         double a=-w[2][c]+3.0*w[3][c]-3.0*w[4][c]+w[5][c];
@@ -20,34 +20,35 @@ static double reference(const int16_t w[8][2],unsigned c,double t,unsigned kind)
         return bounded(w[3][c]+0.5*t*(d+t*(b+t*a)));
     }
     double sum=0,normalizer=0;
-    for(unsigned j=0;j<8;++j){double d=(int)j-3-t,h=fabs(d)<4?sinc(d)*sinc(d/4):0;normalizer+=h;sum+=h*w[j][c];}
+    unsigned radius=kind==3u?8u:4u;
+    for(unsigned j=0;j<2u*radius;++j){double d=(int)j-(int)radius+1-t,h=fabs(d)<radius?sinc(d)*sinc(d/radius):0;normalizer+=h;sum+=h*w[j][c];}
     return bounded(sum/normalizer);
 }
 static void kernel_tests(void){
-    int16_t w[8][2],out[2];double max_error[3]={0},squared[3]={0};uint64_t checks=0;uint32_t clipped[3]={0};
+    int16_t w[16][2],out[2];double max_error[4]={0},squared[4]={0};uint64_t checks=0;uint32_t clipped[4]={0};
     for(unsigned test=0;test<120000;++test){
         uint32_t fraction=random32();
-        for(unsigned j=0;j<8;++j)for(unsigned c=0;c<2;++c){
+        for(unsigned j=0;j<16;++j)for(unsigned c=0;c<2;++c){
             int16_t x=(int16_t)random32();
             if(test<256)x=(test&(1u<<j))?32767:-32768;
             else if(test<512)x=12345;
             else if(test<768)x=(int16_t)(j==3?30000:0);
             w[j][c]=x;
         }
-        for(unsigned kind=0;kind<3;++kind){
+        for(unsigned kind=0;kind<4;++kind){
             widac_resampler_stereo(w,fraction,(widac_resampler_kind_t)kind,out,&clipped[kind]);
             for(unsigned c=0;c<2;++c){
                 double e=fabs(out[c]-reference(w,c,fraction/4294967296.0,kind));
                 if(e>max_error[kind])max_error[kind]=e;
                 squared[kind]+=e*e;
                 /* Formula agreement only, independent from signal quality. */
-                assert(e<=(kind==2?12.0:0.7));
+                assert(e<=(kind==3?24.0:kind==2?12.0:0.7));
             }
             if(test>=256&&test<512)assert(out[0]==12345&&out[1]==12345);
         }
         checks+=2;
     }
-    for(unsigned k=0;k<3;++k)printf("{\"test\":\"kernel_oracle\",\"kernel\":\"%s\",\"sample_checks\":%" PRIu64 ",\"max_lsb\":%.9f,\"rmse_lsb\":%.9f,\"saturated_samples\":%u}\n",widac_resampler_name((widac_resampler_kind_t)k),checks,max_error[k],sqrt(squared[k]/checks),clipped[k]);
+    for(unsigned k=0;k<4;++k)printf("{\"test\":\"kernel_oracle\",\"kernel\":\"%s\",\"sample_checks\":%" PRIu64 ",\"max_lsb\":%.9f,\"rmse_lsb\":%.9f,\"saturated_samples\":%u}\n",widac_resampler_name((widac_resampler_kind_t)k),checks,max_error[k],sqrt(squared[k]/checks),clipped[k]);
 }
 static void recovery_tests(void){
     widac_audio_recovery_t r;widac_audio_recovery_init(&r);int16_t frame[2],out[2];
@@ -89,7 +90,7 @@ static void recovery_alternative_tests(void){
 }
 
 static void ring_tests(void){
-    for(unsigned kind=0;kind<3;++kind){
+    for(unsigned kind=0;kind<4;++kind){
         widac_frame_ring_t r;widac_frame_ring_init(&r);uint32_t start=UINT32_MAX-1500u;
         atomic_store(&r.read_frame,start);atomic_store(&r.write_frame,start);
         widac_adaptive_asrc_t s;widac_adaptive_asrc_init(&s,(widac_resampler_kind_t)kind,true);
@@ -162,7 +163,7 @@ static int16_t source_sample(int64_t index,unsigned c){
     return (int16_t)((int32_t)(h&65535u)-32768);
 }
 static void reader_oracle_tests(void){
-    for(unsigned kind=0;kind<3;++kind){
+    for(unsigned kind=0;kind<4;++kind){
         widac_frame_ring_t r;widac_frame_ring_init(&r);
         atomic_store(&r.read_frame,UINT32_MAX-777u);atomic_store(&r.write_frame,UINT32_MAX-777u);
         widac_adaptive_asrc_t a;widac_adaptive_asrc_init(&a,(widac_resampler_kind_t)kind,false);
@@ -179,13 +180,13 @@ static void reader_oracle_tests(void){
                 assert(valid==480&&uf==0);
                 uint64_t step=(uint64_t)(INT64_C(4294967296)+INT64_C(4294967296)*a.core.correction_ppm/1000000);
                 for(unsigned i=0;i<480;++i){
-                    uint64_t position=read_coordinate+(phase>>32);int16_t window[8][2];
-                    for(unsigned j=0;j<8;++j)for(unsigned c=0;c<2;++c)
-                        window[j][c]=source_sample((int64_t)position+(int)j-3,c);
+                    uint64_t position=read_coordinate+(phase>>32);int16_t window[16][2];
+                    for(unsigned j=0;j<(kind==3u?16u:8u);++j)for(unsigned c=0;c<2;++c)
+                        window[j][c]=source_sample((int64_t)position+(int)j-(kind==3u?7:3),c);
                     for(unsigned c=0;c<2;++c){
                         double expected=reference(window,c,(uint32_t)phase/4294967296.0,kind);
                         double error=fabs(output[2*i+c]-expected);if(error>max_error)max_error=error;
-                        assert(error<=(kind==2?12.0:0.7));++checks;
+                        assert(error<=(kind==3?24.0:kind==2?12.0:0.7));++checks;
                     }
                     phase+=step;
                 }
@@ -202,13 +203,13 @@ static void reader_oracle_tests(void){
 
 static double seconds(void){struct timespec t;timespec_get(&t,TIME_UTC);return t.tv_sec+t.tv_nsec*1e-9;}
 static void benchmark(void){
-    int16_t w[8][2],out[2];volatile int64_t checksum=0;
-    for(unsigned j=0;j<8;++j){w[j][0]=(int16_t)(j*6000-21000);w[j][1]=-w[j][0];}
-    for(unsigned kind=0;kind<3;++kind){
+    int16_t w[16][2],out[2];volatile int64_t checksum=0;
+    for(unsigned j=0;j<16;++j){w[j][0]=(int16_t)((int)j*3000-22500);w[j][1]=-w[j][0];}
+    for(unsigned kind=0;kind<4;++kind){
         double costs[9],sorted[9];
         for(unsigned trial=0;trial<9;++trial){
             double t=seconds();uint32_t phase=trial*UINT32_C(429497);
-            for(unsigned n=0;n<1000000;++n){phase+=UINT32_C(429497);widac_resampler_stereo(w,phase,(widac_resampler_kind_t)kind,out,NULL);checksum+=out[0];}
+            for(unsigned n=0;n<1000000;++n){phase+=UINT32_C(429497);widac_resampler_stereo(kind==3u?w:w+4,phase,(widac_resampler_kind_t)kind,out,NULL);checksum+=out[0];}
             costs[trial]=(seconds()-t)*1000;
             unsigned i=trial;while(i&&sorted[i-1]>costs[trial]){sorted[i]=sorted[i-1];--i;}sorted[i]=costs[trial];
         }
@@ -221,6 +222,6 @@ static void benchmark(void){
 
 int main(void){
     kernel_tests();recovery_tests();recovery_alternative_tests();ring_tests();reader_oracle_tests();observer_tests();benchmark();
-    printf("{\"test\":\"state_sizes\",\"asrc_bytes\":%zu,\"observer_bytes\":%zu,\"recovery_bytes\":%zu,\"fir_table_bytes\":2080,\"heap_allocations\":0,\"evidence_class\":\"host_build\"}\n",sizeof(widac_adaptive_asrc_t),sizeof(widac_rate_observer_t),sizeof(widac_audio_recovery_t));
+    printf("{\"test\":\"state_sizes\",\"asrc_bytes\":%zu,\"observer_bytes\":%zu,\"recovery_bytes\":%zu,\"fir_table_bytes\":6240,\"fir8_table_bytes\":2080,\"fir16_table_bytes\":4160,\"heap_allocations\":0,\"evidence_class\":\"host_build\"}\n",sizeof(widac_adaptive_asrc_t),sizeof(widac_rate_observer_t),sizeof(widac_audio_recovery_t));
     return 0;
 }

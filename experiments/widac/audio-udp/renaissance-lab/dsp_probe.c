@@ -9,14 +9,14 @@
 EXPORT uint32_t widac_dsp_probe_resample(const int16_t *input,uint32_t input_frames,
                                         int16_t *output,uint32_t output_frames,
                                         int32_t ppm,unsigned kind,uint32_t initial_phase){
-    if(!input||!output||!input_frames||kind>2u||ppm< -2000||ppm>2000)return UINT32_MAX;
+    if(!input||!output||!input_frames||kind>3u||ppm< -2000||ppm>2000)return UINT32_MAX;
     uint64_t phase=initial_phase;
     uint64_t step=(uint64_t)(INT64_C(4294967296)+INT64_C(4294967296)*ppm/1000000);
     uint32_t clipped=0;
     for(uint32_t i=0;i<output_frames;++i){
-        uint64_t index=phase>>32;int16_t window[8][2];
-        for(unsigned j=0;j<8;++j){
-            int64_t at=(int64_t)index+(int)j-3;
+        uint64_t index=phase>>32;int16_t window[16][2];
+        for(unsigned j=0;j<(kind==3u?16u:8u);++j){
+            int64_t at=(int64_t)index+(int)j-(kind==3u?7:3);
             if(at<0)at=0;
             if((uint64_t)at>=input_frames)at=input_frames-1;
             window[j][0]=input[2u*(uint32_t)at];window[j][1]=input[2u*(uint32_t)at+1u];

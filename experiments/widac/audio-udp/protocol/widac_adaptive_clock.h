@@ -62,7 +62,7 @@ typedef struct {
     bool gentle_phase_servo;
     int32_t rate_ppm;
     uint32_t target_frames;
-    int16_t history[3][2];
+    int16_t history[7][2];
     uint32_t history_count;
     widac_audio_recovery_t recovery;
     uint64_t ring_supported_output_frames;

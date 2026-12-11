@@ -95,7 +95,7 @@ void widac_adaptive_asrc_init(widac_adaptive_asrc_t *s,
                              widac_resampler_kind_t kernel,bool recovery) {
     if(!s)return;
     memset(s,0,sizeof(*s));
-    s->kernel=kernel>=WIDAC_RESAMPLER_LINEAR_Q32&&kernel<=WIDAC_RESAMPLER_FIR8?kernel:WIDAC_RESAMPLER_LINEAR_Q32;
+    s->kernel=kernel>=WIDAC_RESAMPLER_LINEAR_Q32&&kernel<=WIDAC_RESAMPLER_FIR16?kernel:WIDAC_RESAMPLER_LINEAR_Q32;
     s->recovery_enabled=recovery;
 }
 static int32_t phase_proportional(const widac_adaptive_asrc_t *s,bool rate_valid,bool gentle) {
@@ -123,10 +123,10 @@ void widac_adaptive_asrc_set_rate(widac_adaptive_asrc_t *s,
     s->rate_ppm=new_rate;s->rate_valid=valid;s->disturbed=disturbed;
 }
 static void remember(widac_adaptive_asrc_t *s,const int16_t frame[2]) {
-    s->history[0][0]=s->history[1][0];s->history[0][1]=s->history[1][1];
-    s->history[1][0]=s->history[2][0];s->history[1][1]=s->history[2][1];
-    s->history[2][0]=frame[0];s->history[2][1]=frame[1];
-    if(s->history_count<3u)++s->history_count;
+    unsigned n=s->kernel==WIDAC_RESAMPLER_FIR16?7u:3u;
+    for(unsigned j=1;j<n;++j){s->history[j-1u][0]=s->history[j][0];s->history[j-1u][1]=s->history[j][1];}
+    s->history[n-1u][0]=frame[0];s->history[n-1u][1]=frame[1];
+    if(s->history_count<n)++s->history_count;
 }
 uint32_t widac_frame_ring_read_adaptive(widac_frame_ring_t *r,widac_adaptive_asrc_t *s,
                                       int16_t *out,uint32_t frames,uint32_t target,
@@ -142,6 +142,7 @@ uint32_t widac_frame_ring_read_adaptive(widac_frame_ring_t *r,widac_adaptive_asr
         widac_audio_recovery_init(&s->recovery);
     }
     unsigned future=widac_resampler_lookahead(s->kernel);
+    unsigned past=s->kernel==WIDAC_RESAMPLER_FIR16?7u:3u;
     if(target<future)target=future;
     if(target>WIDAC_FRAME_RING_CAPACITY)target=WIDAC_FRAME_RING_CAPACITY;
     if(s->target_frames!=target) {
@@ -157,11 +158,11 @@ uint32_t widac_frame_ring_read_adaptive(widac_frame_ring_t *r,widac_adaptive_asr
         s->core.primed=true;s->core.phase_q16=0;s->core.phase_sub_q16=0;
         /* Endpoint extension for unavailable pre-epoch history. No extra
          * delivered frame is invented; only interpolation boundary support. */
-        for(unsigned j=0;j<3;++j) {
+        for(unsigned j=0;j<past;++j) {
             s->history[j][0]=r->samples[rd&(WIDAC_FRAME_RING_CAPACITY-1u)][0];
             s->history[j][1]=r->samples[rd&(WIDAC_FRAME_RING_CAPACITY-1u)][1];
         }
-        s->history_count=3;
+        s->history_count=past;
     }
     uint32_t dt=frames>WIDAC_FRAME_RING_CAPACITY?WIDAC_FRAME_RING_CAPACITY:frames;
     int32_t error=(int32_t)available-(int32_t)target;
@@ -186,14 +187,15 @@ uint32_t widac_frame_ring_read_adaptive(widac_frame_ring_t *r,widac_adaptive_asr
     for(uint32_t i=0;i<frames;++i) {
         int16_t sample[2];bool valid=w-rd>=future;
         if(valid) {
-            int16_t window[8][2];
+            int16_t window[16][2];
             uint32_t current=rd&(WIDAC_FRAME_RING_CAPACITY-1u);
-            for(unsigned j=0;j<3;++j)for(unsigned c=0;c<2;++c)
-                window[j][c]=j<3u-s->history_count?r->samples[current][c]:s->history[j][c];
-            for(unsigned j=0;j<5;++j) {
+            for(unsigned j=0;j<past;++j)for(unsigned c=0;c<2;++c)
+                window[j][c]=j<past-s->history_count?r->samples[current][c]:s->history[j][c];
+            unsigned width=s->kernel==WIDAC_RESAMPLER_FIR16?16u:8u;
+            for(unsigned j=0;j<width-past;++j) {
                 uint32_t offset=j<future?j:future-1u;
                 uint32_t at=(rd+offset)&(WIDAC_FRAME_RING_CAPACITY-1u);
-                window[j+3u][0]=r->samples[at][0];window[j+3u][1]=r->samples[at][1];
+                window[j+past][0]=r->samples[at][0];window[j+past][1]=r->samples[at][1];
             }
             widac_resampler_stereo(window,(uint32_t)phase,s->kernel,sample,&s->clipped_samples);
             phase+=step;unsigned consumed=(unsigned)(phase>>32);phase&=UINT64_C(0xffffffff);
