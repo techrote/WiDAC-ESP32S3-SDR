@@ -51,9 +51,25 @@ def main():
             result = json.loads(run.stdout.strip().splitlines()[-1])
             result.update(profile=name, executable_sha256=digest(exe), flags=flags)
             cases.append(result)
+        exe = Path(tmp) / ('packet-recovery.exe' if os.name == 'nt' else 'packet-recovery')
+        command = [compiler, *flags, '-I' + str(root.parent / 'protocol'),
+                   str(root / 'firmware_packet_recovery_test.c'),
+                   str(root.parent / 'protocol/widac_audio_recovery.c'),
+                   '-lm', '-o', str(exe)]
+        subprocess.run(command, check=True, capture_output=True, text=True)
+        run = subprocess.run([str(exe)], capture_output=True, text=True, env=run_env)
+        if run.returncode:
+            raise RuntimeError(f'packet-recovery exited {run.returncode}: {run.stderr} {run.stdout}')
+        result = json.loads(run.stdout.strip().splitlines()[-1])
+        result.update(profile='packet-recovery', executable_sha256=digest(exe), flags=flags)
+        cases.append(result)
     sources = [component / 'usb_device_uac.c', component / 'include/usb_device_uac.h',
                component / 'include/widac_mic_service.h', root / 'firmware_mic_test.c']
     sources += sorted((root / 'firmware-stubs').rglob('*.h'))
+    sources += [root / 'firmware_packet_recovery_test.c',
+                root.parent / 'firmware/main/widac_packet_recovery.h',
+                root.parent / 'protocol/widac_audio_recovery.h',
+                root.parent / 'protocol/widac_audio_recovery.c']
     receipt = {'schema': 'widac-production-uac-host-fixture-v1',
                'compiler': subprocess.check_output([compiler, '--version'], text=True).splitlines()[0],
                'source_sha256': {str(p.relative_to(root.parent)): digest(p) for p in sources},

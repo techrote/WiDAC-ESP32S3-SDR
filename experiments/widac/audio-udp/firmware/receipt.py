@@ -166,6 +166,7 @@ macro_fields = {
     "adaptive_jitter": "WIDAC_RX_ADAPTIVE_JITTER",
     "lifecycle": "WIDAC_RX_LIFECYCLE",
     "usb_demand": "WIDAC_RX_USB_DEMAND",
+    "packet_recovery": "WIDAC_RX_PACKET_RECOVERY",
     "ring_target_frames": "WIDAC_RX_TARGET_FRAMES",
     "jitter_reserve_ms": "WIDAC_RX_JITTER_RESERVE_MS",
 }

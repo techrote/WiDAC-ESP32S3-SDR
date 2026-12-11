@@ -37,6 +37,9 @@
 #if WIDAC_RX_ADAPTIVE_JITTER
 #include "widac_adaptive_playout.h"
 #endif
+#if WIDAC_RX_PACKET_RECOVERY
+#include "widac_packet_recovery.h"
+#endif
 
 #ifndef WIDAC_ROLE_TX
 #error WIDAC_ROLE_TX must be set by the build profile
@@ -281,6 +284,13 @@ static widac_asrc_t s_rx_asrc;
 #endif
 #endif
 static widac_jitter_t s_jitter;
+#if WIDAC_RX_PACKET_RECOVERY
+static widac_packet_recovery_t s_packet_recovery; /* only playout task mutates */
+static _Atomic uint32_t s_packet_recovery_missing;
+static _Atomic uint32_t s_packet_recovery_concealed;
+static _Atomic uint32_t s_packet_recovery_hard_zero;
+static _Atomic uint32_t s_packet_recovery_modified;
+#endif
 #if WIDAC_RX_ADAPTIVE_JITTER
 static widac_adaptive_playout_t s_adaptive_playout;
 static _Atomic bool s_rx_transport_healthy;
@@ -1340,6 +1350,21 @@ static void playout_task(void *context)
             portEXIT_CRITICAL(&s_jitter_lock);
             if (!ready) break;
             memcpy(samples, pcm, sizeof(samples));
+#if WIDAC_RX_PACKET_RECOVERY
+            /* Missing packets remain missing in jitter diagnostics. Synthesis
+             * happens before ring admission; ASRC hard-underflow stays literal
+             * zero. This state is not shared with the microphone callback. */
+            widac_packet_recovery_apply(&s_packet_recovery, samples,
+                WIDAC_PACKET_FRAMES, info.concealed, packet_generation);
+            atomic_store_explicit(&s_packet_recovery_missing,
+                (uint32_t)s_packet_recovery.unavailable_frames, memory_order_relaxed);
+            atomic_store_explicit(&s_packet_recovery_concealed,
+                (uint32_t)s_packet_recovery.concealed_frames, memory_order_relaxed);
+            atomic_store_explicit(&s_packet_recovery_hard_zero,
+                (uint32_t)s_packet_recovery.hard_zero_frames, memory_order_relaxed);
+            atomic_store_explicit(&s_packet_recovery_modified,
+                (uint32_t)s_packet_recovery.recovery_modified_frames, memory_order_relaxed);
+#endif
             RX_RING_ENTER();
             const uint32_t current_generation = atomic_load_explicit(
                 &s_rx_reset_generation, memory_order_acquire);
@@ -1481,6 +1506,23 @@ static void status_task(void *context)
                 (unsigned long)atomic_load_explicit(&s_rx_clock_hold_budgets, memory_order_relaxed),
                 (unsigned long)atomic_load_explicit(&s_rx_clock_extra_budgets, memory_order_relaxed),
                 (unsigned long)atomic_load_explicit(&s_rx_clock_stale_frames, memory_order_relaxed));
+#if WIDAC_RX_PACKET_RECOVERY
+            ESP_LOGI(TAG, "packet-recovery generated missing=%lu concealed=%lu hard-zero=%lu modified-valid=%lu",
+                (unsigned long)atomic_load_explicit(&s_packet_recovery_missing, memory_order_relaxed),
+                (unsigned long)atomic_load_explicit(&s_packet_recovery_concealed, memory_order_relaxed),
+                (unsigned long)atomic_load_explicit(&s_packet_recovery_hard_zero, memory_order_relaxed),
+                (unsigned long)atomic_load_explicit(&s_packet_recovery_modified, memory_order_relaxed));
+#endif
+#if WIDAC_RX_LIFECYCLE
+            widac_mic_service_t mic;
+            if (uac_device_mic_service_snapshot(&mic)) {
+                ESP_LOGI(TAG, "uac-service produced=%lu queued=%lu pending=%lu epoch-discard=%lu overwrite=%lu rejected=%lu partial=%lu errors=%lu",
+                    (unsigned long)mic.produced_bytes, (unsigned long)mic.queued_bytes,
+                    (unsigned long)mic.pending_bytes, (unsigned long)mic.discarded_epoch_bytes,
+                    (unsigned long)mic.discarded_overwrite_bytes, (unsigned long)mic.rejected_callback_bytes,
+                    (unsigned long)mic.partial_writes, (unsigned long)mic.callback_errors);
+            }
+#endif
         }
 #endif
 
@@ -1818,6 +1860,9 @@ void app_main(void)
     widac_frame_ring_init(&s_tx_ring);
     widac_frame_ring_init(&s_rx_ring);
     widac_jitter_init(&s_jitter);
+#if WIDAC_RX_PACKET_RECOVERY
+    widac_packet_recovery_init(&s_packet_recovery);
+#endif
 #if !WIDAC_ROLE_TX
 #if WIDAC_RX_ADAPTIVE_ASRC
     s_rx_ring_mutex = xSemaphoreCreateMutexStatic(&s_rx_ring_mutex_storage);
