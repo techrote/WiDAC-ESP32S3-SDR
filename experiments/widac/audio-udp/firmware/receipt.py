@@ -161,6 +161,8 @@ def compiled_number(command, macro):
 macro_fields = {
     "adaptive_asrc": "WIDAC_RX_ADAPTIVE_ASRC",
     "estimator": "WIDAC_RX_RATE_ESTIMATOR",
+    "observer_profile": "WIDAC_RX_OBSERVER_PROFILE",
+    "phase_servo": "WIDAC_RX_PHASE_SERVO",
     "kernel": "WIDAC_RX_KERNEL",
     "recovery": "WIDAC_RX_RECOVERY",
     "adaptive_jitter": "WIDAC_RX_ADAPTIVE_JITTER",

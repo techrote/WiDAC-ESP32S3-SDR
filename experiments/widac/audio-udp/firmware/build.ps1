@@ -7,7 +7,7 @@ param(
     [ValidateSet('01','AT','AU','BE','BG','BR','CA','CH','CN','CY','CZ','DE','DK','EE','ES','FI','FR','GB','GR','HK','HR','HU','IE','IN','IS','IT','JP','KR','LI','LT','LU','LV','MT','MX','NL','NO','NZ','PL','PT','RO','SE','SI','SK','TW','US')][string]$WifiCountryCode='01',
     [ValidatePattern('^[A-Z0-9-]{1,26}$')][string]$NetworkTag='LINK-24',
     [string]$ExtraSdkconfigDefaults='',
-    [ValidateSet('original','clock-v2','compact-rx','linear-v3','estimator','resampler','jitter','lifecycle','usb-demand','usb-demand-centered','packet-recovery','integrated-low','integrated-balanced','integrated-resilient')][string]$RxProfile='original',
+    [ValidateSet('original','clock-v2','compact-rx','linear-v3','estimator','estimator-q16','estimator-tracking','observer-servo','resampler','jitter','lifecycle','usb-demand','usb-demand-centered','packet-recovery','integrated-low','integrated-balanced','integrated-resilient')][string]$RxProfile='original',
     [switch]$RxClockV2,
     [switch]$RxClockLog,
     [switch]$RxCompactRam

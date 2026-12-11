@@ -423,6 +423,9 @@ static void rx_asrc_reset(void)
 #if WIDAC_RX_ADAPTIVE_ASRC
     widac_adaptive_asrc_init(&s_rx_adaptive_asrc,
         (widac_resampler_kind_t)WIDAC_RX_KERNEL, WIDAC_RX_RECOVERY != 0);
+#if WIDAC_RX_PHASE_SERVO
+    widac_adaptive_asrc_set_phase_servo(&s_rx_adaptive_asrc, true);
+#endif
 #else
     memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
 #endif
@@ -1880,7 +1883,12 @@ void app_main(void)
 #endif
     rx_asrc_reset();
 #if WIDAC_RX_RATE_ESTIMATOR
+#if WIDAC_RX_OBSERVER_PROFILE
+    widac_rate_observer_init_profile(&s_rate_observer,
+        (widac_rate_observer_profile_t)WIDAC_RX_OBSERVER_PROFILE);
+#else
     widac_rate_observer_init(&s_rate_observer);
+#endif
 #endif
 #if WIDAC_RX_ADAPTIVE_JITTER
     const widac_adaptive_playout_config_t playout_config =
