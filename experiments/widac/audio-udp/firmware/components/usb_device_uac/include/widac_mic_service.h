@@ -1,0 +1,90 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#ifndef WIDAC_MIC_SERVICE_H
+#define WIDAC_MIC_SERVICE_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+/* Production microphone handoff policy. The UAC adapter serializes every call
+ * with its existing task-context critical section. No allocation or waiting.
+ * Byte/event counters wrap modulo 2^32, like the existing HID diagnostics. */
+typedef struct {
+    uint32_t generation;
+    uint32_t input_epoch;
+} widac_mic_ticket_t;
+
+typedef struct {
+    uint32_t generation;
+    uint32_t input_epoch;
+    uint32_t pending_bytes;
+    uint32_t pending_offset;
+    uint32_t produced_bytes;
+    uint32_t queued_bytes;
+    uint32_t discarded_epoch_bytes;
+    uint32_t discarded_overwrite_bytes;
+    uint32_t rejected_callback_bytes;
+    uint32_t partial_writes;
+    uint32_t callback_errors;
+    uint32_t callbacks;
+    uint32_t generation_changes;
+    bool active;
+} widac_mic_service_t;
+
+static inline void widac_mic_service_discard(widac_mic_service_t *s, bool epoch)
+{
+    if (epoch) s->discarded_epoch_bytes += s->pending_bytes;
+    else s->discarded_overwrite_bytes += s->pending_bytes;
+    s->pending_bytes = 0;
+    s->pending_offset = 0;
+}
+
+static inline void widac_mic_service_transition(widac_mic_service_t *s,
+                                               bool active, uint32_t input_epoch,
+                                               bool force)
+{
+    if (force || s->active != active || s->input_epoch != input_epoch) {
+        widac_mic_service_discard(s, true);
+        ++s->generation;
+        ++s->generation_changes;
+        s->active = active;
+        s->input_epoch = input_epoch;
+    }
+}
+
+static inline widac_mic_ticket_t widac_mic_service_ticket(const widac_mic_service_t *s)
+{
+    widac_mic_ticket_t ticket = {s->generation, s->input_epoch};
+    return ticket;
+}
+
+static inline bool widac_mic_service_publish(widac_mic_service_t *s,
+                                            widac_mic_ticket_t ticket,
+                                            size_t bytes, size_t capacity,
+                                            bool preserve_pending)
+{
+    ++s->callbacks;
+    if (!s->active || ticket.generation != s->generation ||
+        ticket.input_epoch != s->input_epoch || bytes > capacity ||
+        (preserve_pending && s->pending_bytes != 0)) {
+        s->rejected_callback_bytes += (uint32_t)bytes;
+        return false;
+    }
+    widac_mic_service_discard(s, false);
+    s->pending_bytes = (uint32_t)bytes;
+    s->produced_bytes += (uint32_t)bytes;
+    return true;
+}
+
+static inline void widac_mic_service_written(widac_mic_service_t *s,
+                                             size_t accepted, bool retain_partial)
+{
+    if (accepted > s->pending_bytes) accepted = s->pending_bytes;
+    if (accepted < s->pending_bytes) ++s->partial_writes;
+    s->queued_bytes += (uint32_t)accepted;
+    s->pending_bytes -= (uint32_t)accepted;
+    s->pending_offset += (uint32_t)accepted;
+    if (!retain_partial) widac_mic_service_discard(s, false);
+    if (s->pending_bytes == 0) s->pending_offset = 0;
+}
+#endif

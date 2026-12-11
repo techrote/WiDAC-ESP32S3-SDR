@@ -9,7 +9,8 @@ param(
     [ValidateRange(3, 250)][int]$BufferMs = 40,
     [ValidateRange(100, 6000)][int]$ToneFrequency = 997,
     [switch]$CaptureUsbTransportDiagnostics,
-    [switch]$CaptureUnderflowTrace
+    [switch]$CaptureUnderflowTrace,
+    [ValidateSet(960, 1200, 1440)][int]$ExpectedTargetFrames = 960
 )
 
 $ErrorActionPreference = 'Stop'
@@ -91,6 +92,7 @@ try {
             '-Amplitude', '0.1', '-ToneFrequency', "$ToneFrequency", '-ToneAnalysisSkipSeconds', '0',
             '-AllowInitialSilenceFrames', '480', '-ExternalPlaybackProcessId', "$($sourcePlayer.Id)",
             '-RequireWifiDiagnostics', '-CaptureAudioDiagnostics',
+            '-ExpectedTargetFrames', "$ExpectedTargetFrames",
             '-EvidenceDirectory', ('"{0}"' -f $cycleDirectory)
         )
         if ($CaptureUsbTransportDiagnostics) { $childArgs += '-CaptureUsbTransportDiagnostics' }
