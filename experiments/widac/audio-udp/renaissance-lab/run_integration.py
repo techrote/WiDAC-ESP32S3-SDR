@@ -181,13 +181,14 @@ def main():
         "47/48/49 packet sizing follows pinned source; full TinyUSB, DWC2 interrupt timing and Windows WASAPI are not executed.",
         "A no-packet event and an underfilled linear-buffer request are separate model outcomes, neither a measured host position discontinuity.",
         "An underfilled transfer suffix is unknown/stale, never claimed as original delivery or hard-zero generation.",
-        "Generation fencing clears pending audio; already enqueued preceding-epoch FIFO audio remains separately counted.",
+        "Source-epoch pending fencing is disabled for original/clock-v2 profiles and enabled for new profiles; already enqueued old FIFO audio remains separately counted.",
+        "The endpoint close/reopen scenario clears and prefills the modeled FIFO; it does not represent USB bus suspend/resume.",
         "Packet-to-host age measures the leading input packet of one supported ASRC block; it excludes source USB packetization and is not physical end-to-end latency.",
         "FIFO ages include a deterministic 100 us microphone task notification latency; this is a scenario input, not measured ESP32 scheduling.",
         "First 10 ms startup silence retains default 539-frame FIFO prefill. No strict R27/R28 startup acceptance is established.",
         "Higher-order resampling and PLC do not turn ring-supported or generated frames into proven original-source delivery.",
         "Time-varying drift and severe loss can fail quality while all accounting gates pass; inspect every retained case.",
-        "Observer variants and target sweeps are laboratory candidates, not implied firmware defaults.",
+        "Observer variants combine changed smoothing with the gentle phase servo, as labeled. Target sweeps and combined variants are laboratory candidates, not implied firmware defaults.",
     ]
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print("INTEGRATION_POLICY " + json.dumps(receipt["policy_boundaries"], sort_keys=True))

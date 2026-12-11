@@ -37,31 +37,31 @@ typedef struct {
     const char *name;
     unsigned asrc,jitter,reserve,target,kernel;
     bool observer,demand,centered,packet_recovery;
-    unsigned observer_profile;bool gentle;
+    unsigned observer_profile;bool gentle,epoch_fence;
 } profile;
 static const profile profiles[PROFILES]={
-    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false},
-    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false},
-    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false},
-    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false},
-    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false},
-    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false},
-    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false},
-    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false},
-    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false},
-    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false},
-    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false},
-    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false}
+    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false,false},
+    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false,false},
+    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false,true},
+    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false,true},
+    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false,true},
+    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false,true},
+    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false,true},
+    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true},
+    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false,true},
+    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false,true},
+    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false,true},
+    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false,true}
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
-    ,{"integrated-stableq16-centered",2,2,10,1200,1,true,true,true,false,1,true}
-    ,{"integrated-tracking-centered",2,2,10,1200,1,true,true,true,false,2,true}
+    ,{"integrated-stableq16-gentle-centered",2,2,10,1200,1,true,true,true,false,1,true,true}
+    ,{"integrated-tracking-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true}
 #endif
 };
 static const char *scenario_names[SCENARIOS]={
     "nominal","independent_plus200_minus200","independent_minus200_plus200",
     "asymmetric_plus1200_minus300","independent_sinusoidal_drift",
     "ordered13ms_jitter_and_reorder","correlated30ms_network_stall",
-    "usb_service25ms_stall","capture_suspend_and_source_restart",
+    "usb_service25ms_stall","endpoint_close_reopen_and_source_restart",
     "packet_loss_and_bursts","outside_range_2600ppm","partial_endpoint_acceptance"
 };
 /* Source host, TX device, RX device, host USB SOF are distinct clocks. */
@@ -209,6 +209,8 @@ static void request_mic(simulation *s,uint64_t t){
         if(s->times[6]>wanted)s->times[6]=wanted;
     }
 }
+/* Endpoint alternate-setting close/open clears the endpoint FIFO. This is not
+ * the bus suspend/resume path, which does not automatically clear or prefill. */
 static void stream_transition(simulation *s,bool active,uint64_t t){
     if(s->active==active)return;
     if(s->active)s->m.active_ns+=t-s->active_start;
@@ -305,7 +307,8 @@ static void receive_packet(simulation *s,uint64_t t){
     ++s->m.rx_accepted;s->queue_stamp[p.sequence%16u]=p.generated;s->queue_arrival[p.sequence%16u]=t;
     if(had&&old!=s->jitter.session_id){
         ++s->generation;ring_clear(s);reset_asrc(s);s->reset_pending=true;
-        widac_mic_service_transition(&s->mic,s->active,s->generation,true);
+        if(s->p->epoch_fence)
+            widac_mic_service_transition(&s->mic,s->active,s->generation,true);
     }
     if(s->p->observer)
         widac_rate_observer_update(&s->observer,p.frame+PACKET,p.stamp,clock_us(s,2,t),
@@ -362,9 +365,9 @@ static void mic_produce(simulation *s,uint64_t t,bool notified){
     else{
         bool disturbed=s->p->jitter==2&&!widac_adaptive_playout_healthy(&s->playout);
         widac_adaptive_asrc_set_rate(&s->rx_v3,s->observer.estimate_ppm,
-            s->p->observer&&s->observer.valid,disturbed);
+            s->p->observer&&(s->observer.valid&&s->observer.generation==s->observer_generation),disturbed);
         widac_frame_ring_read_adaptive(&s->rx,&s->rx_v3,output,BLOCK,s->p->target,&uf);
-        if(s->observer.valid)++s->m.observer_valid_callbacks;
+        if((s->observer.valid&&s->observer.generation==s->observer_generation))++s->m.observer_valid_callbacks;
         if(disturbed)++s->m.integral_frozen_callbacks;
     }
     uint32_t after=atomic_load(&s->rx.read_frame);
@@ -374,7 +377,7 @@ static void mic_produce(simulation *s,uint64_t t,bool notified){
     int64_t change=(int64_t)correction-s->previous_correction;
     s->m.correction_change_sum+=(uint64_t)(change<0?-change:change);s->previous_correction=correction;
     if(correction>=1990||correction<=-1990)++s->m.correction_saturated_callbacks;
-    if(s->observer.valid&&((correction>100&&s->observer.estimate_ppm< -100)||
+    if((s->observer.valid&&s->observer.generation==s->observer_generation)&&((correction>100&&s->observer.estimate_ppm< -100)||
         (correction< -100&&s->observer.estimate_ppm>100)))++s->m.feedforward_opposed_callbacks;
     if(s->last_callback!=NEVER){
         uint64_t d=t-s->last_callback;s->m.callback_interval_sum+=d;++s->m.callback_interval_count;
@@ -494,7 +497,7 @@ static void observe(simulation *s,uint64_t t,unsigned event){
             int32_t correction=s->p->asrc==2?s->rx_v3.core.correction_ppm:s->rx_v1.correction_ppm;
             fprintf(s->trace,"%.3f,%u,%u,%u,%u,%u,%d,%d,%u,%"PRIu64",%"PRIu64",%"PRIu64"\n",
                 (double)t/NS_MS,q,ring,fifo,source,s->playout.reserve_packets,correction,
-                s->observer.estimate_ppm,s->observer.valid?1u:0u,s->m.ring_hard_zero,
+                s->observer.estimate_ppm,(s->observer.valid&&s->observer.generation==s->observer_generation)?1u:0u,s->m.ring_hard_zero,
                 s->m.usb_no_packet_events,s->m.packet_gap);
             s->last_trace=t;
         }
@@ -616,7 +619,8 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
     for(unsigned k=0;k<65;++k)printf("%s%"PRIu64,k?",":"",m->ring_hist[k]);
     printf("],\"usb_fifo_histogram_32frames\":[");
     for(unsigned k=0;k<35;++k)printf("%s%"PRIu64,k?",":"",m->fifo_hist[k]);
-    printf("],\"ownership_conservation\":\"PASS\",\"physical\":\"NOT RUN\"}\n");
+    printf("],\"source_epoch_fence\":%s,\"ownership_conservation\":\"PASS\",\"physical\":\"NOT RUN\"}\n",
+        p.epoch_fence?"true":"false");
 }
 static void policy_tests(void){
     simulation x={0};
