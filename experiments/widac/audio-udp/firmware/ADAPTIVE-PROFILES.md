@@ -39,12 +39,16 @@ non-adaptive rows. Ring targets are pre-read occupancies, not total latency.
 | estimator-tracking | 1200 | Same as linear-v3 | shorter tracking observer window | Otherwise estimator |
 | observer-servo | 1200 | Same as linear-v3 | original stable observer, gentle phase servo while valid | Otherwise estimator |
 | resampler | 1200 | Adaptive reader / cubic | off | Compare with linear-v3 for kernel effect |
+| resampler-fir8 | 1200 | Adaptive reader / eight-tap fractional FIR | off | Same controller and USB as resampler |
+| resampler-fir16 | 1200 | Adaptive reader / sixteen-tap fractional FIR | off | Same controller and USB as resampler |
 | jitter | 1200 | Predecessor Q32 PI / linear | off | Adaptive packet reserve, minimum 10 ms |
 | lifecycle | 1200 | Predecessor Q32 PI / linear | off | Pending-block generation fence, periodic production |
 | usb-demand | 1200 | Predecessor Q32 PI / linear | off | Lifecycle fence plus capacity-gated production |
 | usb-demand-centered | 1200 | Predecessor Q32 PI / linear | off | usb-demand plus centered FIFO low-water |
 | diagnostic-centered | 1200 | Predecessor Q32 PI / linear | off | usb-demand-centered plus optional runtime metrics |
-| packet-recovery | 1200 | Predecessor Q32 PI / linear | off | Isolated stereo-coherent packet concealment |
+| packet-recovery | 1200 | Predecessor Q32 PI / linear | off | Isolated stereo-coherent AR2 packet concealment |
+| packet-recovery-hold | 1200 | Predecessor Q32 PI / linear | off | Held sample with bounded fade |
+| packet-recovery-guarded | 1200 | Predecessor Q32 PI / linear | off | More selective prediction and bounded recovery fade |
 
 The estimator profiles need the new observer implementation, including the
 explicit profile initializer. The phase-servo flag is restored after every
@@ -78,7 +82,8 @@ evidence. See USB-SERVICE-AUDIT.md and the coupled transport/USB laboratory.
 The packet-recovery profile modifies generated missing-packet PCM before ring
 admission. It owns a separate recovery state from the ASRC. Source missing,
 generated-gap and receiver counters retain their original meanings. Recovery
-state resets at the transport epoch while lifetime recovery totals remain.
+signal state resets at the transport epoch while the selected algorithm mode
+and lifetime recovery totals remain.
 Optional clock logging exposes generated unavailable, concealed, hard-zero and
 modified-valid frames. Those totals describe generated PCM, not host delivery.
 

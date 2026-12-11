@@ -1953,7 +1953,8 @@ void app_main(void)
     widac_frame_ring_init(&s_rx_ring);
     widac_jitter_init(&s_jitter);
 #if WIDAC_RX_PACKET_RECOVERY
-    widac_packet_recovery_init(&s_packet_recovery);
+    widac_packet_recovery_init_mode(&s_packet_recovery,
+        (widac_audio_recovery_mode_t)WIDAC_RX_PACKET_RECOVERY_MODE);
 #endif
 #if !WIDAC_ROLE_TX
 #if WIDAC_RX_ADAPTIVE_ASRC

@@ -55,18 +55,21 @@ def main():
             result = json.loads(run.stdout.strip().splitlines()[-1])
             result.update(profile=name, executable_sha256=digest(exe), flags=flags)
             cases.append(result)
-        exe = Path(tmp) / ('packet-recovery.exe' if os.name == 'nt' else 'packet-recovery')
-        command = [compiler, *flags, '-I' + str(root.parent / 'protocol'),
-                   str(root / 'firmware_packet_recovery_test.c'),
-                   str(root.parent / 'protocol/widac_audio_recovery.c'),
-                   '-lm', '-o', str(exe)]
-        subprocess.run(command, check=True, capture_output=True, text=True)
-        run = subprocess.run([str(exe)], capture_output=True, text=True, env=run_env)
-        if run.returncode:
-            raise RuntimeError(f'packet-recovery exited {run.returncode}: {run.stderr} {run.stdout}')
-        result = json.loads(run.stdout.strip().splitlines()[-1])
-        result.update(profile='packet-recovery', executable_sha256=digest(exe), flags=flags)
-        cases.append(result)
+        for mode, name in [(0, 'packet-recovery'), (1, 'packet-recovery-hold'),
+                           (2, 'packet-recovery-guarded')]:
+            exe = Path(tmp) / (name + ('.exe' if os.name == 'nt' else ''))
+            command = [compiler, *flags, '-I' + str(root.parent / 'protocol'),
+                       f'-DWIDAC_PACKET_RECOVERY_TEST_MODE={mode}',
+                       str(root / 'firmware_packet_recovery_test.c'),
+                       str(root.parent / 'protocol/widac_audio_recovery.c'),
+                       '-lm', '-o', str(exe)]
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            run = subprocess.run([str(exe)], capture_output=True, text=True, env=run_env)
+            if run.returncode:
+                raise RuntimeError(f'{name} exited {run.returncode}: {run.stderr} {run.stdout}')
+            result = json.loads(run.stdout.strip().splitlines()[-1])
+            result.update(profile=name, executable_sha256=digest(exe), flags=flags)
+            cases.append(result)
     sources = [component / 'usb_device_uac.c', component / 'include/usb_device_uac.h',
                component / 'include/widac_mic_service.h', root / 'firmware_mic_test.c']
     sources += sorted((root / 'firmware-stubs').rglob('*.h'))
