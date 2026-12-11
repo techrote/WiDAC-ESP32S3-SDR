@@ -78,3 +78,18 @@ and preserves default microphone prefill. Capacity-only behavior remains an
 explicit comparison. Integrated profiles are unchanged pending comparative
 qualification. Packet-count control, scheduler delay and callback processing
 must be measured together; a low-water policy alone is not physical continuity.
+
+## Packetizer underfilled-transfer boundary
+
+At the same pinned source, audiod_tx_packet_size can select the nominal
+192 bytes with only 188 bytes in the FIFO while its correction blackout is
+nonzero. The linear-buffer path calls tu_fifo_read_n without using its returned
+count, then schedules the selected transfer length. This is a source-confirmed
+possible suffix-underfill path, not a measured host event. A coupled model must
+record the unavailable/stale-unknown suffix separately from a zero-size USB
+transfer, deliberate PCM zero, packet concealment and WASAPI discontinuity.
+
+The blackout is a static local variable. Empty FIFO returns do not decrement
+or clear it; a source epoch or USB stream toggle does not directly reset it.
+The new adapter does not patch this pinned class behavior. Any eventual driver
+correction needs a separate fixture, target build and physical comparison.

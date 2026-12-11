@@ -171,6 +171,7 @@ macro_fields = {
     "usb_centered": "WIDAC_RX_USB_CENTERED",
     "packet_recovery": "WIDAC_RX_PACKET_RECOVERY",
     "compact_rx_ram": "WIDAC_RX_COMPACT_RAM",
+    "runtime_metrics": "WIDAC_RX_RUNTIME_METRICS",
     "ring_target_frames": "WIDAC_RX_TARGET_FRAMES",
     "jitter_reserve_ms": "WIDAC_RX_JITTER_RESERVE_MS",
 }
