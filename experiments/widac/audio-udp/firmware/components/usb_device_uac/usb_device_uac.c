@@ -26,8 +26,17 @@
 #ifndef WIDAC_UAC_MIC_DEMAND
 #define WIDAC_UAC_MIC_DEMAND 0
 #endif
+#ifndef WIDAC_UAC_MIC_HYBRID
+#define WIDAC_UAC_MIC_HYBRID 0
+#endif
+#if WIDAC_UAC_MIC_HYBRID && !WIDAC_UAC_MIC_DEMAND
+#error Hybrid microphone service requires demand pacing
+#endif
 #ifndef WIDAC_UAC_MIC_CENTERED
 #define WIDAC_UAC_MIC_CENTERED 0
+#endif
+#if WIDAC_UAC_MIC_HYBRID && !WIDAC_UAC_MIC_CENTERED
+#error Hybrid microphone service requires the centered steady-state policy
 #endif
 #if WIDAC_UAC_MIC_CENTERED && !WIDAC_UAC_MIC_DEMAND
 #error Centered microphone service requires demand pacing
@@ -90,6 +99,9 @@ typedef struct {
 #if WIDAC_UAC_MIC_EPOCH
     widac_mic_service_t mic_service;
 #endif
+#if WIDAC_UAC_MIC_HYBRID
+    widac_mic_recovery_window_t mic_recovery;
+#endif
 #if WIDAC_UAC_SPK_HANDOFF
     widac_spk_service_t spk_service;
 #endif
@@ -121,13 +133,24 @@ static void notify_audio_task(TaskHandle_t handle)
 }
 
 #if WIDAC_UAC_MIC_EPOCH
-static bool mic_can_produce(tu_fifo_t *fifo, size_t block_bytes)
+/* Caller holds s_mux while snapshotting recovery policy. */
+static bool mic_centered_policy(void)
+{
+#if WIDAC_UAC_MIC_HYBRID
+    return !widac_mic_recovery_window_boosted(&s_uac_device->mic_recovery,
+        (uint64_t)esp_timer_get_time());
+#else
+    return WIDAC_UAC_MIC_CENTERED != 0;
+#endif
+}
+
+static bool mic_can_produce(tu_fifo_t *fifo, size_t block_bytes, bool centered)
 {
     if (fifo == NULL) return false;
     const size_t depth = tu_fifo_depth(fifo);
     const size_t used = depth - tu_fifo_remaining(fifo);
     return widac_mic_service_can_produce(depth, used, block_bytes,
-        s_uac_device->mic_bytes_per_ms, WIDAC_UAC_MIC_CENTERED != 0);
+        s_uac_device->mic_bytes_per_ms, centered);
 }
 
 static uint32_t mic_input_epoch(void)
@@ -139,8 +162,15 @@ static uint32_t mic_input_epoch(void)
 /* Caller holds s_mux; application epoch getter is expressly lock-free. */
 static void mic_refresh_epoch(void)
 {
+#if WIDAC_UAC_MIC_HYBRID
+    const uint32_t before = s_uac_device->mic_service.generation;
+#endif
     widac_mic_service_transition(&s_uac_device->mic_service,
         s_uac_device->mic_active, mic_input_epoch(), false);
+#if WIDAC_UAC_MIC_HYBRID
+    if (before != s_uac_device->mic_service.generation)
+        widac_mic_recovery_window_reset(&s_uac_device->mic_recovery);
+#endif
     s_uac_device->mic_data_size = (int)s_uac_device->mic_service.pending_bytes;
 }
 
@@ -150,6 +180,9 @@ static void mic_set_active(bool active, bool force)
     s_uac_device->mic_active = active;
     widac_mic_service_transition(&s_uac_device->mic_service, active,
         mic_input_epoch(), force);
+#if WIDAC_UAC_MIC_HYBRID
+    widac_mic_recovery_window_reset(&s_uac_device->mic_recovery);
+#endif
     s_uac_device->mic_data_size = 0;
     UAC_EXIT_CRITICAL();
 }
@@ -161,6 +194,20 @@ bool uac_device_mic_service_snapshot(widac_mic_service_t *snapshot)
     if (!s_uac_device || !snapshot) return false;
     UAC_ENTER_CRITICAL();
     *snapshot = s_uac_device->mic_service;
+    UAC_EXIT_CRITICAL();
+    return true;
+#else
+    (void)snapshot;
+    return false;
+#endif
+}
+
+bool uac_device_mic_recovery_snapshot(widac_mic_recovery_window_t *snapshot)
+{
+#if WIDAC_UAC_MIC_HYBRID
+    if (!s_uac_device || !snapshot) return false;
+    UAC_ENTER_CRITICAL();
+    *snapshot = s_uac_device->mic_recovery;
     UAC_EXIT_CRITICAL();
     return true;
 #else
@@ -697,12 +744,24 @@ bool tud_audio_tx_done_isr(uint8_t rhport, uint16_t n_bytes_sent, uint8_t func_i
             s_uac_device->mic_service.cross_epoch_queued_bytes += (uint32_t)accepted;
             widac_mic_service_transition(&s_uac_device->mic_service,
                 s_uac_device->mic_active, after_enqueue_epoch, false);
+#if WIDAC_UAC_MIC_HYBRID
+            widac_mic_recovery_window_reset(&s_uac_device->mic_recovery);
+#endif
         }
         s_uac_device->mic_data_size = (int)s_uac_device->mic_service.pending_bytes;
     }
+#if WIDAC_UAC_MIC_HYBRID
+    /* Observe an actual unmet producer need while endpoint callbacks continue.
+     * A skipped DWC2 callback alone is not proof of microphone-task starvation. */
+    const bool needs_block = s_uac_device->mic_service.active &&
+        s_uac_device->mic_service.pending_bytes == 0 &&
+        mic_can_produce(sw_in_fifo, bytes_require, true);
+    widac_mic_recovery_window_note_need(&s_uac_device->mic_recovery,
+        (uint64_t)esp_timer_get_time(), needs_block);
+#endif
     const bool request = s_uac_device->mic_service.active &&
         s_uac_device->mic_service.pending_bytes == 0 &&
-        mic_can_produce(sw_in_fifo, bytes_require);
+        mic_can_produce(sw_in_fifo, bytes_require, mic_centered_policy());
     UAC_EXIT_CRITICAL();
 #if WIDAC_UAC_MIC_DEMAND
     if (request) notify_audio_task(s_uac_device->mic_task_handle);
@@ -781,12 +840,15 @@ static void usb_mic_service_once(void)
     const widac_mic_ticket_t ticket = widac_mic_service_ticket(&s_uac_device->mic_service);
     const size_t bytes_require = MIC_INTERVAL_MS * s_uac_device->mic_bytes_per_ms;
     uint8_t *const write_buffer = s_uac_device->mic_buf_write;
+#if WIDAC_UAC_MIC_DEMAND
+    const bool centered = mic_centered_policy();
+#endif
     UAC_EXIT_CRITICAL();
     if (!active || bytes_require == 0 || bytes_require > sizeof(s_uac_device->mic_buf1) ||
         (WIDAC_UAC_MIC_DEMAND && pending)) return;
 #if WIDAC_UAC_MIC_DEMAND
     tu_fifo_t *fifo = tud_audio_get_ep_in_ff();
-    if (!mic_can_produce(fifo, bytes_require)) return;
+    if (!mic_can_produce(fifo, bytes_require, centered)) return;
 #endif
     if (s_uac_device->user_cfg.input_cb) {
         size_t bytes_read = 0;

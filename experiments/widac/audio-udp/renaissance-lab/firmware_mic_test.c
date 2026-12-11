@@ -89,6 +89,30 @@ static void drain_endpoint(void){
 #endif
 }
 int main(void){
+    widac_mic_recovery_window_t window={0};
+    widac_mic_recovery_window_note_need(&window,100,true);
+    widac_mic_recovery_window_note_need(&window,3099,true);
+    CHECK(!widac_mic_recovery_window_boosted(&window,3099));
+    widac_mic_recovery_window_note_need(&window,3100,true);
+    CHECK(widac_mic_recovery_window_boosted(&window,3100));
+    CHECK(window.activations==1);
+    widac_mic_recovery_window_note_need(&window,253100,true);
+    CHECK(!widac_mic_recovery_window_boosted(&window,253100));
+    CHECK(window.activations==1); /* Continuous need cannot retrigger forever. */
+    widac_mic_recovery_window_note_need(&window,253101,false);
+    widac_mic_recovery_window_note_need(&window,253102,true);
+    widac_mic_recovery_window_note_need(&window,256102,true);
+    CHECK(window.activations==2&&widac_mic_recovery_window_boosted(&window,256102));
+    widac_mic_recovery_window_reset(&window);
+    CHECK(!widac_mic_recovery_window_boosted(&window,256103)&&window.activations==2);
+    const uint64_t near_wrap=UINT64_MAX-1000u;
+    widac_mic_recovery_window_note_need(&window,near_wrap,true);
+    widac_mic_recovery_window_note_need(&window,near_wrap+3000u,true);
+    CHECK(widac_mic_recovery_window_boosted(&window,near_wrap+252999u));
+    CHECK(!widac_mic_recovery_window_boosted(&window,near_wrap+253000u));
+    widac_mic_recovery_window_note_need(&window,50,true); /* Backward clock reset. */
+    CHECK(!widac_mic_recovery_window_boosted(&window,50));
+
     CHECK(widac_mic_service_can_produce(4312,2392,1920,192,false));
     CHECK(!widac_mic_service_can_produce(4312,2393,1920,192,false));
     CHECK(widac_mic_service_can_produce(4312,1292,1920,192,true));
@@ -172,6 +196,22 @@ int main(void){
     reset_fixture();fixture_fifo.used=0;produce_once();uac_device_notify_bus_event(UAC_DEVICE_BUS_UNMOUNTED);drain_endpoint();
     CHECK(s_uac_device->mic_data_size==0);CHECK(s_uac_device->mic_service.discarded_epoch_bytes==1920);
 #endif
+#if WIDAC_UAC_MIC_HYBRID
+    reset_fixture();fixture_fifo.used=0;fixture_accepted_size=0;
+    drain_endpoint();
+    fixture_now_us+=2999;drain_endpoint();
+    CHECK(!widac_mic_recovery_window_boosted(&s_uac_device->mic_recovery,(uint64_t)fixture_now_us));
+    fixture_now_us+=1;drain_endpoint();
+    CHECK(widac_mic_recovery_window_boosted(&s_uac_device->mic_recovery,(uint64_t)fixture_now_us));
+    fixture_fifo.used=2000;produce_once(); /* Capacity allows; centered would hold. */
+    CHECK(callback_calls==1&&s_uac_device->mic_data_size==1920);
+    widac_mic_recovery_window_t recovery_snapshot;
+    CHECK(uac_device_mic_recovery_snapshot(&recovery_snapshot));
+    CHECK(recovery_snapshot.activations==1);
+    ++epoch;drain_endpoint();
+    CHECK(!widac_mic_recovery_window_boosted(&s_uac_device->mic_recovery,(uint64_t)fixture_now_us));
+    CHECK(s_uac_device->mic_service.discarded_epoch_bytes==1920);
+#endif
     /* An actual RX IRQ while output_cb reads must never mutate its slot. */
     reset_fixture();prepare_speaker();speaker_fault=1;speaker_once();
     CHECK(speaker_before[0]==1);
@@ -203,6 +243,6 @@ int main(void){
     CHECK(speaker_after[0]==2&&speaker_calls==1); /* Retained overwrite/drop negative. */
     CHECK(s_uac_device->spk_data_size==0); /* Newly arrived block was erased. */
 #endif
-    printf("{\"adapter\":\"production-usb_device_uac.c\",\"epoch\":%d,\"demand\":%d,\"centered\":%d,\"speaker_owned\":%d,\"prefill\":%d,\"assertions\":%u,\"status\":\"PASS-scoped-host\"}\n",WIDAC_UAC_MIC_EPOCH,WIDAC_UAC_MIC_DEMAND,WIDAC_UAC_MIC_CENTERED,WIDAC_UAC_SPK_HANDOFF,CONFIG_UAC_MIC_PREFILL_ON_START,test_count);
+    printf("{\"adapter\":\"production-usb_device_uac.c\",\"epoch\":%d,\"demand\":%d,\"centered\":%d,\"hybrid\":%d,\"speaker_owned\":%d,\"prefill\":%d,\"assertions\":%u,\"status\":\"PASS-scoped-host\"}\n",WIDAC_UAC_MIC_EPOCH,WIDAC_UAC_MIC_DEMAND,WIDAC_UAC_MIC_CENTERED,WIDAC_UAC_MIC_HYBRID,WIDAC_UAC_SPK_HANDOFF,CONFIG_UAC_MIC_PREFILL_ON_START,test_count);
     free(s_uac_device);return 0;
 }

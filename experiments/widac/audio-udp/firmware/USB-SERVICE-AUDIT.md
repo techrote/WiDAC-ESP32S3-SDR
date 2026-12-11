@@ -124,3 +124,27 @@ third-block backpressure and later drain, source-buffer bounds, pending discard,
 and suspend/resume during output_cb. It does not execute DWC2 or validate FIFO
 overflow under sustained target scheduling pressure. Original allocation and
 behavior remain independently selectable.
+
+## Bounded hybrid recovery experiment
+
+usb-demand-hybrid adds only an optional recovery window to centered demand.
+At each actual endpoint callback after enqueue, it observes whether the stream
+is active, no PCM is pending, and the centered policy requests a block. A
+continuous unmet request lasting at least 3 ms permits capacity refill for
+250 ms. Each need episode can trigger once. Clearing the need allows a later
+episode; USB or source-epoch reset cancels the window. The FIFO size and original
+prefill are unchanged. This does not preemptively solve an unforeseen stall.
+
+The shared widac_mic_recovery_window helper uses bounded state and uint64
+modular timing, with backward-clock reset. The exact production component and
+native fixture test threshold/expiry, non-retriggering, wrap, generation reset
+and a capacity-eligible block that centered-only service would hold. An optional
+snapshot getter exposes activations and resets without new HID reports.
+
+The trigger measures producer starvation while endpoint callbacks continue.
+It is deliberately different from an abstract model that skips the component
+handoff while independently consuming endpoint PCM. A real DWC2 interruption
+also changes packet scheduling; such a model is not hardware execution.
+The experiment may add transient FIFO latency and ASRC disturbance. Matched
+isolated and clustered microphone-task stalls must establish its trade-off
+before selection. Existing centered profiles keep the option off.

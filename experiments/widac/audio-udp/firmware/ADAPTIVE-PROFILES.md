@@ -266,3 +266,18 @@ adverse gentle phase servo are rejected. The manifest and compiler receipt
 record asrc_v2_control, and every ASRC lifecycle reset restores the selected
 control flag. Direct and coupled matched populations must qualify it before
 changing a selected candidate.
+
+## Optional producer-starvation recovery window
+
+usb-demand-hybrid is usb-demand-centered plus a bounded recovery window.
+`-DWIDAC_RX_USB_HYBRID=ON` / `-RxUsbHybrid` applies the same factor to an
+already centered, demand-driven, epoch-fenced configuration; other combinations
+are rejected. The actual main/UAC compiler flags are checked in the receipt.
+All selected centered and duplex configurations leave it off by default.
+
+An actual production need that remains unmet for 3 ms allows capacity refill for
+250 ms, once per need episode. The window does not enlarge the FIFO and is
+cancelled at a source or USB epoch change. This is an experimental response to
+producer scheduling delay, not packet-loss repair or a guarantee against a
+first unseen interruption. Its latency/control transients and clustered-stall
+results must be retained separately from steady-state centered behavior.

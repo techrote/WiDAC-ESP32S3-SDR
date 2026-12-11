@@ -32,21 +32,23 @@ def main():
     if args.disable_leak_check:
         run_env['ASAN_OPTIONS'] = 'detect_leaks=0'
     with tempfile.TemporaryDirectory(prefix='widac-mic-') as tmp:
-        for name, epoch, demand, prefill, centered, speaker in [
-                ('original', 0, 0, 1, 0, 0),
-                ('r27-no-prefill', 0, 0, 0, 0, 0),
-                ('lifecycle', 1, 0, 1, 0, 0),
-                ('usb-demand', 1, 1, 1, 0, 0),
-                ('usb-demand-r27', 1, 1, 0, 0, 0),
-                ('usb-demand-centered', 1, 1, 1, 1, 0),
-                ('usb-demand-centered-r27', 1, 1, 0, 1, 0),
-                ('speaker-owned', 0, 0, 1, 0, 1),
-                ('duplex-owned', 1, 1, 1, 1, 1)]:
+        for name, epoch, demand, prefill, centered, speaker, hybrid in [
+                ('original', 0, 0, 1, 0, 0, 0),
+                ('r27-no-prefill', 0, 0, 0, 0, 0, 0),
+                ('lifecycle', 1, 0, 1, 0, 0, 0),
+                ('usb-demand', 1, 1, 1, 0, 0, 0),
+                ('usb-demand-r27', 1, 1, 0, 0, 0, 0),
+                ('usb-demand-centered', 1, 1, 1, 1, 0, 0),
+                ('usb-demand-centered-r27', 1, 1, 0, 1, 0, 0),
+                ('speaker-owned', 0, 0, 1, 0, 1, 0),
+                ('duplex-owned', 1, 1, 1, 1, 1, 0),
+                ('usb-demand-hybrid', 1, 1, 1, 1, 0, 1)]:
             exe = Path(tmp) / (name + ('.exe' if os.name == 'nt' else ''))
             command = [compiler, *flags, f'-DWIDAC_UAC_MIC_EPOCH={epoch}',
                        f'-DWIDAC_UAC_MIC_DEMAND={demand}',
                        f'-DWIDAC_UAC_MIC_CENTERED={centered}',
                        f'-DWIDAC_UAC_SPK_HANDOFF={speaker}',
+                       f'-DWIDAC_UAC_MIC_HYBRID={hybrid}',
                        f'-DCONFIG_UAC_MIC_PREFILL_ON_START={prefill}',
                        '-I' + str(root / 'firmware-stubs'),
                        '-I' + str(component / 'include'), str(root / 'firmware_mic_test.c'),
@@ -57,7 +59,7 @@ def main():
                 raise RuntimeError(f'{name} exited {run.returncode}: {run.stderr} {run.stdout}')
             result = json.loads(run.stdout.strip().splitlines()[-1])
             expected = dict(epoch=epoch, demand=demand, prefill=prefill,
-                            centered=centered, speaker_owned=speaker)
+                            centered=centered, speaker_owned=speaker, hybrid=hybrid)
             if any(result.get(key) != value for key, value in expected.items()):
                 raise RuntimeError(f'{name}: fixture compiled behavior mismatch: {result}, expected {expected}')
             result.update(profile=name, executable_sha256=digest(exe), flags=flags,
