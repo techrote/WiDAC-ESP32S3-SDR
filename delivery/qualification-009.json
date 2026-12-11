@@ -1,0 +1,274 @@
+{
+  "source_commit": "436e605ad0d107809cf047ad8a152b01bd86069f",
+  "run_id": 48704598018,
+  "jobs": [
+    {
+      "id": 149714599831,
+      "name": "Available original recordings and exact-source images",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714599831"
+    },
+    {
+      "id": 149714600003,
+      "name": "ESP32-S3 resilient-v2-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600003"
+    },
+    {
+      "id": 149714600029,
+      "name": "Portable Windows recording evaluator",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600029"
+    },
+    {
+      "id": 149714600063,
+      "name": "ESP32-S3 reference-source-tx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600063"
+    },
+    {
+      "id": 149714600077,
+      "name": "ESP32-S3 resilient-1200-centered-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600077"
+    },
+    {
+      "id": 149714600085,
+      "name": "ESP32-S3 balanced-hybrid-centered-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600085"
+    },
+    {
+      "id": 149714600108,
+      "name": "ESP32-S3 balanced-v2-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600108"
+    },
+    {
+      "id": 149714600144,
+      "name": "ESP32-S3 usb-demand-hybrid-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600144"
+    },
+    {
+      "id": 149714600148,
+      "name": "ESP32-S3 balanced-centered-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600148"
+    },
+    {
+      "id": 149714600163,
+      "name": "Production source and recording evaluator (ubuntu-latest)",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600163"
+    },
+    {
+      "id": 149714600168,
+      "name": "ESP32-S3 owned-source-tx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600168"
+    },
+    {
+      "id": 149714600177,
+      "name": "ESP32-S3 original-rx-no-prefill-control",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600177"
+    },
+    {
+      "id": 149714600186,
+      "name": "ESP32-S3 fidelity-v2-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600186"
+    },
+    {
+      "id": 149714600217,
+      "name": "ESP32-S3 duplex-sink-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600217"
+    },
+    {
+      "id": 149714600222,
+      "name": "ESP32-S3 phase-v2-control-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600222"
+    },
+    {
+      "id": 149714600237,
+      "name": "Production source and recording evaluator (windows-latest)",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600237"
+    },
+    {
+      "id": 149714600239,
+      "name": "ESP32-S3 duplex-source-tx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600239"
+    },
+    {
+      "id": 149714600277,
+      "name": "Two-hour independent-clock populations",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600277"
+    },
+    {
+      "id": 149714600281,
+      "name": "ESP32-S3 linear-v2-control-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714600281"
+    },
+    {
+      "id": 149714602085,
+      "name": "ESP32-S3 linear-v3-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602085"
+    },
+    {
+      "id": 149714602096,
+      "name": "ESP32-S3 resilient-centered-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602096"
+    },
+    {
+      "id": 149714602149,
+      "name": "ESP32-S3 estimator-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602149"
+    },
+    {
+      "id": 149714602207,
+      "name": "ESP32-S3 estimator-phase-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602207"
+    },
+    {
+      "id": 149714602232,
+      "name": "ESP32-S3 estimator-q16-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602232"
+    },
+    {
+      "id": 149714602235,
+      "name": "ESP32-S3 fidelity-centered-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602235"
+    },
+    {
+      "id": 149714602252,
+      "name": "ESP32-S3 estimator-tracking-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602252"
+    },
+    {
+      "id": 149714602294,
+      "name": "ESP32-S3 observer-servo-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602294"
+    },
+    {
+      "id": 149714602324,
+      "name": "ESP32-S3 original-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602324"
+    },
+    {
+      "id": 149714602361,
+      "name": "ESP32-S3 clock-v2-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714602361"
+    },
+    {
+      "id": 149714604016,
+      "name": "ESP32-S3 resampler-fir8-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604016"
+    },
+    {
+      "id": 149714604019,
+      "name": "ESP32-S3 jitter-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604019"
+    },
+    {
+      "id": 149714604040,
+      "name": "ESP32-S3 resampler-fir16-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604040"
+    },
+    {
+      "id": 149714604058,
+      "name": "ESP32-S3 lifecycle-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604058"
+    },
+    {
+      "id": 149714604071,
+      "name": "ESP32-S3 resampler-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604071"
+    },
+    {
+      "id": 149714604105,
+      "name": "ESP32-S3 usb-demand-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604105"
+    },
+    {
+      "id": 149714604221,
+      "name": "ESP32-S3 usb-demand-centered-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604221"
+    },
+    {
+      "id": 149714604240,
+      "name": "ESP32-S3 diagnostic-centered-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604240"
+    },
+    {
+      "id": 149714604358,
+      "name": "ESP32-S3 compact-rx-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604358"
+    },
+    {
+      "id": 149714604383,
+      "name": "ESP32-S3 packet-recovery-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714604383"
+    },
+    {
+      "id": 149714605943,
+      "name": "ESP32-S3 packet-recovery-guarded-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714605943"
+    },
+    {
+      "id": 149714606028,
+      "name": "ESP32-S3 packet-recovery-hold-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714606028"
+    },
+    {
+      "id": 149714606110,
+      "name": "ESP32-S3 integrated-balanced-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714606110"
+    },
+    {
+      "id": 149714606137,
+      "name": "ESP32-S3 integrated-resilient-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714606137"
+    },
+    {
+      "id": 149714606281,
+      "name": "ESP32-S3 integrated-low-rx",
+      "conclusion": "success",
+      "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48704598018/job/149714606281"
+    }
+  ],
+  "additional_runs": [
+    48704598065,
+    48704598011
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "all_firmware_receipt_hashes_verified": true,
+  "all_input_archive_digests_verified": true,
+  "bytes": 316587647,
+  "complete_windows_evaluator_verified": true,
+  "delivery_commit": "8159913054f70e52fccae814b946035e33f7fc27",
+  "embedded_files": 4992,
+  "embedded_manifest_sha256": "c676758e55ddff0fc3a24098c07f53643468e586382c8e0a3bab1e576f09f923",
+  "file": "WiDAC-Renaissance-002-Evaluation.zip",
+  "firmware_images": 39,
+  "merge_authorized": false,
+  "physical_acceptance": "HOLD",
+  "qualification_run": 48704598018,
+  "schema": "widac-r002-delivery-receipt-v1",
+  "sha256": "474a1f03cf631446324d8c4a67b7e17686d40f19d6636bd4e5646003e336a7fb",
+  "source_commit": "436e605ad0d107809cf047ad8a152b01bd86069f",
+  "source_tree": "c8934f326279789f8d9eb829ad5cd0e5b53d8e08",
+  "artifact": {
+    "id": 16485304834,
+    "name": "WiDAC-Renaissance-002-Owner-Evaluation",
+    "url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48710003157/artifacts/16485304834",
+    "archive_sha256": "c8d2f494fc3ec6151da20bc3c43b03ef144d24a732c5b2a350a4f27f9acfca6d",
+    "archive_bytes": 316588745,
+    "created_at": "2026-12-11T04:02:30Z",
+    "expires_at": "2027-03-11T04:00:35Z"
+  },
+  "packaging_run": 48710003157,
+  "packaging_job": 149730609175,
+  "packaging_url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48710003157",
+  "prefill_factor": {
+    "changed_sdkconfig_values": {
+      "CONFIG_UAC_MIC_PREFILL_ON_START": [
+        "y",
+        "n"
+      ]
+    },
+    "control": "firmware/original-rx-no-prefill-control",
+    "historical_binary_reproduction": false,
+    "normal": "firmware/original-rx",
+    "physical_acceptance": "HOLD",
+    "profile_manifest_identical": true,
+    "source_commit": "436e605ad0d107809cf047ad8a152b01bd86069f"
+  },
+  "configuration_factors": [
+    {
+      "candidate": "resilient-1200-centered-rx",
+      "profile_changes": {
+        "profile": [
+          "resilient-centered",
+          "resilient-1200-centered"
+        ],
+        "ring_target_frames": [
+          1440,
+          1200
+        ]
+      },
+      "reference": "resilient-centered-rx"
+    },
+    {
+      "candidate": "balanced-hybrid-centered-rx",
+      "profile_changes": {
+        "usb_hybrid": [
+          0,
+          1
+        ]
+      },
+      "reference": "balanced-centered-rx"
+    },
+    {
+      "candidate": "owned-source-tx",
+      "profile_changes": {
+        "speaker_handoff": [
+          0,
+          1
+        ]
+      },
+      "reference": "reference-source-tx"
+    }
+  ],
+  "review": {
+    "specialists": [
+      "DSP and clock",
+      "transport and latency",
+      "USB and firmware"
+    ],
+    "documents_commit": "98f0e25b521556f35da36fb184f62a47691a97ed",
+    "result": "No remaining factual or packaging blockers reported; actual archive verification passed separately"
+  }
+}
