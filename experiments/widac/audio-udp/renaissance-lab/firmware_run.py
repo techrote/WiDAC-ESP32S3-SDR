@@ -56,7 +56,12 @@ def main():
             if run.returncode:
                 raise RuntimeError(f'{name} exited {run.returncode}: {run.stderr} {run.stdout}')
             result = json.loads(run.stdout.strip().splitlines()[-1])
-            result.update(profile=name, executable_sha256=digest(exe), flags=flags)
+            expected = dict(epoch=epoch, demand=demand, prefill=prefill,
+                            centered=centered, speaker_owned=speaker)
+            if any(result.get(key) != value for key, value in expected.items()):
+                raise RuntimeError(f'{name}: fixture compiled behavior mismatch: {result}, expected {expected}')
+            result.update(profile=name, executable_sha256=digest(exe), flags=flags,
+                          verified_compile_definitions=expected)
             cases.append(result)
         for mode, name in [(0, 'packet-recovery'), (1, 'packet-recovery-hold'),
                            (2, 'packet-recovery-guarded')]:
@@ -71,7 +76,10 @@ def main():
             if run.returncode:
                 raise RuntimeError(f'{name} exited {run.returncode}: {run.stderr} {run.stdout}')
             result = json.loads(run.stdout.strip().splitlines()[-1])
-            result.update(profile=name, executable_sha256=digest(exe), flags=flags)
+            if result.get('recovery_mode') != mode:
+                raise RuntimeError(f'{name}: fixture did not exercise requested recovery mode {mode}: {result}')
+            result.update(profile=name, executable_sha256=digest(exe), flags=flags,
+                          verified_compile_definitions={'WIDAC_PACKET_RECOVERY_TEST_MODE': mode})
             cases.append(result)
     sources = [component / 'usb_device_uac.c', component / 'include/usb_device_uac.h',
                component / 'include/widac_mic_service.h', component / 'include/widac_spk_service.h',
