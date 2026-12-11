@@ -17,6 +17,16 @@
 #include "usb_device_uac.h"
 #include "uac_descriptors.h"
 
+#ifndef WIDAC_UAC_MIC_EPOCH
+#define WIDAC_UAC_MIC_EPOCH 0
+#endif
+#ifndef WIDAC_UAC_MIC_DEMAND
+#define WIDAC_UAC_MIC_DEMAND 0
+#endif
+#if WIDAC_UAC_MIC_DEMAND && !WIDAC_UAC_MIC_EPOCH
+#error Demand microphone service requires epoch fencing
+#endif
+
 static const char *TAG = "usbd_uac";
 
 const uint32_t sample_rates[] = {DEFAULT_SAMPLE_RATE};
@@ -68,12 +78,55 @@ typedef struct {
     bool suspended;
     bool resume_spk_active;
     bool resume_mic_active;
+#if WIDAC_UAC_MIC_EPOCH
+    widac_mic_service_t mic_service;
+#endif
 } uac_device_t;
 
 static uac_device_t *s_uac_device = NULL;
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 #define UAC_ENTER_CRITICAL()    portENTER_CRITICAL(&s_mux)
 #define UAC_EXIT_CRITICAL()     portEXIT_CRITICAL(&s_mux)
+
+#if WIDAC_UAC_MIC_EPOCH
+static uint32_t mic_input_epoch(void)
+{
+    return s_uac_device->user_cfg.input_epoch_cb ?
+        s_uac_device->user_cfg.input_epoch_cb(s_uac_device->user_cfg.cb_ctx) : 0;
+}
+
+/* Caller holds s_mux; application epoch getter is expressly lock-free. */
+static void mic_refresh_epoch(void)
+{
+    widac_mic_service_transition(&s_uac_device->mic_service,
+        s_uac_device->mic_active, mic_input_epoch(), false);
+    s_uac_device->mic_data_size = (int)s_uac_device->mic_service.pending_bytes;
+}
+
+static void mic_set_active(bool active, bool force)
+{
+    UAC_ENTER_CRITICAL();
+    s_uac_device->mic_active = active;
+    widac_mic_service_transition(&s_uac_device->mic_service, active,
+        mic_input_epoch(), force);
+    s_uac_device->mic_data_size = 0;
+    UAC_EXIT_CRITICAL();
+}
+#endif
+
+bool uac_device_mic_service_snapshot(widac_mic_service_t *snapshot)
+{
+#if WIDAC_UAC_MIC_EPOCH
+    if (!s_uac_device || !snapshot) return false;
+    UAC_ENTER_CRITICAL();
+    *snapshot = s_uac_device->mic_service;
+    UAC_EXIT_CRITICAL();
+    return true;
+#else
+    (void)snapshot;
+    return false;
+#endif
+}
 
 static void notify_stream_state(uac_stream_direction_t direction, bool active)
 {
@@ -95,7 +148,11 @@ void uac_device_notify_bus_event(uac_device_bus_event_t event)
         s_uac_device->resume_spk_active = false;
         s_uac_device->resume_mic_active = false;
         s_uac_device->spk_active = false;
+#if WIDAC_UAC_MIC_EPOCH
+        mic_set_active(false, true);
+#else
         s_uac_device->mic_active = false;
+#endif
         notify_stream_state(UAC_STREAM_PLAYBACK, false);
         notify_stream_state(UAC_STREAM_CAPTURE, false);
         ESP_LOGI(TAG, "USB %s", event == UAC_DEVICE_BUS_MOUNTED ? "mounted" : "unmounted");
@@ -105,7 +162,11 @@ void uac_device_notify_bus_event(uac_device_bus_event_t event)
             s_uac_device->resume_spk_active = s_uac_device->spk_active;
             s_uac_device->resume_mic_active = s_uac_device->mic_active;
             s_uac_device->spk_active = false;
-            s_uac_device->mic_active = false;
+    #if WIDAC_UAC_MIC_EPOCH
+        mic_set_active(false, true);
+#else
+        s_uac_device->mic_active = false;
+#endif
             s_uac_device->suspended = true;
             notify_stream_state(UAC_STREAM_PLAYBACK, false);
             notify_stream_state(UAC_STREAM_CAPTURE, false);
@@ -116,7 +177,11 @@ void uac_device_notify_bus_event(uac_device_bus_event_t event)
         if (s_uac_device->suspended) {
             s_uac_device->suspended = false;
             s_uac_device->spk_active = s_uac_device->resume_spk_active;
+#if WIDAC_UAC_MIC_EPOCH
+            mic_set_active(s_uac_device->resume_mic_active, true);
+#else
             s_uac_device->mic_active = s_uac_device->resume_mic_active;
+#endif
             s_uac_device->resume_spk_active = false;
             s_uac_device->resume_mic_active = false;
             if (s_uac_device->spk_active) {
@@ -386,7 +451,11 @@ bool tud_audio_set_itf_close_EP_cb(uint8_t rhport, tusb_control_request_t const 
     if (s_uac_device->mic_itf_num == itf && alt == 0) {
         TU_LOG2("Microphone interface closed");
         s_uac_device->mic_data_size = 0;
+#if WIDAC_UAC_MIC_EPOCH
+        mic_set_active(false, true);
+#else
         s_uac_device->mic_active = false;
+#endif
         s_uac_device->resume_mic_active = false;
         notify_stream_state(UAC_STREAM_CAPTURE, false);
     }
@@ -421,7 +490,11 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
     if (s_uac_device->mic_itf_num == itf && alt != 0) {
         s_uac_device->mic_data_size = 0;
         s_uac_device->mic_resolution = mic_resolutions_per_format[alt - 1];
+#if WIDAC_UAC_MIC_EPOCH
+        mic_set_active(true, true);
+#else
         s_uac_device->mic_active = true;
+#endif
         s_uac_device->resume_mic_active = true;
         notify_stream_state(UAC_STREAM_CAPTURE, true);
         s_uac_device->mic_bytes_per_ms = s_uac_device->current_sample_rate / 1000 * MIC_CHANNEL_NUM * CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_TX;
@@ -498,21 +571,43 @@ bool tud_audio_tx_done_isr(uint8_t rhport, uint16_t n_bytes_sent, uint8_t func_i
     (void)ep_in;
     (void)cur_alt_setting;
     size_t bytes_require = MIC_INTERVAL_MS * s_uac_device->mic_bytes_per_ms;
-
     tu_fifo_t *sw_in_fifo = tud_audio_n_get_ep_in_ff(func_id);
-    uint16_t fifo_remained = tu_fifo_remaining(sw_in_fifo);
-    if (fifo_remained < bytes_require) {
-        return true;
+    if (sw_in_fifo == NULL) return true;
+#if WIDAC_UAC_MIC_EPOCH
+    /* TinyUSB calls this from its USB task, despite the historical _isr name.
+     * Only that task writes the endpoint FIFO; mic task owns callback production.
+     * Keep pending suffixes until actual FIFO acceptance in demand mode. */
+    UAC_ENTER_CRITICAL();
+    mic_refresh_epoch();
+    if (s_uac_device->mic_service.active &&
+        s_uac_device->mic_service.pending_bytes != 0 &&
+        (WIDAC_UAC_MIC_DEMAND || tu_fifo_remaining(sw_in_fifo) >= bytes_require)) {
+        size_t accepted = tud_audio_n_write(func_id,
+            s_uac_device->mic_buf_read + s_uac_device->mic_service.pending_offset,
+            s_uac_device->mic_service.pending_bytes);
+        widac_mic_service_written(&s_uac_device->mic_service, accepted,
+            WIDAC_UAC_MIC_DEMAND != 0);
+        s_uac_device->mic_data_size = (int)s_uac_device->mic_service.pending_bytes;
     }
-
-    // load data chunk by chunk
+    const bool request = s_uac_device->mic_service.active &&
+        s_uac_device->mic_service.pending_bytes == 0 &&
+        tu_fifo_remaining(sw_in_fifo) >= bytes_require;
+    UAC_EXIT_CRITICAL();
+#if WIDAC_UAC_MIC_DEMAND
+    if (request) xTaskNotifyGive(s_uac_device->mic_task_handle);
+#else
+    (void)request;
+#endif
+#else
+    uint16_t fifo_remained = tu_fifo_remaining(sw_in_fifo);
+    if (fifo_remained < bytes_require) return true;
     UAC_ENTER_CRITICAL();
     if (s_uac_device->mic_data_size > 0) {
         tud_audio_n_write(func_id, (void *)s_uac_device->mic_buf_read, s_uac_device->mic_data_size);
         s_uac_device->mic_data_size = 0;
     }
     UAC_EXIT_CRITICAL();
-
+#endif
     return true;
 }
 
@@ -539,8 +634,71 @@ static void usb_spk_task(void *pvParam)
 #endif
 
 #if MIC_CHANNEL_NUM
+#if WIDAC_UAC_MIC_EPOCH
+/* One production opportunity, split out so the exact adapter is tested with a
+ * stub endpoint and an adversarial callback. Never called in interrupt context. */
+static void usb_mic_service_once(void)
+{
+    UAC_ENTER_CRITICAL();
+    mic_refresh_epoch();
+    const bool active = s_uac_device->mic_service.active;
+    const bool pending = s_uac_device->mic_service.pending_bytes != 0;
+    const widac_mic_ticket_t ticket = widac_mic_service_ticket(&s_uac_device->mic_service);
+    const size_t bytes_require = MIC_INTERVAL_MS * s_uac_device->mic_bytes_per_ms;
+    uint8_t *const write_buffer = s_uac_device->mic_buf_write;
+    UAC_EXIT_CRITICAL();
+    if (!active || bytes_require == 0 || bytes_require > sizeof(s_uac_device->mic_buf1) ||
+        (WIDAC_UAC_MIC_DEMAND && pending)) return;
+#if WIDAC_UAC_MIC_DEMAND
+    tu_fifo_t *fifo = tud_audio_get_ep_in_ff();
+    if (fifo == NULL || tu_fifo_remaining(fifo) < bytes_require) return;
+#endif
+    if (s_uac_device->user_cfg.input_cb) {
+        size_t bytes_read = 0;
+        const esp_err_t ret = s_uac_device->user_cfg.input_cb(write_buffer,
+            bytes_require, &bytes_read, s_uac_device->user_cfg.cb_ctx);
+        UAC_ENTER_CRITICAL();
+        mic_refresh_epoch();
+        if (ret == ESP_OK && widac_mic_service_publish(&s_uac_device->mic_service,
+            ticket, bytes_read, bytes_require, WIDAC_UAC_MIC_DEMAND != 0)) {
+            s_uac_device->mic_buf_write = s_uac_device->mic_buf_read;
+            s_uac_device->mic_buf_read = write_buffer;
+            s_uac_device->mic_data_size = (int)bytes_read;
+        } else if (ret != ESP_OK) {
+            ++s_uac_device->mic_service.callback_errors;
+        }
+        UAC_EXIT_CRITICAL();
+    }
+}
+#endif
+
 static void usb_mic_task(void *pvParam)
 {
+    (void)pvParam;
+#if WIDAC_UAC_MIC_EPOCH
+#if WIDAC_UAC_MIC_DEMAND
+    for (;;) {
+        /* Both start and endpoint drain wake this task. A full endpoint and an
+         * outstanding block cannot advance the source clock or overwrite PCM. */
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        usb_mic_service_once();
+    }
+#else
+    TickType_t wake = xTaskGetTickCount();
+    for (;;) {
+        UAC_ENTER_CRITICAL();
+        const bool active = s_uac_device->mic_active;
+        UAC_EXIT_CRITICAL();
+        if (!active) {
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            wake = xTaskGetTickCount();
+            continue;
+        }
+        usb_mic_service_once();
+        vTaskDelayUntil(&wake, pdMS_TO_TICKS(MIC_INTERVAL_MS));
+    }
+#endif
+#else
     TickType_t xLastWakeTime = xTaskGetTickCount();
     while (1) {
         if (s_uac_device->mic_active == false) {
@@ -569,6 +727,7 @@ static void usb_mic_task(void *pvParam)
 
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(MIC_INTERVAL_MS));
     }
+#endif
 }
 #endif
 
@@ -587,6 +746,7 @@ esp_err_t uac_device_init(uac_device_config_t *config)
     s_uac_device->user_cfg.set_mute_cb = config->set_mute_cb;
     s_uac_device->user_cfg.set_volume_cb = config->set_volume_cb;
     s_uac_device->user_cfg.stream_state_cb = config->stream_state_cb;
+    s_uac_device->user_cfg.input_epoch_cb = config->input_epoch_cb;
     s_uac_device->current_sample_rate = DEFAULT_SAMPLE_RATE;
     s_uac_device->mic_buf_write = s_uac_device->mic_buf1;
     s_uac_device->mic_buf_read = s_uac_device->mic_buf2;
