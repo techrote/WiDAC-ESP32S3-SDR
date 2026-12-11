@@ -177,6 +177,7 @@ macro_fields = {
     "lifecycle": "WIDAC_RX_LIFECYCLE",
     "usb_demand": "WIDAC_RX_USB_DEMAND",
     "usb_centered": "WIDAC_RX_USB_CENTERED",
+    "usb_hybrid": "WIDAC_RX_USB_HYBRID",
     "packet_recovery": "WIDAC_RX_PACKET_RECOVERY",
     "packet_recovery_mode": "WIDAC_RX_PACKET_RECOVERY_MODE",
     "compact_rx_ram": "WIDAC_RX_COMPACT_RAM",
@@ -196,7 +197,7 @@ uac_entries = [e for e in compile_entries if (pathlib.Path(e["directory"]) / e["
 if len(uac_entries) != 1:
     raise SystemExit("Could not uniquely identify compiled usb_device_uac.c")
 uac_command = uac_entries[0].get("command") or " ".join(uac_entries[0].get("arguments", []))
-for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand"), ("WIDAC_UAC_MIC_CENTERED", "usb_centered"), ("WIDAC_UAC_SPK_HANDOFF", "speaker_handoff")):
+for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand"), ("WIDAC_UAC_MIC_CENTERED", "usb_centered"), ("WIDAC_UAC_SPK_HANDOFF", "speaker_handoff"), ("WIDAC_UAC_MIC_HYBRID", "usb_hybrid")):
     if compiled_number(uac_command, macro) != profile[field]:
         raise SystemExit(f"UAC profile/compiler mismatch: {macro}")
 reverse_configuration = None

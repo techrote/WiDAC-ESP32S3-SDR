@@ -60,10 +60,11 @@ void widac_reverse_audio_stream_changed(bool capture,bool active) {
 uint32_t widac_reverse_audio_epoch(void) {return atomic_load_explicit(&s_input_epoch,memory_order_acquire);}
 esp_err_t widac_reverse_audio_playback(uint8_t *buffer,size_t length) {
     if(!buffer||s_source_board||!atomic_load(&s_initialized))return ESP_ERR_INVALID_STATE;
-    uint32_t frames=(uint32_t)(length/WIDAC_FRAME_BYTES);
-    if(frames>WIDAC_REVERSE_MAX_CALLBACK_FRAMES||length%4u||((uintptr_t)buffer&1u)) {
-        atomic_fetch_add(&s_invalid_callback,frames);return ESP_ERR_INVALID_ARG;
+    if(length>(size_t)WIDAC_REVERSE_MAX_CALLBACK_FRAMES*WIDAC_FRAME_BYTES||
+        length%WIDAC_FRAME_BYTES||((uintptr_t)buffer&1u)) {
+        atomic_fetch_add(&s_invalid_callback,1);return ESP_ERR_INVALID_ARG;
     }
+    uint32_t frames=(uint32_t)(length/WIDAC_FRAME_BYTES);
     if(!lock_now()) {
         atomic_fetch_add(&s_lock_misses,1);atomic_fetch_add(&s_lock_rejected,frames);return ESP_OK;
     }
@@ -72,11 +73,13 @@ esp_err_t widac_reverse_audio_playback(uint8_t *buffer,size_t length) {
 }
 esp_err_t widac_reverse_audio_capture(uint8_t *buffer,size_t length,size_t *bytes_read) {
     if(!buffer||!bytes_read||!s_source_board||!atomic_load(&s_initialized))return ESP_ERR_INVALID_STATE;
-    memset(buffer,0,length);*bytes_read=length;
-    uint32_t frames=(uint32_t)(length/4u);
-    if(frames>WIDAC_REVERSE_MAX_CALLBACK_FRAMES||length%4u||((uintptr_t)buffer&1u)) {
-        atomic_fetch_add(&s_invalid_callback,frames);return ESP_OK;
+    *bytes_read=0;
+    if(length>(size_t)WIDAC_REVERSE_MAX_CALLBACK_FRAMES*WIDAC_FRAME_BYTES||
+        length%WIDAC_FRAME_BYTES||((uintptr_t)buffer&1u)) {
+        atomic_fetch_add(&s_invalid_callback,1);return ESP_ERR_INVALID_ARG;
     }
+    uint32_t frames=(uint32_t)(length/WIDAC_FRAME_BYTES);
+    memset(buffer,0,length);*bytes_read=length;
     if(!lock_now()) {
         atomic_fetch_add(&s_lock_misses,1);atomic_fetch_add(&s_lock_zeros,frames);return ESP_OK;
     }
@@ -90,7 +93,7 @@ bool widac_reverse_audio_snapshot(widac_reverse_snapshot_t *out) {
     out->wire_invalid_packets=atomic_load(&s_invalid);out->wire_wrong_peer_packets=atomic_load(&s_wrong_peer);
     out->socket_errors=atomic_load(&s_socket_errors);out->callback_lock_misses=atomic_load(&s_lock_misses);
     out->callback_lock_zero_frames=atomic_load(&s_lock_zeros);out->callback_lock_rejected_frames=atomic_load(&s_lock_rejected);
-    out->invalid_callback_frames=atomic_load(&s_invalid_callback);out->input_epoch=widac_reverse_audio_epoch();
+    out->invalid_callback_calls=atomic_load(&s_invalid_callback);out->input_epoch=widac_reverse_audio_epoch();
     out->stack_low_water_bytes=s_task?(uint32_t)uxTaskGetStackHighWaterMark(s_task):0;
     out->socket_epoch_reopens=atomic_load(&s_epoch_reopens);
     out->generation_discarded_packets=atomic_load(&s_generation_discarded);
@@ -203,6 +206,16 @@ static void reverse_task(void *context) {
                     snapshot.audio.rx_packets_accepted,snapshot.audio.rx_generated_gap_packets,
                     snapshot.audio.capture_hard_zero_frames,snapshot.callback_lock_zero_frames,
                     snapshot.callback_lock_rejected_frames,snapshot.service_max_us,snapshot.stack_low_water_bytes);
+                ESP_LOGI(TAG,"v=1 epoch=%"PRIu32" reopen=%"PRIu32" generation_discard=%"PRIu32
+                    " post_enqueue_epoch=%"PRIu32" wire_lock_drop=%"PRIu32" service_lock_miss=%"PRIu32
+                    " invalid_callback_calls=%"PRIu32" wire_invalid=%"PRIu32" wrong_peer=%"PRIu32
+                    " socket_error=%"PRIu32" tx_prime_zero=%"PRIu64" tx_hard_zero=%"PRIu64
+                    " rx_ring_drop=%"PRIu64" ring_discard=%"PRIu64,
+                    snapshot.input_epoch,snapshot.socket_epoch_reopens,snapshot.generation_discarded_packets,
+                    snapshot.post_enqueue_epoch_packets,snapshot.wire_lock_rejected_packets,snapshot.service_lock_misses,
+                    snapshot.invalid_callback_calls,snapshot.wire_invalid_packets,snapshot.wire_wrong_peer_packets,
+                    snapshot.socket_errors,snapshot.audio.tx_priming_zero_frames,snapshot.audio.tx_source_underflow_frames,
+                    snapshot.audio.rx_ring_drop_frames,snapshot.audio.ring_discarded_frames);
             }
         }
     }

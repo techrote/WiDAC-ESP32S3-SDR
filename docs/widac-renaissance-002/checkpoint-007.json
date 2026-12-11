@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "mission": "WiDAC ADAPTIVE-WIRELESS-AUDIO-RENAISSANCE-002",
+  "checkpoint": "007",
+  "disposition": "EXPERIMENTAL_DRAFT_HOLD",
+  "created_utc": "2026-12-11T02:52:00Z",
+  "previous_commit": "94db242f157ff0df08d86eb5f15ea79125a97435",
+  "previous_tree": "73e6ae075e7eeb4a92f05f77632d76dfaad61abf",
+  "donor_commits": {
+    "firmware": "ef1af1ef5f6684bdcae42408b92081f70fc43298",
+    "dsp": "c6b7dede0b16aa921c1bf7dcdc65be7cbfdca8c0",
+    "transport": "972ad7f40b94ee9b846772ab8a5e82c65d8ef6df"
+  },
+  "known_006": {
+    "workflow_run": 48696096838,
+    "target_builds_passed": 30,
+    "target_builds_total": 30,
+    "linux_native": "PASS",
+    "windows_native": "FAIL at reverse fixture fcntl stub; preceding DSP/UAC/recovery tests passed",
+    "firmware_fixture_cases": 12,
+    "firmware_assertions": 28043,
+    "reverse_linux_core_assertions": 9738465,
+    "reverse_linux_adapter_assertions": 1252,
+    "long_clock": "PASS execution; negative candidate results preserved",
+    "sanitizer_scope": "Older runners allowed recoverable UBSan and captured stderr; successful exit did not prove a fatal undefined-behavior gate. This is an evidence gap, not observed UB."
+  },
+  "changes": [
+    "Fatal sanitizer recovery disabled in every C runner",
+    "Cross-platform reverse adapter stubs, pre-write size_t callback bounds and sentinel tests",
+    "Actual activation timeline in reverse core; old early-active stress retained",
+    "Every-row startup target/callback/version binding; original silence allowances unchanged",
+    "Four-endpoint Windows duplex evaluator with physical composite/role, image receipt and QPC overlap checks",
+    "Refined off-grid tone fit, silent-window handling and frozen executable smoke",
+    "No-observer v2-dynamics balanced/resilient/fidelity candidates",
+    "Isolated hybrid USB refill, format publication check, ordinary and owned-speaker TX targets",
+    "Finite coupled target, controller and hybrid isolation population"
+  ],
+  "selected_candidate_status": "PENDING cumulative 007 qualification. No physical acceptance.",
+  "preserved_negative_results": [
+    "Coarse tracking accuracy FAIL",
+    "Phase feedforward improves clock estimate but can worsen resets/drift continuity",
+    "Gentle control rejected for continuity regressions",
+    "Guarded packet recovery can worsen missing speech spans",
+    "Default microphone prefill and old strict startup failures retained",
+    "Previously accepted FIFO, DWC2 and host audio is outside generation-fence retraction",
+    "005 packet recovery labels used stale default-only fixture; 006 mode-verified correction retained"
+  ],
+  "physical_actions_taken": [],
+  "merge_authorized": false,
+  "release_promotion_authorized": false,
+  "resume": [
+    "Fetch live branch and exact run by commit",
+    "Run all fatal sanitizer gates and Windows reverse/policy/evaluator tests",
+    "Compare new coupled candidates against identical original populations",
+    "Publish final image and evidence manifest plus portable evaluator bundle",
+    "Follow CODEX-HANDOVER.md beginning corrected R27 then R28 physical control"
+  ]
+}

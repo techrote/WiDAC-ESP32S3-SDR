@@ -7,14 +7,15 @@ param(
     [ValidateSet('01','AT','AU','BE','BG','BR','CA','CH','CN','CY','CZ','DE','DK','EE','ES','FI','FR','GB','GR','HK','HR','HU','IE','IN','IS','IT','JP','KR','LI','LT','LU','LV','MT','MX','NL','NO','NZ','PL','PT','RO','SE','SI','SK','TW','US')][string]$WifiCountryCode='01',
     [ValidatePattern('^[A-Z0-9-]{1,26}$')][string]$NetworkTag='LINK-24',
     [string]$ExtraSdkconfigDefaults='',
-    [ValidateSet('original','clock-v2','compact-rx','linear-v3','linear-v2-control','estimator','estimator-q16','estimator-tracking','estimator-phase','phase-v2-control','observer-servo','resampler','resampler-fir8','resampler-fir16','jitter','lifecycle','usb-demand','usb-demand-centered','diagnostic-centered','packet-recovery','packet-recovery-hold','packet-recovery-guarded','balanced-centered','resilient-centered','fidelity-centered','integrated-low','integrated-balanced','integrated-resilient')][string]$RxProfile='original',
+    [ValidateSet('original','clock-v2','compact-rx','linear-v3','linear-v2-control','estimator','estimator-q16','estimator-tracking','estimator-phase','phase-v2-control','observer-servo','resampler','resampler-fir8','resampler-fir16','jitter','lifecycle','usb-demand','usb-demand-centered','usb-demand-hybrid','diagnostic-centered','packet-recovery','packet-recovery-hold','packet-recovery-guarded','balanced-centered','resilient-centered','fidelity-centered','balanced-v2','resilient-v2','fidelity-v2','integrated-low','integrated-balanced','integrated-resilient')][string]$RxProfile='original',
     [switch]$RxClockV2,
     [switch]$RxClockLog,
     [switch]$RxCompactRam,
     [switch]$RxRuntimeMetrics,
     [switch]$SpeakerHandoff,
     [switch]$DuplexExperiment,
-    [switch]$RxV2Control
+    [switch]$RxV2Control,
+    [switch]$RxUsbHybrid
 )
 $ErrorActionPreference='Stop'
 $sdkCommit=(& git -C $IdfRoot rev-parse HEAD).Trim()
@@ -46,6 +47,7 @@ $configureArgs += @('-D',('WIDAC_RX_RUNTIME_METRICS=' + $(if($RxRuntimeMetrics){
 $configureArgs += @('-D',('WIDAC_SPK_HANDOFF=' + $(if($SpeakerHandoff){'ON'}else{'OFF'})))
 $configureArgs += @('-D',('WIDAC_DUPLEX_EXPERIMENT=' + $(if($DuplexExperiment){'ON'}else{'OFF'})))
 $configureArgs += @('-D',('WIDAC_RX_V2_CONTROL=' + $(if($RxV2Control){'ON'}else{'OFF'})))
+$configureArgs += @('-D',('WIDAC_RX_USB_HYBRID=' + $(if($RxUsbHybrid){'ON'}else{'OFF'})))
 if($Role -eq 'tx') { $configureArgs += @('-D',"WIDAC_AP_CHANNEL=$ApChannel") }
 if($ExtraSdkconfigDefaults) {
     $extraDefaults=(Resolve-Path -LiteralPath $ExtraSdkconfigDefaults).Path

@@ -11,7 +11,7 @@ typedef struct {
     uint32_t wire_packets_sent, wire_send_errors, wire_invalid_packets;
     uint32_t wire_wrong_peer_packets, socket_errors, callback_lock_misses;
     uint32_t callback_lock_zero_frames, callback_lock_rejected_frames;
-    uint32_t invalid_callback_frames, input_epoch, stack_low_water_bytes;
+    uint32_t invalid_callback_calls, input_epoch, stack_low_water_bytes;
     uint32_t service_max_us, socket_epoch_reopens, generation_discarded_packets;
     uint32_t post_enqueue_epoch_packets, wire_lock_rejected_packets, service_lock_misses;
 } widac_reverse_snapshot_t;

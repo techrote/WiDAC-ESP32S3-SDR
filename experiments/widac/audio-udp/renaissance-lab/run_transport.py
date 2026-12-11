@@ -56,7 +56,7 @@ def main():
     if not cc:
         raise SystemExit("A C11 GCC/Clang compiler is required.")
     flags = ["-std=c11", "-Wall", "-Wextra", "-Werror", "-I", str(CORE)]
-    flags += ["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if args.sanitize else ["-O3"]
+    flags += ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"] if args.sanitize else ["-O3"]
     receipt = {
         "schema": 1, "domain": "host production C cores and deterministic virtual clocks",
         "physical_execution": False, "strict_R27_R28_startup_policy": "unchanged; NOT RUN",

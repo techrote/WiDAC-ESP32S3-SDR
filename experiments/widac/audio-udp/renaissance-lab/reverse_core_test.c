@@ -39,14 +39,15 @@ static void campaign(unsigned scenario,unsigned seconds) {
         CHECK(widac_reverse_core_init(&l->tx,true,&l->txring,NULL));
         CHECK(widac_reverse_core_init(&l->rx,false,&l->rxring,&l->jitter));
         widac_reverse_core_reset(&l->tx,1,100+d,true,origin);
-        widac_reverse_core_reset(&l->rx,1,0,true,origin);
-        l->next_output=250000; /* Excludes strict startup; measured separately below. */
+        widac_reverse_core_reset(&l->rx,1,0,scenario==3,origin);
+        l->next_output=250000; /* Source-only prewarm; actual capture activation resets its epoch. */
         if(scenario==2){l->tx.sequence=UINT32_MAX-3u;l->tx.first_frame=UINT64_MAX-1439u;}
     }
     for(uint64_t elapsed=0;elapsed<(uint64_t)seconds*1000000u;elapsed+=1000u){
         uint64_t now=origin+elapsed;
         for(unsigned d=0;d<2;d++){
             lane_t *l=&lanes[d];int16_t pcm[960];uint8_t wire[WIDAC_PACKET_BYTES];
+            if(elapsed==250000u&&scenario!=3)widac_reverse_core_reset(&l->rx,2,0,true,now);
             double rate=scenario==2?(d?0.9997:1.0003):1.0;
             if((double)elapsed>=l->next_input){
                 l->next_input+=10000.0/rate;samples(pcm,480,(uint32_t)elapsed+d*71u);
@@ -78,10 +79,10 @@ static void campaign(unsigned scenario,unsigned seconds) {
                 widac_reverse_core_reset(&l->tx,2,900+d,true,now); /* Sender restart. */
             }
             if(scenario==1&&elapsed==20000000){
-                widac_reverse_core_reset(&l->rx,2,0,false,now);
+                widac_reverse_core_reset(&l->rx,3,0,false,now);
             }
             if(scenario==1&&elapsed==20020000){
-                widac_reverse_core_reset(&l->rx,3,0,true,now);
+                widac_reverse_core_reset(&l->rx,4,0,true,now);
             }
             check_lane(l);
         }
@@ -146,7 +147,7 @@ static void boundaries(void) {
 }
 int main(void) {
     boundaries();
-    for(unsigned scenario=0;scenario<3;scenario++)campaign(scenario,30);
+    for(unsigned scenario=0;scenario<4;scenario++)campaign(scenario,30);
     printf("REVERSE_BOUNDARY {\"assertions\":%llu,\"status\":\"PASS-scoped-host\",\"lanes\":2,\"physical_execution\":false,\"full_duplex_qualified\":false}\n",(unsigned long long)checks);
     return 0;
 }

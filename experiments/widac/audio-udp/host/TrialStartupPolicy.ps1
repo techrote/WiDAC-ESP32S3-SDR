@@ -194,11 +194,12 @@ function Get-AudioStartupDiagnosticsWindow {
     $hardEvents = Get-WrapSafeUInt32Delta $start.HardUnderflowEvents $end.HardUnderflowEvents
     $resetSilenceFrames = Get-WrapSafeUInt32Delta $start.SessionResetSilenceFrames $end.SessionResetSilenceFrames
     $resetSilenceEvents = Get-WrapSafeUInt32Delta $start.SessionResetSilenceEvents $end.SessionResetSilenceEvents
-    $targetMatches = $start.TargetFrames -eq $ExpectedTargetFrames -and $end.TargetFrames -eq $ExpectedTargetFrames -and
-        $start.TargetFrames -eq $end.TargetFrames -and $start.CallbackFrames -eq 480 -and
-        $end.CallbackFrames -eq 480
-    $versionMatches = $start.ReportVersion -in @(2, 3, 4) -and
-        $end.ReportVersion -in @(2, 3, 4) -and $start.ReportVersion -eq $end.ReportVersion
+    $targetMatches = @($windowRows | Where-Object {
+        $_.TargetFrames -ne $ExpectedTargetFrames -or $_.CallbackFrames -ne 480
+    }).Count -eq 0
+    $versionMatches = $start.ReportVersion -in @(2, 3, 4) -and @($windowRows | Where-Object {
+        $_.ReportVersion -ne $start.ReportVersion
+    }).Count -eq 0
 
     $streamStartTelemetry = [ordered]@{
         outcome = 'NOT-SUPPORTED'
@@ -280,7 +281,11 @@ function Get-AudioStartupDiagnosticsWindow {
             'FAIL'
         } elseif ($start.ReportVersion -eq 4 -and $missingGenerationAfterCommit) {
             'INCONCLUSIVE'
-        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $firstReadSample.TargetFrames) {
+        } elseif ($firstReadSample.TargetFrames -ne $ExpectedTargetFrames -or $firstReadSample.CallbackFrames -ne 480) {
+            'FAIL'
+        } elseif ($null -eq $firstReadSample.StreamStartAvailableFrames) {
+            'INCONCLUSIVE'
+        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $ExpectedTargetFrames) {
             'FAIL'
         } else {
             'PASS'
@@ -299,7 +304,11 @@ function Get-AudioStartupDiagnosticsWindow {
             @('stream_start_generation_changed_during_capture')
         } elseif ($start.ReportVersion -eq 4 -and $missingGenerationAfterCommit) {
             @('stream_start_generation_telemetry_missing_after_start')
-        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $firstReadSample.TargetFrames) {
+        } elseif ($firstReadSample.TargetFrames -ne $ExpectedTargetFrames -or $firstReadSample.CallbackFrames -ne 480) {
+            @('first_read_profile_target_or_callback_mismatch')
+        } elseif ($null -eq $firstReadSample.StreamStartAvailableFrames) {
+            @('first_read_available_frames_missing')
+        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $ExpectedTargetFrames) {
             @('first_read_available_frames_below_target')
         } else { @() }
         $streamStartTelemetry.firstObservedActivePrimedUtc = if ($null -ne $firstReadSample) {

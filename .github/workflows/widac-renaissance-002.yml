@@ -54,6 +54,12 @@ jobs:
         run: |
           & ./experiments/widac/audio-udp/host/test_candidate_profiles.ps1 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'widac-r002/profile-policy.json')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify simultaneous-capture policy and local runner syntax
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & ./experiments/widac/audio-udp/host/test_duplex_policy.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Re-evaluate historical adverse recordings without revising them
         shell: python
         run: |
@@ -178,6 +184,12 @@ jobs:
       max-parallel: 4
       matrix:
         include:
+          - {profile: balanced-v2, role: rx, duplex: 'OFF', label: balanced-v2-rx}
+          - {profile: resilient-v2, role: rx, duplex: 'OFF', label: resilient-v2-rx}
+          - {profile: fidelity-v2, role: rx, duplex: 'OFF', label: fidelity-v2-rx}
+          - {profile: usb-demand-hybrid, role: rx, duplex: 'OFF', label: usb-demand-hybrid-rx}
+          - {profile: original, role: tx, duplex: 'OFF', speaker: 'OFF', label: reference-source-tx}
+          - {profile: original, role: tx, duplex: 'OFF', speaker: 'ON', label: owned-source-tx}
           - {profile: original, role: tx, duplex: 'ON', label: duplex-source-tx}
           - {profile: usb-demand-centered, role: rx, duplex: 'ON', label: duplex-sink-rx}
           - {profile: linear-v2-control, role: rx, duplex: 'OFF', label: linear-v2-control-rx}
@@ -212,6 +224,7 @@ jobs:
       PROFILE: ${{ matrix.profile }}
       ROLE: ${{ matrix.role }}
       DUPLEX: ${{ matrix.duplex }}
+      SPEAKER: ${{ matrix.speaker || 'OFF' }}
       IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e
       PROJECT: experiments/widac/audio-udp/firmware
     steps:
@@ -245,11 +258,11 @@ jobs:
           build="$RUNNER_TEMP/widac-rx-build"
           source "$sdk/export.sh"
           idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" \
-            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
+            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
             -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 reconfigure
           python "$PROJECT/patch_tinyusb_hid_instrumentation.py" --component-root "$PROJECT/managed_components/espressif__tinyusb" --lock-path "$PROJECT/dependencies.lock"
           idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" \
-            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
+            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
             -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 build
           python "$PROJECT/receipt.py" --build "$build" --sdk "$sdk" --role "$ROLE" --ap-channel 13 --wifi-country-code GB --network-tag R18-CH13 > "$build/receipt.stdout.json"
           python - "$build" <<'PY'
@@ -328,7 +341,7 @@ jobs:
       - name: Execute packaged application and preserve historical failure
         shell: python
         run: |
-          import hashlib, json, os, pathlib, shutil, struct, subprocess, sys, wave
+          import hashlib, json, math, os, pathlib, shutil, struct, subprocess, sys, wave
           folder=pathlib.Path(os.environ["RUNNER_TEMP"])/"widac-evaluator/WiDAC-Evaluate"
           exe=folder/"WiDAC-Evaluate.exe"
           fixtures=folder/"smoke-evidence"
@@ -341,6 +354,14 @@ jobs:
           subprocess.run([str(exe),"--wav",str(wav),"--output",str(fixtures/"wave.json"),"--html",str(fixtures/"wave.html")],check=True,timeout=90)
           measured=json.loads((fixtures/"wave.json").read_text())
           assert measured["waveform"]["frames"]==24000 and measured["physical_acceptance"]=="HOLD"
+          tone=fixtures/"off-grid-tone.wav"
+          with wave.open(str(tone),"wb") as stream:
+              stream.setparams((2,2,48000,0,"NONE","not compressed"))
+              stream.writeframes(b"".join(struct.pack("<hh", v,-v) for v in (round(10000*math.sin(2*math.pi*997.043*i/48000)) for i in range(12000))))
+          subprocess.run([str(exe),"--wav",str(tone),"--tone-hz","997","--output",str(fixtures/"tone.json")],check=True,timeout=120)
+          fitted=json.loads((fixtures/"tone.json").read_text())["tone"]
+          assert abs(fitted["frequency_hz"][0]["median"]-997.043)<2e-5
+          assert fitted["residual_to_tone_db"][0]["median"] < -80
           original=pathlib.Path("evidence/widac-audio-udp/physical/r26-capture-lifecycle-20x10s-20261201/series-summary.json")
           shutil.copy2(original,fixtures/"historical-r26-input.json")
           replay=subprocess.run([str(exe),"--series",str(fixtures/"historical-r26-input.json"),"--output",str(fixtures/"historical-r26.json"),"--html",str(fixtures/"historical-r26.html")],timeout=90)
@@ -349,7 +370,7 @@ jobs:
           assert hist["original_passes"]==15 and hist["silent_first_10ms_slices"]==19
           shutil.copy2("docs/widac-renaissance-002/EVALUATOR.md",folder/"READ-ME.md")
           (folder/"dependency-versions.txt").write_text(subprocess.check_output([sys.executable,"-m","pip","freeze"],text=True),encoding="utf-8")
-          identity={"schema":"widac-portable-evaluator-delivery-v1","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),"source_tree":subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip(),"host_os":"GitHub hosted Windows","physical_execution":False,"checks":{"desktop_widgets":True,"frozen_numpy_pcm_analysis":True,"historical_negative_preserved":True},"files":[]}
+          identity={"schema":"widac-portable-evaluator-delivery-v1","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),"source_tree":subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip(),"host_os":"GitHub hosted Windows","physical_execution":False,"checks":{"desktop_widgets":True,"frozen_numpy_pcm_analysis":True,"frozen_lapack_off_grid_sine_fit":True,"historical_negative_preserved":True},"files":[]}
           for path in sorted(folder.rglob("*")):
               if path.is_file():
                   identity["files"].append({"path":path.relative_to(folder).as_posix(),"bytes":path.stat().st_size,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()})

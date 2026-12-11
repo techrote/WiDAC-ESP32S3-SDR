@@ -106,9 +106,23 @@ class RecordingEvaluation(unittest.TestCase):
         t = np.arange(12000)/48000
         x = np.round(10000*np.sin(2*np.pi*997*t)).astype(np.int16)
         result = m.tone_metrics(np.column_stack((x, -x)), 997)
-        self.assertAlmostEqual(result["frequency_hz"][0]["median"], 997)
+        self.assertAlmostEqual(result["frequency_hz"][0]["median"], 997, delta=2e-5)
         self.assertLess(result["residual_to_tone_db"][0]["median"], -80)
         self.assertAlmostEqual(result["residual_to_tone_db"][0]["median"], result["residual_to_tone_db"][1]["median"], places=6)
+
+    def test_refined_off_grid_sine_and_silent_window(self):
+        t = np.arange(12000)/48000
+        x = np.round(10000*np.sin(2*np.pi*997.043*t + .2)).astype(np.int16)
+        y = np.round(9000*np.sin(2*np.pi*997.081*t - .3)).astype(np.int16)
+        result = m.tone_metrics(np.column_stack((x, y)), 997)
+        for c, truth in enumerate((997.043, 997.081)):
+            self.assertAlmostEqual(result["frequency_hz"][c]["median"], truth, delta=2e-5)
+            self.assertLess(result["residual_to_tone_db"][c]["median"], -80)
+            self.assertFalse(result["windows"][0]["channels"][c]["search_boundary"])
+        result = m.tone_metrics(np.zeros((12000, 2), dtype=np.int16), 997)
+        self.assertEqual(result["silent_windows_per_channel"], [1, 1])
+        self.assertIsNone(result["frequency_hz"][0]["median"])
+        self.assertIsNone(result["residual_to_tone_db"][0]["median"])
 
     def test_r27_historical_negative_preserved(self):
         root = HERE.parents[3]

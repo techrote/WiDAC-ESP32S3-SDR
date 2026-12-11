@@ -24,7 +24,7 @@ def main():
     a=p.parse_args()
     cc=os.environ.get("CC","gcc")
     flags=["-std=c11","-O2","-Wall","-Wextra","-Werror","-I",str(ROOT/"protocol"),"-I",str(ROOT/"firmware/main")]
-    if a.sanitize: flags += ["-fsanitize=address,undefined","-fno-omit-frame-pointer"]
+    if a.sanitize: flags += ["-fsanitize=address,undefined","-fno-omit-frame-pointer","-fno-sanitize-recover=all"]
     sources=[ROOT/"firmware/main/widac_reverse_core.c",ROOT/"protocol/widac_frame_ring.c",
              ROOT/"protocol/widac_wire.c",ROOT/"protocol/widac_jitter.c",
              ROOT/"protocol/widac_adaptive_playout.c",HERE/"reverse_core_test.c"]
@@ -43,9 +43,9 @@ def main():
         receipt={"schema":"widac-reverse-core-host-v1","physical_execution":False,
                  "full_duplex_qualified":False,"compiler":run([cc,"--version"]).splitlines()[0],
                  "source_sha256":{str(x.relative_to(ROOT)):sha(x) for x in sources},
-                 "executable_sha256":sha(exe),"adapter_executable_sha256":sha(adapter),"flags":flags,"records":records,
+                 "executable_sha256":sha(exe),"adapter_executable_sha256":sha(adapter),"flags":flags,"records":records,"scenario_names":{"0":"nominal_activation","1":"faults_and_lifecycle","2":"independent_clocks_timestamp_and_sequence_wrap","3":"early_active_no_consumer_250ms_stress"},
                  "limits":["Serialized independent lanes; actual radio contention not represented.",
-                           "250ms campaign prewarm excludes strict startup; boundary fixture retains initial zeros.",
+                           "250ms source prewarm then RX activation reset; full capture priming zeros retained. Scenario3 preserves early-active/no-consumer saturation stress.",
                            "FIFO and FreeRTOS target behavior require separate adapter fixture and physical evaluation."]}
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf-8")

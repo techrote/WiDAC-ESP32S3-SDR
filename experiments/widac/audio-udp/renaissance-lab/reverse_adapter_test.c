@@ -102,8 +102,12 @@ int main(void){
     lock_fail=false;
     CHECK(widac_reverse_audio_capture((uint8_t *)pcm,1920,&bytes)==ESP_OK);
     CHECK(s_core.stats.capture_priming_zero_frames==480);
-    CHECK(widac_reverse_audio_capture((uint8_t *)pcm,4100,&bytes)==ESP_OK);
-    CHECK(atomic_load(&s_invalid_callback)==1025);
+    pcm[0]=1234;bytes=1920;
+    CHECK(widac_reverse_audio_capture((uint8_t *)pcm,4100,&bytes)==ESP_ERR_INVALID_ARG);
+    CHECK(bytes==0&&pcm[0]==1234&&atomic_load(&s_invalid_callback)==1);
+    int16_t sentinel[2]={1234,-1234};bytes=99;
+    CHECK(widac_reverse_audio_capture((uint8_t *)sentinel,SIZE_MAX,&bytes)==ESP_ERR_INVALID_ARG);
+    CHECK(bytes==0&&sentinel[0]==1234&&sentinel[1]==-1234);
     CHECK(widac_reverse_audio_start()==ESP_OK&&task_creates==1);
     CHECK(widac_reverse_audio_start()==ESP_ERR_INVALID_STATE);
     inject_receive_epoch=true;execute(16);
@@ -120,6 +124,8 @@ int main(void){
     memset(pcm,0x19,4096);
     CHECK(widac_reverse_audio_playback((uint8_t *)pcm,4096)==ESP_OK);
     CHECK(s_core.stats.usb_input_frames==1024);
+    CHECK(widac_reverse_audio_playback((uint8_t *)sentinel,SIZE_MAX)==ESP_ERR_INVALID_ARG);
+    CHECK(sentinel[0]==1234&&sentinel[1]==-1234&&s_core.stats.usb_input_frames==1024);
     lock_fail=true;
     CHECK(widac_reverse_audio_playback((uint8_t *)pcm,1920)==ESP_OK);
     lock_fail=false;CHECK(atomic_load(&s_lock_rejected)==480);

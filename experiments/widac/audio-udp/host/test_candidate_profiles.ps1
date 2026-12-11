@@ -35,6 +35,22 @@ try {
         $v = Get-AudioStartupDiagnosticsWindow -LogPath $path -StartUtc $start -EndUtc $end -ExpectedTargetFrames $target
         if ($v.outcome -ne 'FAIL') { throw 'Below-target first-read occupancy accepted' }
         $checks++
+        # Start/end can agree while an intermediate row carries a stale profile.
+        $rows[1].targetFrames = if($target -eq 1440){1200}else{1440}
+        $rows[1].streamStartAvailableFrames = $rows[1].targetFrames
+        $rows[2].streamStartAvailableFrames = $target
+        @($rows | ForEach-Object { $_ | ConvertTo-Json -Compress }) | Set-Content -LiteralPath $path
+        $v = Get-AudioStartupDiagnosticsWindow -LogPath $path -StartUtc $start -EndUtc $end -ExpectedTargetFrames $target
+        if ($v.outcome -ne 'FAIL' -or $v.profileValidated -or $v.streamStartTelemetry.reasons -notcontains 'first_read_profile_target_or_callback_mismatch') {
+            throw 'Mixed intermediate profile accepted'
+        }
+        $checks++
+        $rows[1].targetFrames=$target
+        $rows[1].streamStartAvailableFrames=$null
+        @($rows | ForEach-Object { $_ | ConvertTo-Json -Compress }) | Set-Content -LiteralPath $path
+        $v = Get-AudioStartupDiagnosticsWindow -LogPath $path -StartUtc $start -EndUtc $end -ExpectedTargetFrames $target
+        if ($v.outcome -ne 'INCONCLUSIVE') { throw 'Missing first-read occupancy was not inconclusive' }
+        $checks++
         $v = Get-FirmwareStartupPrefillDisposition -FullWindowFrames 960 -SteadyStateFrames 0 -PrefillWaitFrames 960 -HardUnderflowFrames 0 -TargetFrames $target -ExpectedTargetFrames $target -PrefillWaitEvents 2
         if ($v.disposition -ne 'ACCEPTED-STARTUP-PREFILL' -or $v.prefillAllowanceFrames -ne 960) { throw 'Original bounded prefill classification changed' }
         $checks++

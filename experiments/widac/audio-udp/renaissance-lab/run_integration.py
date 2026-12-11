@@ -67,6 +67,8 @@ def main():
     observer_candidates = "WIDAC_RATE_OBSERVER_TRACKING" in clock_header
     phase_observer = "widac_rate_observer_update_phase" in clock_header
     reserve_guard = "bool reserve_guard;" in (CORE / "widac_adaptive_playout.h").read_text()
+    mic_recovery = reserve_guard and "widac_mic_recovery_window_note_need" in helper
+    v2_control = reserve_guard and phase_observer and "widac_adaptive_asrc_set_v2_control" in clock_header
     cc = os.environ.get("CC") or shutil.which("gcc") or shutil.which("cc")
     if not cc:
         raise SystemExit("A C11 GCC/Clang compiler is required.")
@@ -78,7 +80,11 @@ def main():
         flags += ["-DWIDAC_INTEGRATION_PHASE_OBSERVER=1"]
     if reserve_guard:
         flags += ["-DWIDAC_INTEGRATION_RESERVE_GUARD=1"]
-    flags += ["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if args.sanitize else ["-O3"]
+    if mic_recovery:
+        flags += ["-DWIDAC_INTEGRATION_MIC_RECOVERY=1"]
+    if v2_control:
+        flags += ["-DWIDAC_INTEGRATION_V2_CONTROL=1"]
+    flags += ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"] if args.sanitize else ["-O3"]
     trace_root = args.output.with_suffix("").with_name(args.output.stem + "-traces")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     receipt = {
@@ -104,9 +110,11 @@ def main():
             "centered_constant_200": "same conditions for +/-200 ppm cases; retained failures are not waived",
             "prefill_preserved": "all complete first 10 ms windows still contain default startup silence; no physical startup pass",
             "adverse_cases": "all outcomes retained, including capacity demand bias and out-of-range clocks",
+            "microphone_recovery_hypothesis": "zero nominal activations, fewer aggregate no-packet events over all ten cluster phases without increasing ring hard zeros; retain every phase and any added latency even when not selected",
         },
         "observer_candidates_available": observer_candidates,
         "phase_observer_available": phase_observer, "reserve_guard_available": reserve_guard,
+        "microphone_recovery_available": mic_recovery, "v2_control_available": v2_control,
     }
     try:
         receipt["git_head"] = command(["git", "-C", str(HERE), "rev-parse", "HEAD"]).strip()
@@ -122,12 +130,12 @@ def main():
         receipt["profile_names"] = json.loads(command([binary, "--profiles"]))
         profile_ids = {name: i for i, name in enumerate(receipt["profile_names"])}
 
-        def replay(seconds, mode=-1, scenario=-1, target=0, counterfactual=False, group="pinned"):
+        def replay(seconds, mode=-1, scenario=-1, target=0, counterfactual=False, group="pinned", fault_phase=0):
             directory = trace_root / group
             if not args.no_traces:
                 directory.mkdir(parents=True, exist_ok=True)
             out = command([binary, seconds, mode, scenario,
-                           "" if args.no_traces else directory, target, int(counterfactual)])
+                           "" if args.no_traces else directory, target, int(counterfactual), fault_phase])
             rows = [json.loads(line) for line in out.splitlines() if line.strip()]
             for row in rows:
                 row["population"] = group
@@ -146,26 +154,48 @@ def main():
                 for scenario in (0, 4, 6):
                     receipt["target_sweep"] += replay(
                         args.seconds, 5, scenario, target=target, group="target-sweep")
+        if args.targets:
+            for name in ("integrated-guarded-centered", "integrated-guarded-resilient-centered"):
+                if name in profile_ids:
+                    for target in (720, 960, 1200, 1440, 2400):
+                        for scenario in (0, 4, 5, 6, 9):
+                            receipt["target_sweep"] += replay(
+                                args.seconds, profile_ids[name], scenario, target=target,
+                                group=f"selected-target-{name}")
+        receipt["microphone_task_phase_pool"] = []
+        if mic_recovery:
+            for phase in range(10):
+                for name in ("integrated-guarded-centered", "integrated-guarded-capacity",
+                             "integrated-guarded-recovery-centered", "integrated-guarded-resilient-centered",
+                             "integrated-guarded-recovery-resilient-centered"):
+                    receipt["microphone_task_phase_pool"] += replay(
+                        args.seconds, profile_ids[name], 13, group=f"mic-task-phase-{phase}", fault_phase=phase)
         receipt["long_cases"] = []
         if args.long_seconds:
             for mode in (1, 2, 3, 4, 5, 8):
                 for scenario in (1, 2, 4):
                     receipt["long_cases"] += replay(args.long_seconds, mode, scenario, group="long")
             for name in ("integrated-stableq16-gentle-centered", "integrated-tracking-gentle-centered",
-                         "integrated-tracking-phase-centered", "integrated-tracking-phase-gentle-centered"):
+                         "integrated-tracking-phase-centered", "integrated-tracking-phase-gentle-centered",
+                         "integrated-tracking-phase-v2-centered"):
                 if name in profile_ids:
                     receipt["long_cases"] += replay(args.long_seconds, profile_ids[name], 4, group="long-observers")
-            for name in ("integrated-guarded-centered", "integrated-guarded-resilient-centered"):
+            for name in ("integrated-guarded-centered", "integrated-guarded-resilient-centered",
+                         "integrated-guarded-v2-centered", "integrated-guarded-resilient-v2-centered",
+                         "guarded-balanced-v2-no-feedforward", "guarded-resilient-v2-no-feedforward"):
                 if name in profile_ids:
                     for scenario in (1, 2, 4):
                         receipt["long_cases"] += replay(
                             args.long_seconds, profile_ids[name], scenario, group="long-guarded")
     actual = receipt["cases"] + receipt["long_cases"]
-    all_rows = actual + receipt["fixed48_counterfactual"] + receipt["target_sweep"]
+    all_rows = actual + receipt["fixed48_counterfactual"] + receipt["target_sweep"] + receipt["microphone_task_phase_pool"]
     centered_names = ("integrated-centered", "integrated-low-centered",
                       "integrated-resilient-centered", "integrated-linear-centered",
                       "integrated-fir8-centered", "integrated-guarded-centered",
-                      "integrated-guarded-resilient-centered")
+                      "integrated-guarded-resilient-centered", "integrated-guarded-recovery-centered",
+                      "integrated-guarded-recovery-resilient-centered", "integrated-guarded-v2-centered",
+                      "integrated-guarded-resilient-v2-centered", "guarded-balanced-v2-no-feedforward",
+                      "guarded-resilient-v2-no-feedforward")
     nominal = [r for r in actual if r["profile"] in centered_names and r["scenario"] == "nominal"]
     constant = [r for r in actual if r["profile"] in centered_names and
                 r["scenario"] in ("independent_plus200_minus200", "independent_minus200_plus200")]
@@ -181,6 +211,30 @@ def main():
         "prefill_preserved": all(r["first_10ms_silent_slices"] == r["first_10ms_slices"]
                                 and r["first_slice_unknown_frames"] == 0 for r in all_rows),
     }
+    receipt["microphone_recovery_comparison"] = []
+    for base, candidate in (
+            ("integrated-guarded-centered", "integrated-guarded-recovery-centered"),
+            ("integrated-guarded-resilient-centered", "integrated-guarded-recovery-resilient-centered")):
+        reference = [r for r in receipt["microphone_task_phase_pool"] if r["profile"] == base]
+        recovered = [r for r in receipt["microphone_task_phase_pool"] if r["profile"] == candidate]
+        if not reference or not recovered:
+            continue
+        summary = {"reference": base, "candidate": candidate, "phases": len(reference)}
+        for label, group in (("reference", reference), ("candidate", recovered)):
+            summary[label + "_no_packet_events"] = sum(r["usb_no_packet_events"] for r in group)
+            summary[label + "_ring_hard_zero_frames"] = sum(r["ring_hard_zero_frames"] for r in group)
+            summary[label + "_source_usb_to_host_max_ms"] = max(r["source_usb_to_host_max_ms"] for r in group)
+            summary[label + "_callback_to_host_max_ms"] = max(r["callback_to_host_max_ms"] for r in group)
+            summary[label + "_activations"] = sum(r["mic_recovery_activations"] for r in group)
+        nominal_candidate = [r for r in receipt["cases"] if r["profile"] == candidate and r["scenario"] == "nominal"]
+        summary["nominal_no_activation"] = bool(nominal_candidate) and all(
+            r["mic_recovery_activations"] == 0 for r in nominal_candidate)
+        summary["predeclared_benefit_hypothesis"] = (
+            summary["nominal_no_activation"] and
+            summary["candidate_no_packet_events"] < summary["reference_no_packet_events"] and
+            summary["candidate_ring_hard_zero_frames"] <= summary["reference_ring_hard_zero_frames"])
+        summary["physical_qualification"] = "NOT RUN"
+        receipt["microphone_recovery_comparison"].append(summary)
     receipt["aggregate_virtual_hours"] = sum(r["seconds"] for r in all_rows) / 3600
     receipt["elapsed_host_seconds"] = time.monotonic() - started
     receipt["occupancy_traces"] = []
@@ -194,7 +248,10 @@ def main():
             receipt["occupancy_traces"].append(
                 {"path": str(path.relative_to(trace_root)), "bytes": path.stat().st_size, "sha256": sha(path)})
     receipt["limitations"] = [
-        "Only DSP, transport and microphone handoff/eligibility cores are actual production C. Scheduling/FIFO/host models are deterministic abstractions.",
+        "Only DSP, transport and microphone handoff/eligibility/recovery policy cores are actual production C. Scheduling/FIFO/host models are deterministic abstractions.",
+        "abstract_endpoint_handoff25ms_stall suppresses application handoff with packetizer still active. This is not a full DWC2 ISR stall; the actual callbacks are adjacent in pinned TinyUSB.",
+        "microphone_task stalls delay only production while endpoint callbacks and FIFO consumption continue. Periodic production catches up missed modeled deadlines; demand production preserves one pending block.",
+        "The optional3ms-need/250ms-capacity recovery policy cannot prevent the first unforeseen task stall. Its10-phase cluster pool includes phases with no improvement and must be assessed for ASRC and latency regressions.",
         "47/48/49 packet sizing follows pinned source; full TinyUSB, DWC2 interrupt timing and Windows WASAPI are not executed.",
         "A no-packet event and an underfilled linear-buffer request are separate model outcomes, neither a measured host position discontinuity.",
         "An underfilled transfer suffix is unknown/stale, never claimed as original delivery or hard-zero generation.",
@@ -207,9 +264,12 @@ def main():
         "Time-varying drift and severe loss can fail quality while all accounting gates pass; inspect every retained case.",
         "Observer variants name their combined factors; phase projection and gentle servo are separately selectable. They remain laboratory candidates.",
         "Guarded profiles change only the explicit queue reserve hold rule, leaving the ASRC target fixed. Default transport remains unguarded until comparison justifies selection.",
+        "The two no-feedforward v2-control candidates disable the observer entirely, matching firmware balanced-v2 and resilient-v2. Stable-observer v2-control rows remain separate comparison factors; available estimates and applied-rate callback counts are separate.",
     ]
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print("INTEGRATION_POLICY " + json.dumps(receipt["policy_boundaries"], sort_keys=True))
+    for comparison in receipt["microphone_recovery_comparison"]:
+        print("INTEGRATION_MIC_RECOVERY " + json.dumps(comparison, sort_keys=True))
     keys = ("profile", "scenario", "seconds", "target_frames", "usb_flow_model", "population",
             "ring_hard_zero_frames", "ring_priming_zero_frames", "ring_drop_frames",
             "source_asrc_hard_zero_frames", "generated_gap_packets",
@@ -221,7 +281,9 @@ def main():
             "packet_to_host_max_ms", "callback_to_host_p50_ms_lower",
             "source_usb_to_packet_p50_ms_lower", "source_usb_to_packet_p99_ms_lower",
             "source_usb_to_host_p50_ms_lower", "source_usb_to_host_p99_ms_lower", "source_usb_to_host_max_ms",
-            "first_10ms_silent_slices", "first_10ms_slices")
+            "first_10ms_silent_slices", "first_10ms_slices", "fault_phase",
+            "microphone_task_block_episodes", "mic_recovery_activations", "mic_recovery_boosted_productions",
+            "v2_control", "feedforward_enabled", "applied_rate_callbacks")
     for row in all_rows:
         print("INTEGRATION_CASE " + json.dumps({k: row[k] for k in keys}, sort_keys=True))
     print(json.dumps({"output": str(args.output), "gates": receipt["gates"],

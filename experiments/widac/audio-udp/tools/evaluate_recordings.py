@@ -166,26 +166,55 @@ def tone_metrics(samples, frequency):
     t = np.arange(size) / FS
     bank = frequency + np.linspace(-3, 3, 61)
     vectors = np.exp(-2j * np.pi * bank[:, None] * t)
+    golden = (math.sqrt(5)-1)/2
     for start in range(0, len(samples) - size + 1, size):
         x = np.asarray(samples[start:start + size], dtype=float) / 32768
         x -= x.mean(axis=0)
         peaks = np.argmax(np.abs(vectors @ x), axis=0)
         channels = []
         for c, best in enumerate(peaks):
-            freq = bank[best]
-            basis = np.column_stack((np.cos(2*np.pi*freq*t), np.sin(2*np.pi*freq*t), np.ones(size)))
-            coef = np.linalg.lstsq(basis, x[:, c], rcond=None)[0]
-            residual = x[:, c] - basis @ coef
+            if not np.any(x[:, c]):
+                channels.append({"frequency_hz": None, "tone_rms": 0., "residual_rms": 0.,
+                                 "residual_to_tone_db": None, "search_boundary": False,
+                                 "frequency_estimation_status": "SILENT_WINDOW"})
+                continue
+            def fit(freq):
+                basis = np.column_stack((np.cos(2*np.pi*freq*t), np.sin(2*np.pi*freq*t), np.ones(size)))
+                coef = np.linalg.lstsq(basis, x[:, c], rcond=None)[0]
+                residual = x[:, c] - basis @ coef
+                return float(np.mean(residual**2)), coef
+            # Bound refinement to the neighboring coarse bins. A24-step golden
+            # search removes the0.1Hz grid residual floor without SciPy.
+            lo, hi = float(bank[max(0, best-1)]), float(bank[min(len(bank)-1, best+1)])
+            f1, f2 = hi-golden*(hi-lo), lo+golden*(hi-lo)
+            y1, y2 = fit(f1), fit(f2)
+            for _ in range(24):
+                if y1[0] <= y2[0]:
+                    hi, f2, y2 = f2, f1, y1
+                    f1 = hi-golden*(hi-lo)
+                    y1 = fit(f1)
+                else:
+                    lo, f1, y1 = f1, f2, y2
+                    f2 = lo+golden*(hi-lo)
+                    y2 = fit(f2)
+            freq, (power, coef) = (f1, y1) if y1[0] <= y2[0] else (f2, y2)
             signal = math.hypot(coef[0], coef[1]) / math.sqrt(2)
-            noise = float(np.sqrt(np.mean(residual ** 2)))
+            noise = math.sqrt(max(0., power))
+            boundary = min(abs(freq-bank[0]), abs(freq-bank[-1])) < 2e-5
             channels.append({"frequency_hz": float(freq), "tone_rms": signal, "residual_rms": noise,
                              "residual_to_tone_db": 20*math.log10(max(noise, 1e-15)/max(signal, 1e-15)),
-                             "search_boundary": bool(best in (0, len(bank)-1))})
+                             "search_boundary": bool(boundary),
+                             "frequency_estimation_status": "SEARCH_BOUNDARY" if boundary else "REFINED_LOCAL_FIT",
+                             "frequency_bracket_hz": float(hi-lo)})
         rows.append({"start_frame": start, "channels": channels})
+    def values(key, channel):
+        return [r["channels"][channel][key] for r in rows if r["channels"][channel][key] is not None]
     return {"requested_frequency_hz": frequency, "window_frames": size, "startup_excluded_frames": 0,
-            "frequency_hz": [distribution([r["channels"][c]["frequency_hz"] for r in rows]) for c in range(2)],
-            "residual_to_tone_db": [distribution([r["channels"][c]["residual_to_tone_db"] for r in rows]) for c in range(2)],
-            "windows": rows, "interpretation": "Local sine-fit residual includes quantization, modulation and search error. Not calibrated THD+N or continuity."}
+            "frequency_search_half_width_hz": 3., "refinement_iterations": 24,
+            "frequency_hz": [distribution(values("frequency_hz", c)) for c in range(2)],
+            "residual_to_tone_db": [distribution(values("residual_to_tone_db", c)) for c in range(2)],
+            "silent_windows_per_channel": [sum(r["channels"][c]["frequency_estimation_status"] == "SILENT_WINDOW" for r in rows) for c in range(2)],
+            "windows": rows, "interpretation": "Refined local sine-fit residual includes quantization, modulation and model/search error. Search-boundary fits are limited by the declared band. Not calibrated THD+N or continuity."}
 
 
 def align_window(reference, captured, capture_start, frames, max_lag):

@@ -124,3 +124,87 @@ third-block backpressure and later drain, source-buffer bounds, pending discard,
 and suspend/resume during output_cb. It does not execute DWC2 or validate FIFO
 overflow under sustained target scheduling pressure. Original allocation and
 behavior remain independently selectable.
+
+## Bounded hybrid recovery experiment
+
+usb-demand-hybrid adds only an optional recovery window to centered demand.
+At each actual endpoint callback after enqueue, it observes whether the stream
+is active, no PCM is pending, and the centered policy requests a block. A
+continuous unmet request lasting at least 3 ms permits capacity refill for
+250 ms. Each need episode can trigger once. Clearing the need allows a later
+episode; USB or source-epoch reset cancels the window. The FIFO size and original
+prefill are unchanged. This does not preemptively solve an unforeseen stall.
+
+The shared widac_mic_recovery_window helper uses bounded state and uint64
+modular timing, with backward-clock reset. The exact production component and
+native fixture test threshold/expiry, non-retriggering, wrap, generation reset
+and a capacity-eligible block that centered-only service would hold. An optional
+snapshot getter exposes activations and resets without new HID reports.
+
+The trigger measures producer starvation while endpoint callbacks continue.
+It is deliberately different from an abstract model that skips the component
+handoff while independently consuming endpoint PCM. A real DWC2 interruption
+also changes packet scheduling; such a model is not hardware execution.
+The experiment may add transient FIFO latency and ASRC disturbance. Matched
+isolated and clustered microphone-task stalls must establish its trade-off
+before selection. Existing centered profiles keep the option off.
+
+## First-activation format publication
+
+The original set-interface callback marks a stream active and calls the
+application's stream-state hook before assigning bytes_per_ms. Because the
+device structure begins zeroed, the first active notification exposes a zero
+format length. The native production fixture observes this ordering directly;
+it does not claim a particular DWC2 interleaving occurred on hardware.
+
+Epoch-enabled microphone and owned-speaker paths now publish resolution and
+bytes_per_ms under their handoff lock before marking the stream active.
+Legacy paths retain their original order as a negative control. The fixture
+requires each corrected first notification to observe 192 bytes/ms, while
+original paths still expose zero at that point. This is coherent configuration
+publication; the original FIFO prefill and strict startup acceptance are
+unchanged. Actual first endpoint/sample timing remains physical qualification.
+
+
+## Source-epoch FIFO discard investigation: deferred
+
+The pending-block generation fence deliberately does not clear PCM already in
+the TinyUSB IN software FIFO. The coupled source-restart experiment recorded
+preceding-epoch FIFO frames after the pending fence; that is a modeled queue
+observation, not a measured recording. Do not label a fenced callback as proof
+that the entire USB/host path contains only current-session PCM.
+
+At the pinned audio_device.c, tud_audio_n_clear_ep_in_ff calls tu_fifo_clear.
+The [pinned FIFO implementation](https://github.com/espressif/tinyusb/blob/ab4a1817907ed865b10a712b5e03e5e0a9902df5/src/common/tusb_fifo.c)
+resets both rd_idx and wr_idx, locking optional read/write mutexes first. The
+pinned audio class installs neither mutex, so this particular API is nonblocking
+for its statically initialized audio FIFOs. That alone does not establish safe
+concurrent ownership: the documented single-reader/single-writer independence
+of normal FIFO operations does not make a two-index clear independent.
+
+DWC2 defaults to the linear-buffer audio path. audiod_tx_xfer_isr first reads
+software PCM, submits a new transfer, and only then calls the component's
+completion callback. Clearing from that callback cannot retract the just-loaded
+0-to-49-frame full-speed packet or any earlier host buffer. Its n_bytes_sent
+argument describes the preceding completed transfer, so it is not an exact
+count of the newly queued crossing. An implementation would have to retain an
+explicit unknown/already-scheduled category rather than invent a delivered or
+retracted frame count.
+
+The component lock protects pending publication and ordinary FIFO enqueue, but
+not the class's preceding linear read, alternate-setting/reset FIFO clears, or
+the existing task-side initial prefill loop. The class schedules its first
+zero-length transfer before invoking the component's set-interface callback.
+A direct new clear in mic_refresh_epoch, including the producer-task invocation,
+would therefore add an unproven second FIFO-index owner. A post-submit-only
+clear is more narrowly scoped but still requires a verified class/lifecycle
+ownership contract and serialized startup prefill. The present native UAC
+fixture substitutes the FIFO/class boundary and cannot prove that contract.
+
+No source-epoch FIFO clear has been enabled. A bounded follow-up should add an
+opt-in pinned class-consumer hook before its next FIFO read, test the actual
+class with task/IRQ/reset interleavings, preserve the original 539-frame initial
+prefill, and account separately for software-discarded bytes and already-queued
+hardware/host audio. It must then receive a target build and physical source
+restart comparison. Existing references, pending-fence counters, HID layouts
+and startup criteria remain unchanged.

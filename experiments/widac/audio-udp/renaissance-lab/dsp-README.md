@@ -29,7 +29,11 @@ Earlier 40-, 64- and 80-case receipts retain their original case counts. Duratio
 means virtual event time, never physical board streaming.
 
 Native failures retain complete logs and print bounded failure diagnostics.
-Partial C receipts are flushed before an assertion can abort. A candidate's
+Partial C receipts are flushed before an assertion can abort. Sanitizer builds
+also use `-fno-sanitize-recover=all`, so a UB report must terminate the subprocess.
+Earlier checkpoint006 sanitizer receipts enabled instrumentation but did not
+explicitly disable recovery; they are preserved as weaker evidence until a fresh
+fatal-mode campaign passes. A candidate's
 accuracy goal can fail while the remaining population executes. Such failures
 appear under `candidate_selection_failures` and
 `REJECTED_CANDIDATES_PRESENT`; execution/accounting PASS does not erase them.
@@ -293,6 +297,55 @@ gentle phase servo is rejected for selection: phase+gentle produced 12 hard
 zeros even in the nominal −200/+200 case, 740 with adverse jitter and 414
 with variable drift. These failures motivate the isolated predecessor-dynamics
 comparison; they are not hidden by more buffering.
+
+## Checkpoint 006: isolate the predecessor controller
+
+[Checkpoint 006](https://github.com/techrote/WiDAC-ESP32S3-SDR/commit/94db242f157ff0df08d86eb5f15ea79125a97435)
+executes all 13 DSP source/laboratory files, including coefficient regeneration
+and the expanded full-scale population. Linux job
+[149683512920](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48696096838/job/149683512920)
+passed native/audio/sanitizer execution. Windows DSP stages passed; the overall
+Windows job separately failed the reverse-adapter fcntl portability fixture.
+That unrelated failure is retained and must be corrected before calling the
+whole Windows regression successful.
+
+The explicit v2-dynamics fixture passed 5,000 callbacks and 2.4 million stereo
+output frames with identical Q32 phase, controller state, consumed counts and
+underflow. All eight matched 120-second and 7,200-second v2-dynamics rows also
+exactly reproduced the original v2 controller's metrics. New interpolation
+therefore need not inherit v3 controller changes.
+
+The [long job](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48696096838/job/149683512839)
+completed 96 cases of 7,200 seconds each, 192 aggregate virtual hours. The raw
+structured numerical receipts and exact provenance are preserved in
+[dsp_qualification_006.json](dsp_qualification_006.json).
+
+| Two-hour population, fixed 1,200-frame target | v2 hard-zero frames | Phase observer + v2 dynamics |
+|---|---:|---:|
+| Nominal +200/−200 ppm | 0 | 0 |
+| Nominal −200/+200 ppm | 0 | 0 |
+| −900/+300 ppm with archived jitter | 31 | 31 |
+| Different sinusoidal source/sink clocks | 66 | 88 |
+| Ordered 30 ms stalls | 200,728 | 198,030 |
+| Repeated 15-second capture resets | 0 | 241 |
+
+Active phase feedforward is **not selected for general continuity**. The new
+phase observer remains a useful accurate clock diagnostic and an independently
+selectable experiment. V2 dynamics without feedforward is the conservative
+controller direction for independently improved interpolation and the qualified
+USB/queue policies. Coupled pipeline evidence still determines the final profile.
+
+The same two-hour population with the original v3 dynamics shows why short runs
+alone are insufficient: variable-drift hard zeros improve from v2's 66 to 26
+with phase+v3, but asymmetric startup, repeated resets and network stalls
+regress. No single favorable cell overrides that trade-off.
+
+The expanded numerical maximum errors are linear 0.500 LSB, cubic 0.580,
+FIR8 10.328 and FIR16 9.658, within the original/tightened gates. Full-scale
+corner saturation is explicitly counted. Both coefficient arrays regenerate
+bit-identically on Linux and Windows. Dominant residual FFT bins are recorded
+alongside gain and integrated error; they include images/modulation, quantization
+and distortion rather than being presented as pure THD.
 
 ## Remaining qualification and custody
 
