@@ -1,146 +1,254 @@
 # Renaissance 002: clock and DSP experiments
 
-**Experimental / Draft / HOLD.** These sources are opt-in additions. Original
-Q16 and predecessor clock-v2 remain separate. They do not change wire version,
-USB descriptors, HID report layouts, microphone-prefill defaults, or pairing.
-The production firmware adapter selects the actual combinations.
+**Experimental / Draft / HOLD.** The original Q16 and predecessor clock-v2
+implementations remain independent references. These additions do not change
+wire formats, USB descriptors, HID reports, microphone-prefill defaults, pairing,
+or physical acceptance requirements. Firmware profiles select actual algorithms;
+a successful build or accounting test does not qualify uninterrupted audio.
 
-## Reproduction
+## Reproduce the experiments
 
 Requires C11 GCC/Clang (MinGW-w64 GCC on Windows), Python 3.10+, and NumPy for
-the optional signal/audition experiment. FFmpeg with its flite filter generates
-a synthetic spoken audition when available; absence is recorded explicitly.
-
-From repository root:
+the optional signal experiment. Install either FFmpeg with its flite filter or
+espeak-ng/espeak for synthetic speech. The required-speech flag fails explicitly
+if neither generator works.
 
 ~~~sh
 python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output new-dsp-core
 python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output new-dsp-san --sanitize
-python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output new-dsp-audio --audio --clock-seconds 120
-python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output new-dsp-long --clock-seconds 3600
+python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output new-dsp-audio --audio --require-speech --clock-seconds 120
+python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output new-dsp-long --clock-seconds 7200
+python experiments/widac/audio-udp/renaissance-lab/dsp_generate_tables.py --verify
 ~~~
 
 Each output is a **new directory**, not a JSON filename. The runner refuses to
-overwrite prior evidence. It records commands, compiler, platform, source and
-executable SHA-256, JSONL metrics, and a summary. The 3,600-second command runs
-40 matched cases, totaling 40 virtual hours. Duration controls simulation time,
-not a claim that boards streamed for that period.
+overwrite evidence. It records commands, compiler, platform, Git commit/tree,
+source and executable SHA-256, JSONL metrics, and a summary. Its current 80-case
+clock population totals 160 virtual hours when each case runs for 7,200 seconds.
+Earlier 40- and 64-case receipts retain their original case counts. Duration
+means virtual event time, never physical board streaming.
 
-## Implementations
+Native failures retain complete logs and print bounded failure diagnostics.
+Partial C receipts are flushed before an assertion can abort. A candidate's
+accuracy goal can fail while the remaining population executes. Such failures
+appear under `candidate_selection_failures` and
+`REJECTED_CANDIDATES_PRESENT`; execution/accounting PASS does not erase them.
 
-| Component | Implemented behavior | Bounded resources / limit |
+## Implemented interpolation alternatives
+
+| Kernel | Numerical design | Support and storage |
 |---|---|---|
-| Rounded linear | Q32 phase fraction, symmetric nearest rounding | Two input samples; no table |
-| Cubic | Catmull–Rom polynomial in Q20, saturating output | Four samples; one past / two future |
-| FIR8 | Eight-tap normalized Lanczos-4 fractional delay, Q30 coefficients, interpolation between 65 phase rows | 2,080 read-only bytes; three past / four future |
-| Rate observer | Regression of source minus USB-output frontier against USB-output frontier; 0.5-second averaged bins, 8–16-second span, bounded smoothing | 32 observations; no heap; estimate limited to ±1,800 ppm |
-| Adaptive ASRC | Time-normalized smoothed occupancy PI, ±2,000 ppm authority, anti-windup, output slew bounded to about 800 ppm/s | Existing 4,096-frame ring; target is pre-read occupancy |
-| Recovery | Stereo-coherent residual-gated AR(2), held-sample fallback, bounded decay, restart fade | 32-frame history; maximum 240 generated continuation frames and 48 modified recovery frames |
+| Rounded linear | Q32 fraction; symmetric nearest rounding | Two input samples; no coefficient table |
+| Cubic | Catmull–Rom polynomial in Q20; saturating output | One past and two future samples |
+| FIR8 | Normalized Lanczos-4; 65 phase rows; Q30 coefficients; interpolation between rows | Three past and four future samples; 2,080 table bytes |
+| FIR16 | Normalized Lanczos-8; same phase representation | Seven past and eight future samples; 4,160 additional table bytes |
 
-The C test prints actual host ABI state sizes; an ESP build's map/size and
-callback benchmark remain the target resource authority. No ESP-DSP/SIMD
-speedup is claimed. FIR8 is a near-unity fractional-delay interpolator, **not**
-an arbitrary-ratio downsampling anti-alias filter.
+Both FIR tables together occupy 6,240 read-only bytes. The adaptive reader's
+history grows by 16 bytes for FIR16 support, and its maximum local sample window
+is 64 bytes. Actual host ABI state sizes are printed; target map/size reports
+remain the authority for SRAM and flash layout. FIR16 adds four lookahead frames
+relative to FIR8, 0.083 ms at 48 kHz. It does not add a whole packet.
 
-Cubic and FIR can overshoot full-scale PCM; saturation is counted. This
-trade-off remains visible in the numerical full-scale population and the
-audio reports. More taps or phase rows would cost memory/CPU; they are not
-assumed beneficial without target timing.
+These are near-unity fractional-delay interpolators, not arbitrary-ratio
+downsampling anti-alias filters. Cubic and FIR kernels can overshoot full-scale
+PCM; saturation is counted. ESP32-S3 timing, flash/cache behavior and lock time
+are unmeasured until the owner executes the optional timing profile. No SIMD or
+ESP-DSP speedup is claimed.
 
-## Separate control domains
+The coefficient generator verifies exact stored coefficients, DC normalization
+and a little-endian signed-int32 SHA-256. Formula tests independently evaluate
+double-precision linear, cubic and normalized sinc expressions. The current
+population checks 240,000 samples per kernel, including all 65,536 full-scale
+16-tap corner sign patterns, DC, impulses and varied PCM. Maximum allowed formula
+disagreement is 0.7 LSB for linear/cubic and 12 LSB for either compact FIR table.
+This gate measures implementation agreement with its formula, not transparency.
 
-The source counter is the accepted packet's source-frame frontier. The output
-counter is cumulative frames requested by actual USB microphone callbacks.
-Packet arrival samples the relationship before the jitter queue: changing
-packet queue depth therefore does not directly alter the observer's clock
-axis. The sender and receiver timestamps need not be synchronized; their
-deltas gate reordered observations, clock jumps and long interruptions.
+The actual ring reader has its own all-sample reference, including Q32 phase,
+past-sample history, ring wrap and changing rate correction. No kernel is judged
+only by an isolated function call.
 
-These are observations of the **packet-produced stream versus receiver
-callback demand**. They do not measure the source host's original USB clock
-before its TX ASRC. The full timing chain retains both rate conversions.
+## Clock domains and the new observer alternatives
 
-Source session and capture epochs must invalidate the observer. A stopped
-USB output frontier for over 100 ms invalidates it even if the adapter
-mistakenly leaves eligibility enabled. Reordered/duplicate source frontiers
-cannot overwrite a newer observation. Degenerate windows invalidate old
-estimates. A valid/invalid feedforward transition compensates the PI integral
-within its anti-windup bound to avoid adding a new estimate twice. Subsequent
-rate changes are still bounded by the correction slew; measure their actual
-transient rather than assuming immediate convergence.
+Accepted packet source-frame frontiers are compared with cumulative frames
+requested by actual microphone callbacks. Sampling occurs before the jitter
+queue. Changing packet reserve therefore does not directly move the observer's
+clock axis. Source/receiver timestamps gate reordered inputs, jumps and long
+interruptions; their absolute times need not be synchronized.
 
-The packet controller owns packet reserve. The ASRC owns the fixed PCM-ring
-target. The caller should freeze integral growth while transport reports a
-disturbed state. Changing ring target resets the error filter and integral;
-it is an explicit phase-policy change rather than observed clock drift.
+This measures the **packet-produced stream against receiver callback demand**.
+It does not independently recover the source host USB clock before TX ASRC, or
+count audio delivered by the host. The complete timing chain retains both rate
+conversions and the USB service policy.
 
-## Predeclared comparisons
+| Observer | Window / filter | Purpose and limitation |
+|---|---|---|
+| STABLE, value 0 | 32 half-second bins; 16-bin minimum; integer 1/16 smoothing | Original new-observer reference; integer smoothing has a small deadband |
+| STABLE_Q16, value 1 | Same bins/window; fractional Q16 smoothing | Isolates filter quantization without changing the time window |
+| TRACKING, value 2 | 16 half-second bins; 8-bin minimum; fractional 1/4 smoothing | Faster varying-rate response; adverse callback-staircase aliasing is retained |
+| Phase-assisted API | Either observer profile with timestamp-assisted fractional callback coordinate | Addresses staircase quantization; independent opt-in architecture |
 
-The C formula oracle uses the independent double-precision linear, cubic and
-normalized sinc formulae. It checks 240,000 samples per kernel, including
-enumerated full-scale corners, DC, impulses and deterministic varied PCM.
-Tolerances are 0.7 LSB for linear/cubic and 12 LSB for the compact interpolated
-FIR coefficient table. These measure implementation agreement with each
-kernel, not audio transparency or bandlimited reconstruction accuracy.
+The phase-assisted API takes one coherent tuple: callback demand frontier,
+timestamp of that demand event, and generation. The event timestamp must use
+the same local monotonic clock as packet arrival. A bounded us/frame observer
+learns from successive tuples, projects at most 20 ms beyond the last event,
+and requires three plausible intervals. Implausible callback intervals and
+stale demand invalidate the estimate. A small backward projection caused by
+callback jitter is held at the previous coordinate and counted.
 
-The independent spectral reference instead samples an analytic continuous
-sine/cosine pair at the exact Q32 coordinate. Frequencies are 80, 997, 6001,
-12001, 16001, 20003 and 22003 Hz at both ±900 ppm. Report gain, quadrature,
-ideal-signal RMSE and fitted-tone residual. The residual includes interpolation
-images/modulation, quantization and distortion. Keep high-frequency adverse
-results. No universal spectral PASS threshold is used to hide the quality/cost
-trade-off.
+**Projected frames are a regression coordinate only.** They must never enter
+delivered-frame, packet-loss, starvation or concealment counters. Timestamp
+assistance does not turn a callback demand into successful USB delivery.
 
-The clock laboratory uses identical event seeds and input signals for
-legacy, clock-v2, adaptive occupancy PI/slew, and rate-observer-plus-PI. It
-reports conservation, hard zeros, priming, frame drops, occupancy p50/p95/p99,
-correction slew, observer error distribution, and first supported application
-output. The initial population includes:
+The source session and capture epoch invalidate the observer. The coarse path
+also invalidates a stopped output frontier after 100 ms. Reordered/duplicate
+source frontiers cannot overwrite a newer observation. Degenerate windows
+invalidate old estimates. The observer is RX-task-owned; publish only a coherent
+ppm/valid/generation snapshot to the audio callback. Regression runs outside
+audio spinlocks.
 
-- Source/sink +200/−200 and −200/+200 ppm.
-- +900/−300, −900/+300 and +1200/−300 ppm.
-- Different source and sink sinusoidal drift periods/amplitudes.
-- The recovered ordered 0–3 ms arrival jitter plus another 10 ms every 137 packets.
-- Ordered 30 ms stalls every 20 seconds.
-- Repeated 15-second capture epoch resets.
-- PCM targets 720, 960, 1,440 and 2,400 frames: 5, 10, 20 and 40 ms reserve above one 10 ms callback, with matched clock-v2 controls.
+## Occupancy control and its interaction with transport
 
-The direct-ring laboratory does not emulate the jitter packet queue or
-TinyUSB. The integrated laboratory must measure their interactions separately.
-All conservation assertions remain active; adverse hard-zero results are
-reported instead of changing the fixture or counting concealment as success.
+The adaptive reader retains a fixed pre-read PCM target, time-normalized
+250 ms occupancy smoothing, anti-windup, ±2,000 ppm authority and correction
+slew near 800 ppm/s. Feedforward is bounded to ±1,800 ppm. A valid/invalid
+feedforward transition compensates the integral, within its bound, to avoid
+double-applying a rate estimate.
 
-## Recovery accounting and auditions
+The optional gentle phase servo reduces occupancy gains only when an observer
+is valid: proportional 0.5 versus 3 ppm/frame, integral 0.125 versus 1
+ppm/frame/second. It tests whether packet-sized occupancy variation should
+have less authority once an independent rate estimate is available. Gain
+transitions compensate the integral; it is not a renamed preset.
 
-Ring underflow is an unavailable **output** frame, which is not generally one
-missing source frame through an ASRC. The reader's return value excludes that
-frame even if recovery renders nonzero sound. Separate counters record
-generated continuation, hard zeros after its limit, and received frames
-modified by a recovery fade.
+The packet controller owns packet reserve. The ASRC owns the PCM-ring target.
+Transport disturbance freezes integral growth. Explicitly changing the PCM
+target resets its error filter/integral; it must not be interpreted as clock
+drift. The integrated fixture separately evaluates USB demand, packet reserve,
+rate control and callback timing. Direct-ring results cannot prove those loops
+cooperate in firmware.
 
-A ring-supported frame may already contain transport-generated PCM. Therefore
-the counter is named ring_supported_output_frames; it is never an original
-source-delivery oracle. Packet loss, inferred missing coordinates, rejected
-packets and resynchronization discards stay in transport counters. Optional
-packet PLC uses a separate recovery state at packet playout, receiving
-available=false for a generated gap. It must not share callback state.
+The direct-ring clock population compares original, clock-v2, occupancy-only
+adaptive PI/slew, original observer+PI, Q16 observer+PI, tracking+PI,
+tracking+gentle servo, phase-assisted tracking+PI, and phase-assisted
+tracking+gentle servo. All new controller comparisons use the same 1,200-frame
+target. Four additional target pairs compare clock-v2 and the original observer
+at 720, 960, 1,440 and 2,400 frames.
 
-Auditions include original stereo music-like tones, sweeps, impulses,
-transients, and synthetic intelligible speech when flite is available. Each
-has a Q32-linear/cubic/FIR comparison and hard-zero versus recovery versions
-with explicit 1 ms, 5 ms and 30 ms loss windows. They are generated host WAVs,
-not physical recordings. A reduced boundary step is a limited numeric measure,
-not a listening assessment or recovery of missing information.
+Inputs include ±200 ppm relationships, asymmetric +900/−300, −900/+300 and
++1200/−300 ppm, different source/sink sinusoidal drift, recovered ordered
+0–3 ms jitter plus 10 ms every 137 packets, ordered 30 ms stalls, and repeated
+15-second capture resets. Reports retain frame conservation, hard zeros,
+priming, rejected input, occupancy distributions, correction distributions,
+observer error, first supported output and latency-related timing.
 
-## Custody and remaining qualification
+## Recovery alternatives and exact accounting
 
-The execution workspace went offline after the initial six C source/header
-files compiled strictly. Source was reconstructed from the conversation and
-checkpointed on the isolated DSP branch. Reconstructed source supersedes that
-earlier compile and requires fresh CI; no lost local test output is claimed.
+The recovery engine has 32-frame stereo history, a common residual-gated AR(2)
+coefficient, amplitude bounds, at most 240 continuation frames, and bounded
+return fades. No allocation or floating-point calculation occurs in streaming.
 
-Target compilation, callback/lock time, static SRAM, USB lifecycle interactions,
-full-duplex contention, actual end-to-end latency and R27/R28 physical acceptance
-must be evaluated independently. Hosted C execution and synthetic WAVs cannot
-establish physical uninterrupted audio. Original physical startup and continuity
-requirements are retained.
+| Mode | Behavior |
+|---|---|
+| AR2, value 0 | Original residual gate, held fallback, five-ms decay and constant-origin return fade |
+| HOLD, value 1 | Explicit held-sample decay comparator |
+| GUARDED, value 2 | Stronger residual and half-window stationarity checks; bounded sample step; predicted-waveform return for trusted short gaps; shorter held fade when resumed audio disagrees |
+
+All modes are selectable without changing missing-data accounting. A generated
+continuation is not original sample delivery. The reader returns only
+ring-supported outputs, excluding every unavailable output even if concealment
+renders sound. Missing outputs and missing source frames are distinct quantities
+through ASRC. Priming silence, generated continuation, post-limit hard zeros,
+and received frames modified by recovery fades have separate counters.
+
+A ring-supported sample can already be transport-generated PCM. Optional packet
+PLC therefore uses a separate recovery state at packet playout, receiving
+available=false for a generated gap. Its counters refer to PCM before ring
+admission; they are not a host-delivery oracle. Epoch changes reset that state
+while preserving the selected recovery mode and lifetime totals.
+
+Auditions contain stereo music-like tones, sweeps, transients, impulses, rapid
+frequency switches, and intelligible synthetic speech. Every stimulus uses the
+same 1 ms, 5 ms and 30 ms loss windows for zero, original AR2, HOLD and GUARDED.
+Each also has all four resampler versions. The speech manifest records generator
+version, executable/source hashes and any native-rate conversion. WAV files are
+synthetic host artifacts, never physical recordings.
+
+Boundary step alone is not an error oracle: high-frequency source audio can
+naturally have large steps. Reports retain the old absolute boundary metric and
+add per-gap original-waveform RMSE, generated energy, return-window RMSE and
+boundary error relative to the original step. Reduced RMSE or boundary error
+does not constitute a listening assessment or recover missing information.
+
+## Evidence already observed and adverse results
+
+The following are measured hosted C results from cumulative
+[e8453b12](https://github.com/techrote/WiDAC-ESP32S3-SDR/commit/e8453b12df8483d88244191d0cc8848be39a28b0),
+[Linux job 149662460200](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48689946597/job/149662460200).
+They precede FIR16, guarded recovery and the new observer alternatives.
+
+| Metric | Linear | Cubic | FIR8 |
+|---|---:|---:|---:|
+| Formula max error, LSB | 0.5000 | 0.5653 | 10.1988 |
+| Host median ns/stereo frame, unsanitized | 3.904 | 6.281 | 14.996 |
+| Ideal signal error at 997 Hz, +900 ppm, dB | −56.168 | −85.591 | −57.728 |
+| Ideal signal error at 16,001 Hz, +900 ppm, dB | −8.789 | −12.881 | −56.233 |
+| Ideal signal error at 20,003 Hz, +900 ppm, dB | −5.391 | −7.076 | −13.308 |
+
+More negative ideal-error dB means less error. Cubic is markedly stronger at
+997 Hz; FIR8 is stronger at 16 kHz but loses 1.44 dB at 20,003 Hz and 3.22 dB
+at 22,003 Hz. These results motivate an independent FIR16 alternative; they do
+not establish one universally transparent or fastest target kernel. Host timing
+is not Xtensa timing. The runner separates sanitized timing receipts.
+
+The original recovery reduced the music stimulus's maximum absolute boundary
+step from 7,354 to 414 LSB. The sweep worsened from 11,779 to 17,624 LSB. That
+adverse result is retained; guarded recovery and waveform-relative metrics
+investigate it. Initial speech generation failed because flite was unavailable;
+later receipts must show successful generation after the explicit fallback,
+rather than assuming package installation suffices.
+
+At unchanged 1,200-frame target in 120-second direct-ring runs:
+
+| Population | Clock-v2 hard-zero frames | Original observer+PI hard-zero frames |
+|---|---:|---:|
+| +200/−200 ppm, nominal | 0 | 0 |
+| −900/+300 ppm with archived jitter | 31 | 57 |
+| Different sinusoidal source/sink clocks | 0 | 16 |
+| +200/−200 ppm with ordered 30 ms stalls | 2,414 | 3,302 |
+
+The original observer was accurate for several stable-rate populations, yet
+the complete occupancy/feedforward controller was not robustly superior to
+clock-v2. Buffer increases are not credited as controller improvements.
+
+Checkpoint
+[283271d3 / run 48692013405](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48692013405)
+retains a failed native test campaign. Its added tracking observer used an
+unearned final-error expectation below 200 ppm. Independent arithmetic
+reproduction identified callback-staircase aliasing: at 400 ppm truth after
+75 seconds the tracking estimate was 38 ppm, while the same-window Q16 stable
+estimate was 407 ppm. The exact native assertion must be confirmed from the
+retained artifact or an exposed rerun; the reproduction is not mislabelled C
+execution. The original accuracy threshold remains an explicit candidate
+selection gate. Timestamp-assisted projection is a different implemented
+architecture, not a revised label on that failed candidate.
+
+## Remaining qualification and custody
+
+The execution workspace became unavailable after the initial six C files
+compiled strictly. Sources were reconstructed and checkpointed remotely.
+Only subsequent hosted receipts qualify reconstructed sources; no lost local
+test output is claimed. Source identities and artifacts remain attached to
+the experimental Draft PR.
+
+The independent spectral population uses continuous analytic sine/cosine at
+exact Q32 coordinates: seven frequencies, two ±900 ppm ratios and four kernels.
+It reports gain, stereo quadrature, ideal-signal RMSE, fitted-tone residual and
+dominant residual spur. Residual mixes interpolation images/modulation,
+quantization and distortion; it is not called pure THD.
+
+Target compilation, actual SRAM, callback/lock time, USB lifecycle behavior,
+duplex contention, host latency and unchanged R27/R28 startup/continuity
+requirements remain separate gates. New phase/FIR16/guarded alternatives are
+unselected until their actual matched receipts support a choice. No hosted
+result here authorizes flashing, RF operation, physical acceptance, merge or
+release promotion.

@@ -51,6 +51,7 @@ def main():
     command = cc + flags + [str(x) for x in SOURCES] + [str(HERE/"dsp_core_test.c"), "-lm", "-o", str(executable)]
     run(command, a.output / "build-core.log")
     rows = [json.loads(line) for line in run([executable], a.output/"core.jsonl").splitlines()]
+    rows.append(json.loads(run([sys.executable,HERE/"dsp_generate_tables.py","--verify"],a.output/"coefficient-tables.json")))
     report = {"schema": 1, "disposition": "Experimental/Draft/HOLD", "evidence_class": "host_C_execution",
         "physical_execution": False, "target_cycles_measured": False, "platform": platform.platform(),
         "compiler": compiler, "command": command, "core_sha256": digest(executable), "core": rows}

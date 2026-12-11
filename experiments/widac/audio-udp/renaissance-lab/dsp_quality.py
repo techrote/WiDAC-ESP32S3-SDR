@@ -63,12 +63,25 @@ def spectrum(lib):
                 gain=np.hypot(coefficients[0],coefficients[1])/12000
                 normalized_error=np.sqrt(np.mean((actual-truth)**2))/np.sqrt(np.mean(truth**2))
                 residual=np.sqrt(np.mean((actual-fitted)**2))/np.sqrt(np.mean(fitted**2))
-                # Residual includes images/modulation, quantization and distortion.
+                # Hann-windowed residual exposes the dominant out-of-tone spur.
+                # It combines images/modulation, quantization and distortion; it
+                # is deliberately not relabelled as a pure THD measurement.
+                window=np.hanning(len(actual))
+                residual_fft=np.abs(np.fft.rfft((actual-fitted)*window[:,None],axis=0))*2/window.sum()
+                residual_fft[0]=0
+                peak_index=np.argmax(residual_fft,axis=0)
+                peak_amplitude=residual_fft[peak_index,np.arange(2)]
+                peak_frequency=np.fft.rfftfreq(len(actual),1/FS)[peak_index]
+                fundamental_amplitude=np.hypot(coefficients[0],coefficients[1])
                 rows.append({"kernel":NAMES[kind],"frequency_hz":frequency,"ratio_ppm":ppm,
                     "gain_db_left":db(gain[0]),"gain_db_right":db(gain[1]),
                     "ideal_signal_relative_rmse":float(normalized_error),
                     "ideal_signal_error_db":db(normalized_error),
                     "fitted_tone_residual_db":db(residual),"clipped_samples":clips,
+                    "dominant_residual_hz_left":float(peak_frequency[0]),
+                    "dominant_residual_hz_right":float(peak_frequency[1]),
+                    "dominant_residual_dbc_left":db(peak_amplitude[0]/fundamental_amplitude[0]),
+                    "dominant_residual_dbc_right":db(peak_amplitude[1]/fundamental_amplitude[1]),
                     "phase_quadrature_error_rad":float(np.angle(complex(coefficients[0,0],coefficients[1,0]))-
                         np.angle(complex(coefficients[1,1],-coefficients[0,1])))})
     return rows

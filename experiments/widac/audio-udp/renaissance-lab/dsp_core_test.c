@@ -30,9 +30,9 @@ static void kernel_tests(void){
         uint32_t fraction=random32();
         for(unsigned j=0;j<16;++j)for(unsigned c=0;c<2;++c){
             int16_t x=(int16_t)random32();
-            if(test<256)x=(test&(1u<<j))?32767:-32768;
-            else if(test<512)x=12345;
-            else if(test<768)x=(int16_t)(j==3?30000:0);
+            if(test<65536u)x=(test&(1u<<j))?32767:-32768;
+            else if(test<65792u)x=12345;
+            else if(test<66048u)x=(int16_t)(j==3?30000:0);
             w[j][c]=x;
         }
         for(unsigned kind=0;kind<4;++kind){
@@ -42,9 +42,9 @@ static void kernel_tests(void){
                 if(e>max_error[kind])max_error[kind]=e;
                 squared[kind]+=e*e;
                 /* Formula agreement only, independent from signal quality. */
-                assert(e<=(kind==3?24.0:kind==2?12.0:0.7));
+                assert(e<=(kind>=2?12.0:0.7));
             }
-            if(test>=256&&test<512)assert(out[0]==12345&&out[1]==12345);
+            if(test>=65536u&&test<65792u)assert(out[0]==12345&&out[1]==12345);
         }
         checks+=2;
     }
