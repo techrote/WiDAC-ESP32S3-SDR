@@ -221,6 +221,7 @@ static void benchmark(void){
 }
 
 int main(void){
+    setvbuf(stdout,NULL,_IONBF,0); /* Retain partial receipts on assertion failure. */
     kernel_tests();recovery_tests();recovery_alternative_tests();ring_tests();reader_oracle_tests();observer_tests();benchmark();
     printf("{\"test\":\"state_sizes\",\"asrc_bytes\":%zu,\"observer_bytes\":%zu,\"recovery_bytes\":%zu,\"fir_table_bytes\":6240,\"fir8_table_bytes\":2080,\"fir16_table_bytes\":4160,\"heap_allocations\":0,\"evidence_class\":\"host_build\"}\n",sizeof(widac_adaptive_asrc_t),sizeof(widac_rate_observer_t),sizeof(widac_audio_recovery_t));
     return 0;

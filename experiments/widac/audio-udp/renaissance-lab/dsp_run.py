@@ -25,6 +25,11 @@ def run(command, log):
     result = subprocess.run([str(x) for x in command], capture_output=True, text=True)
     log.write_text(result.stdout + result.stderr, encoding="utf-8")
     if result.returncode:
+        # Preserve full artifacts and expose bounded diagnostics in hosted logs.
+        # An assertion failure must identify itself even without ZIP access.
+        print("WIDAC_DSP_COMMAND_FAILURE " + json.dumps({"returncode": result.returncode,
+            "command": [str(x) for x in command], "log": str(log)}), file=sys.stderr)
+        print((result.stdout + result.stderr)[-16000:], file=sys.stderr, flush=True)
         raise RuntimeError(f"command failed ({result.returncode}): {command}; see {log}")
     return result.stdout
 
