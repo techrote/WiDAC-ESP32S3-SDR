@@ -7,6 +7,7 @@ param(
     [ValidateSet('01','AT','AU','BE','BG','BR','CA','CH','CN','CY','CZ','DE','DK','EE','ES','FI','FR','GB','GR','HK','HR','HU','IE','IN','IS','IT','JP','KR','LI','LT','LU','LV','MT','MX','NL','NO','NZ','PL','PT','RO','SE','SI','SK','TW','US')][string]$WifiCountryCode='01',
     [ValidatePattern('^[A-Z0-9-]{1,26}$')][string]$NetworkTag='LINK-24',
     [string]$ExtraSdkconfigDefaults='',
+    [ValidateSet('original','clock-v2','estimator','resampler','jitter','lifecycle','usb-demand','integrated-low','integrated-balanced','integrated-resilient')][string]$RxProfile='original',
     [switch]$RxClockV2,
     [switch]$RxClockLog
 )
@@ -32,6 +33,7 @@ $configureArgs=@(
     '-D',"WIDAC_WIFI_COUNTRY_CODE=$WifiCountryCode",
     '-D',"WIDAC_NETWORK_TAG=$NetworkTag"
 )
+$configureArgs += @('-D',"WIDAC_RX_PROFILE=$RxProfile")
 $configureArgs += @('-D',('WIDAC_RX_CLOCK_V2=' + $(if($RxClockV2){'ON'}else{'OFF'})))
 $configureArgs += @('-D',('WIDAC_RX_CLOCK_LOG=' + $(if($RxClockLog){'ON'}else{'OFF'})))
 if($Role -eq 'tx') { $configureArgs += @('-D',"WIDAC_AP_CHANNEL=$ApChannel") }

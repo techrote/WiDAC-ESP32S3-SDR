@@ -15,6 +15,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/portmacro.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 #include "lwip/inet.h"
 #include "lwip/ip4_addr.h"
 #include "lwip/sockets.h"
@@ -29,6 +30,12 @@
 #include "widac_wire.h"
 #ifdef WIDAC_RX_CLOCK_V2
 #include "widac_clock_candidate.h"
+#endif
+#if WIDAC_RX_ADAPTIVE_ASRC
+#include "widac_adaptive_clock.h"
+#endif
+#if WIDAC_RX_ADAPTIVE_JITTER
+#include "widac_adaptive_playout.h"
 #endif
 
 #ifndef WIDAC_ROLE_TX
@@ -46,13 +53,28 @@
 #define WIDAC_UDP_PORT 49000
 #define WIDAC_UDP_PERIOD_MS 5
 #define WIDAC_TX_ASRC_TARGET_FRAMES 720u
+#ifndef WIDAC_RX_PROFILE_NAME
+#define WIDAC_RX_PROFILE_NAME "original"
+#endif
+#ifndef WIDAC_RX_TARGET_FRAMES
 #ifdef WIDAC_RX_CLOCK_V2
-#define WIDAC_RX_ASRC_TARGET_FRAMES 1200u
+#define WIDAC_RX_TARGET_FRAMES 1200u
+#else
+#define WIDAC_RX_TARGET_FRAMES 960u
+#endif
+#endif
+#define WIDAC_RX_ASRC_TARGET_FRAMES WIDAC_RX_TARGET_FRAMES
+#if WIDAC_RX_ADAPTIVE_ASRC
+#define WIDAC_RX_READ_ASRC(r,a,out,n,t,u) \
+    widac_frame_ring_read_adaptive((r), &s_rx_adaptive_asrc, (out), (n), (t), (u))
+#elif defined(WIDAC_RX_CLOCK_V2)
 #define WIDAC_RX_READ_ASRC widac_frame_ring_read_asrc_v2
 #else
-#define WIDAC_RX_ASRC_TARGET_FRAMES 960u
 #define WIDAC_RX_READ_ASRC widac_frame_ring_read_asrc
 #endif
+_Static_assert(WIDAC_RX_ASRC_TARGET_FRAMES >= 480u &&
+               WIDAC_RX_ASRC_TARGET_FRAMES + 960u <= WIDAC_FRAME_RING_CAPACITY,
+               "RX target and idle reserve must fit the fixed internal-SRAM ring");
 #define WIDAC_RX_PREFILL_FRAMES (WIDAC_RX_ASRC_TARGET_FRAMES + 960u)
 #define WIDAC_TX_TASK_PRIORITY 4
 #define WIDAC_REPORT_BYTES 56u
@@ -251,14 +273,43 @@ static widac_frame_ring_t s_rx_ring;
 #if WIDAC_ROLE_TX
 static widac_asrc_t s_tx_asrc;
 #else
+#if WIDAC_RX_ADAPTIVE_ASRC
+static widac_adaptive_asrc_t s_rx_adaptive_asrc;
+#define s_rx_asrc (s_rx_adaptive_asrc.core)
+#else
 static widac_asrc_t s_rx_asrc;
 #endif
+#endif
 static widac_jitter_t s_jitter;
+#if WIDAC_RX_ADAPTIVE_JITTER
+static widac_adaptive_playout_t s_adaptive_playout;
+static _Atomic bool s_rx_transport_healthy;
+#endif
 static portMUX_TYPE s_jitter_lock = portMUX_INITIALIZER_UNLOCKED;
 #if !WIDAC_ROLE_TX
 static portMUX_TYPE s_rx_last_accepted_packet_time_lock = portMUX_INITIALIZER_UNLOCKED;
 static uint64_t s_rx_last_accepted_packet_time_us;
+#if WIDAC_RX_ADAPTIVE_ASRC
+/* All ring callers are tasks. Higher-order DSP must not disable interrupts for
+ * an entire audio block. Priority inheritance applies; no I/O or allocation is
+ * performed while held. The actual maximum hold time needs target measurement. */
+static StaticSemaphore_t s_rx_ring_mutex_storage;
+static SemaphoreHandle_t s_rx_ring_mutex;
+#define RX_RING_ENTER() do { BaseType_t taken = xSemaphoreTake(s_rx_ring_mutex, portMAX_DELAY); configASSERT(taken == pdTRUE); (void)taken; } while (0)
+#define RX_RING_EXIT() do { BaseType_t given = xSemaphoreGive(s_rx_ring_mutex); configASSERT(given == pdTRUE); (void)given; } while (0)
+#else
 static portMUX_TYPE s_rx_ring_lock = portMUX_INITIALIZER_UNLOCKED;
+#define RX_RING_ENTER() portENTER_CRITICAL(&s_rx_ring_lock)
+#define RX_RING_EXIT() portEXIT_CRITICAL(&s_rx_ring_lock)
+#endif
+#if WIDAC_RX_RATE_ESTIMATOR
+static widac_rate_observer_t s_rate_observer; /* receiver task only */
+static portMUX_TYPE s_rx_frontier_lock = portMUX_INITIALIZER_UNLOCKED;
+static uint64_t s_rx_output_frontier; /* actual microphone callback requests */
+static _Atomic uint32_t s_rx_observer_generation;
+static _Atomic int32_t s_rx_observer_ppm;
+static _Atomic bool s_rx_observer_valid;
+#endif
 #endif
 static _Atomic bool s_wifi_connected;
 static _Atomic uint32_t s_rx_reset_generation;
@@ -353,6 +404,37 @@ static _Atomic bool s_tx_stream_active;
 #endif
 static _Atomic uint32_t s_tx_gain_q16 = UINT32_C(65536);
 static _Atomic bool s_tx_muted;
+
+#if !WIDAC_ROLE_TX
+static void rx_asrc_reset(void)
+{
+#if WIDAC_RX_ADAPTIVE_ASRC
+    widac_adaptive_asrc_init(&s_rx_adaptive_asrc,
+        (widac_resampler_kind_t)WIDAC_RX_KERNEL, WIDAC_RX_RECOVERY != 0);
+#else
+    memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
+#endif
+}
+
+#if WIDAC_RX_LIFECYCLE
+/* This callback is called inside the UAC handoff lock; keep it lock-free. */
+static uint32_t rx_input_epoch(void *context)
+{
+    (void)context;
+    return atomic_load_explicit(&s_rx_reset_generation, memory_order_acquire);
+}
+#endif
+
+#if WIDAC_RX_RATE_ESTIMATOR
+static void rx_rate_invalidate(void)
+{
+    portENTER_CRITICAL(&s_rx_frontier_lock);
+    atomic_store_explicit(&s_rx_observer_valid, false, memory_order_release);
+    atomic_fetch_add_explicit(&s_rx_observer_generation, 1, memory_order_acq_rel);
+    portEXIT_CRITICAL(&s_rx_frontier_lock);
+}
+#endif
+#endif
 
 static void add_counter(_Atomic uint32_t *counter, uint32_t value)
 {
@@ -550,17 +632,26 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     const uint32_t callback_started_us = (uint32_t)esp_timer_get_time();
     const uint32_t frames = (uint32_t)(length / WIDAC_FRAME_BYTES);
     const uint32_t invalid = (uint32_t)(length % WIDAC_FRAME_BYTES);
+#if WIDAC_RX_RATE_ESTIMATOR
+    /* Counts actual UAC production demand, including explicit silence. In
+     * usb-demand mode it follows endpoint capacity, not a nominal task clock. */
+    portENTER_CRITICAL(&s_rx_frontier_lock);
+    s_rx_output_frontier += frames;
+    const int32_t callback_rate_ppm = atomic_load_explicit(&s_rx_observer_ppm, memory_order_relaxed);
+    const bool callback_rate_valid = atomic_load_explicit(&s_rx_observer_valid, memory_order_relaxed);
+    portEXIT_CRITICAL(&s_rx_frontier_lock);
+#endif
     const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
     const uint32_t previous_ms = atomic_exchange_explicit(&s_last_rx_capture_ms, now_ms,
                                                            memory_order_acq_rel);
     if (previous_ms != 0 && now_ms - previous_ms > 100u) {
         /* Capture inactivity is not a network/session reset: keep the rolling fresh prefill. */
-        portENTER_CRITICAL(&s_rx_ring_lock);
-        memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
-        portEXIT_CRITICAL(&s_rx_ring_lock);
+        RX_RING_ENTER();
+        rx_asrc_reset();
+        RX_RING_EXIT();
         atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
     }
-    portENTER_CRITICAL(&s_rx_ring_lock);
+    RX_RING_ENTER();
     const uint32_t generation = atomic_load_explicit(&s_rx_reset_generation, memory_order_acquire);
     if (generation != atomic_load_explicit(&s_rx_asrc_generation, memory_order_relaxed)) {
         const uint32_t available_frames = widac_frame_ring_used(&s_rx_ring);
@@ -570,9 +661,9 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
         widac_frame_ring_discard_queued(&s_rx_ring);
 #endif
         const uint32_t remaining_frames = widac_frame_ring_used(&s_rx_ring);
-        memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
+        rx_asrc_reset();
         atomic_store_explicit(&s_rx_asrc_generation, generation, memory_order_release);
-        portEXIT_CRITICAL(&s_rx_ring_lock);
+        RX_RING_EXIT();
         atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
         memset(buffer, 0, length);
         *bytes_read = length;
@@ -583,7 +674,7 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
         return ESP_OK;
     }
     if (!atomic_load_explicit(&s_rx_stream_active, memory_order_relaxed)) {
-        portEXIT_CRITICAL(&s_rx_ring_lock);
+        RX_RING_EXIT();
         memset(buffer, 0, length);
         *bytes_read = length;
         return ESP_OK;
@@ -610,13 +701,26 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
         const uint32_t after_trim_frames = widac_frame_ring_used(&s_rx_ring);
         stream_prefill_trimmed_frames = before_trim_frames - after_trim_frames;
         stream_generation_changed = true;
-        memset(&s_rx_asrc, 0, sizeof(s_rx_asrc));
+        rx_asrc_reset();
         atomic_store_explicit(&s_asrc_correction_ppm, 0, memory_order_relaxed);
         atomic_store_explicit(&s_rx_asrc_stream_generation, stream_generation, memory_order_release);
     }
     available_frames = widac_frame_ring_used(&s_rx_ring);
     const bool waiting_for_asrc_prefill = !s_rx_asrc.primed &&
         available_frames < WIDAC_RX_ASRC_TARGET_FRAMES;
+#if WIDAC_RX_ADAPTIVE_ASRC
+    int32_t rate_ppm = 0;
+    bool rate_valid = false;
+    bool disturbed = false;
+#if WIDAC_RX_RATE_ESTIMATOR
+    rate_valid = callback_rate_valid;
+    rate_ppm = callback_rate_ppm;
+#endif
+#if WIDAC_RX_ADAPTIVE_JITTER
+    disturbed = !atomic_load_explicit(&s_rx_transport_healthy, memory_order_acquire);
+#endif
+    widac_adaptive_asrc_set_rate(&s_rx_adaptive_asrc, rate_ppm, rate_valid, disturbed);
+#endif
     const uint32_t delivered = WIDAC_RX_READ_ASRC(&s_rx_ring, &s_rx_asrc,
         (int16_t *)buffer, frames, WIDAC_RX_ASRC_TARGET_FRAMES, &underflow);
     remaining_frames = widac_frame_ring_used(&s_rx_ring);
@@ -637,7 +741,7 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
         atomic_store_explicit(&s_rx_stream_start_correction_ppm, s_rx_asrc.correction_ppm,
                               memory_order_relaxed);
     }
-    portEXIT_CRITICAL(&s_rx_ring_lock);
+    RX_RING_EXIT();
     record_rx_ring_level(remaining_frames);
     atomic_store_explicit(&s_asrc_correction_ppm, s_rx_asrc.correction_ppm, memory_order_relaxed);
     if (underflow != 0) {
@@ -692,15 +796,18 @@ static void set_stream_state(uac_stream_direction_t direction, bool active, void
     }
 #else
     if (direction == UAC_STREAM_CAPTURE) {
-        portENTER_CRITICAL(&s_rx_ring_lock);
+        RX_RING_ENTER();
         const bool previous = atomic_load_explicit(&s_rx_stream_active, memory_order_relaxed);
         if (previous != active) {
+#if WIDAC_RX_RATE_ESTIMATOR
+            rx_rate_invalidate();
+#endif
             atomic_store_explicit(&s_rx_stream_active, active, memory_order_release);
             if (active) {
                 atomic_fetch_add_explicit(&s_rx_stream_generation, 1, memory_order_acq_rel);
             }
         }
-        portEXIT_CRITICAL(&s_rx_ring_lock);
+        RX_RING_EXIT();
     }
 #endif
 }
@@ -711,7 +818,29 @@ static void wifi_event(void *context, esp_event_base_t base, int32_t id, void *d
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         add_counter(&s_wifi_leave_events, 1);
         atomic_store_explicit(&s_wifi_connected, false, memory_order_release);
+#if WIDAC_RX_LIFECYCLE && !WIDAC_ROLE_TX
+        /* Session invalidation and queue discard share the pop's owning lock.
+         * Keep lifetime diagnostics; an old queued packet cannot acquire the
+         * new ring epoch after disconnect. */
+        portENTER_CRITICAL(&s_jitter_lock);
+#if WIDAC_RX_ADAPTIVE_JITTER
+        widac_adaptive_playout_reset(&s_adaptive_playout, &s_jitter,
+            (uint64_t)esp_timer_get_time());
+        atomic_store_explicit(&s_rx_transport_healthy, false, memory_order_release);
+#else
+        for (unsigned i = 0; i < WIDAC_JITTER_SLOTS; ++i) s_jitter.slots[i].valid = false;
+        s_jitter.queued = 0;
+        s_jitter.primed = false;
+        s_jitter.have_session = false;
+#endif
         atomic_fetch_add_explicit(&s_rx_reset_generation, 1, memory_order_acq_rel);
+        portEXIT_CRITICAL(&s_jitter_lock);
+#else
+        atomic_fetch_add_explicit(&s_rx_reset_generation, 1, memory_order_acq_rel);
+#endif
+#if WIDAC_RX_RATE_ESTIMATOR
+        rx_rate_invalidate();
+#endif
         ESP_LOGW(TAG, "Wi-Fi station disconnected; reconnecting");
         (void)esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
@@ -1089,8 +1218,20 @@ static void receiver_task(void *context)
             continue;
         }
         portENTER_CRITICAL(&s_jitter_lock);
-        const bool new_session = s_jitter.have_session && s_jitter.session_id != packet.session_id;
+        const bool had_session = s_jitter.have_session;
+        const uint32_t previous_session = s_jitter.session_id;
+#if WIDAC_RX_ADAPTIVE_JITTER
+        const bool accepted = widac_adaptive_playout_push(&s_adaptive_playout,
+            &s_jitter, &packet, received_at_us64);
+        atomic_store_explicit(&s_rx_transport_healthy,
+            widac_adaptive_playout_healthy(&s_adaptive_playout), memory_order_release);
+#else
         const bool accepted = widac_jitter_push(&s_jitter, &packet);
+#endif
+        /* The opt-in retired-session guard can reject an incoming session.
+         * Only a real accepted window transition may invalidate the ring. */
+        const bool new_session = accepted && had_session &&
+            s_jitter.session_id != previous_session;
         record_rx_jitter_level(s_jitter.queued);
 #ifdef WIDAC_RX_CLOCK_V2
         /* Publish the session epoch in the same jitter critical section as
@@ -1103,6 +1244,33 @@ static void receiver_task(void *context)
 #ifndef WIDAC_RX_CLOCK_V2
         if (new_session) {
             atomic_fetch_add_explicit(&s_rx_reset_generation, 1, memory_order_acq_rel);
+        }
+#endif
+#if WIDAC_RX_RATE_ESTIMATOR
+        if (new_session) rx_rate_invalidate();
+        if (accepted) {
+            uint64_t output_frontier;
+            portENTER_CRITICAL(&s_rx_frontier_lock);
+            output_frontier = s_rx_output_frontier;
+            portEXIT_CRITICAL(&s_rx_frontier_lock);
+            const uint32_t observer_generation = atomic_load_explicit(
+                &s_rx_observer_generation, memory_order_acquire);
+            const bool eligible = atomic_load_explicit(&s_rx_stream_active,
+                memory_order_acquire);
+            (void)widac_rate_observer_update(&s_rate_observer,
+                packet.first_frame + packet.frames, packet.sender_time_us,
+                received_at_us64, output_frontier, observer_generation, eligible);
+            /* Regression is outside both ring and jitter locks. A lifecycle
+             * transition while fitting must not publish the old estimate. */
+            portENTER_CRITICAL(&s_rx_frontier_lock);
+            if (observer_generation == atomic_load_explicit(
+                    &s_rx_observer_generation, memory_order_acquire)) {
+                atomic_store_explicit(&s_rx_observer_ppm,
+                    s_rate_observer.estimate_ppm, memory_order_relaxed);
+                atomic_store_explicit(&s_rx_observer_valid,
+                    s_rate_observer.valid && eligible, memory_order_release);
+            }
+            portEXIT_CRITICAL(&s_rx_frontier_lock);
         }
 #endif
         if (accepted) {
@@ -1138,14 +1306,22 @@ static void playout_task(void *context)
 #ifdef WIDAC_RX_CLOCK_V2
         /* Keep ring and jitter locks disjoint. The ring snapshot is conservative
          * for catch-up because only this task produces ring frames. */
-        portENTER_CRITICAL(&s_rx_ring_lock);
+        RX_RING_ENTER();
         const uint32_t generation = atomic_load_explicit(&s_rx_reset_generation, memory_order_acquire);
         widac_clock_ring_epoch(&s_rx_ring, &s_rx_ring_epoch, generation);
         const uint32_t used = widac_frame_ring_used(&s_rx_ring);
-        portEXIT_CRITICAL(&s_rx_ring_lock);
+        RX_RING_EXIT();
         portENTER_CRITICAL(&s_jitter_lock);
+#if WIDAC_RX_ADAPTIVE_JITTER
+        const unsigned budget = widac_adaptive_playout_budget(&s_adaptive_playout,
+            &s_jitter, used, WIDAC_RX_ASRC_TARGET_FRAMES,
+            (uint64_t)esp_timer_get_time());
+        atomic_store_explicit(&s_rx_transport_healthy,
+            widac_adaptive_playout_healthy(&s_adaptive_playout), memory_order_release);
+#else
         const unsigned budget = widac_clock_playout_budget(s_jitter.primed,
             s_jitter.queued, used, WIDAC_RX_ASRC_TARGET_FRAMES);
+#endif
         portEXIT_CRITICAL(&s_jitter_lock);
         if (budget == 0) add_counter(&s_rx_clock_hold_budgets, 1);
         if (budget == 2) add_counter(&s_rx_clock_extra_budgets, 1);
@@ -1154,16 +1330,21 @@ static void playout_task(void *context)
             portENTER_CRITICAL(&s_jitter_lock);
             const uint32_t packet_generation = atomic_load_explicit(
                 &s_rx_reset_generation, memory_order_acquire);
+#if WIDAC_RX_ADAPTIVE_JITTER
+            const bool ready = widac_adaptive_playout_pop(&s_adaptive_playout,
+                &s_jitter, pcm, &info, (uint64_t)esp_timer_get_time());
+#else
             const bool ready = widac_jitter_pop(&s_jitter, pcm, &info);
+#endif
             record_rx_jitter_level(s_jitter.queued);
             portEXIT_CRITICAL(&s_jitter_lock);
             if (!ready) break;
             memcpy(samples, pcm, sizeof(samples));
-            portENTER_CRITICAL(&s_rx_ring_lock);
+            RX_RING_ENTER();
             const uint32_t current_generation = atomic_load_explicit(
                 &s_rx_reset_generation, memory_order_acquire);
             if (packet_generation != current_generation) {
-                portEXIT_CRITICAL(&s_rx_ring_lock);
+                RX_RING_EXIT();
                 add_counter(&s_stats.rx_ring_dropped, WIDAC_PACKET_FRAMES);
                 add_counter(&s_rx_clock_stale_frames, WIDAC_PACKET_FRAMES);
                 break;
@@ -1178,7 +1359,7 @@ static void playout_task(void *context)
                 widac_frame_ring_keep_latest(&s_rx_ring, WIDAC_RX_PREFILL_FRAMES);
             }
             record_rx_ring_level(widac_frame_ring_used(&s_rx_ring));
-            portEXIT_CRITICAL(&s_rx_ring_lock);
+            RX_RING_EXIT();
             if (accepted < WIDAC_PACKET_FRAMES) {
                 add_counter(&s_stats.rx_ring_dropped, WIDAC_PACKET_FRAMES - accepted);
             }
@@ -1188,10 +1369,10 @@ static void playout_task(void *context)
 #else
         uint32_t generation = atomic_load_explicit(&s_rx_reset_generation, memory_order_acquire);
         if (generation != observed_generation) {
-            portENTER_CRITICAL(&s_rx_ring_lock);
+            RX_RING_ENTER();
             widac_frame_ring_discard_produced(&s_rx_ring);
             record_rx_ring_level(widac_frame_ring_used(&s_rx_ring));
-            portEXIT_CRITICAL(&s_rx_ring_lock);
+            RX_RING_EXIT();
             observed_generation = generation;
         }
         bool ready;
@@ -1213,14 +1394,14 @@ static void playout_task(void *context)
         const uint32_t now_ms = (uint32_t)((uint64_t)esp_timer_get_time() / 1000u);
         const bool capture_current = last_capture != 0 && now_ms - last_capture <= 100u;
         memcpy(samples, pcm, sizeof(samples));
-        portENTER_CRITICAL(&s_rx_ring_lock);
+        RX_RING_ENTER();
         uint32_t accepted = widac_frame_ring_write(&s_rx_ring, samples, WIDAC_PACKET_FRAMES);
         if (!stream_active || !capture_current) {
             /* Keep two capture blocks beyond the ASRC target for USB start margin. */
             widac_frame_ring_keep_latest(&s_rx_ring, WIDAC_RX_PREFILL_FRAMES);
         }
         record_rx_ring_level(widac_frame_ring_used(&s_rx_ring));
-        portEXIT_CRITICAL(&s_rx_ring_lock);
+        RX_RING_EXIT();
         if (accepted < WIDAC_PACKET_FRAMES) {
             add_counter(&s_stats.rx_ring_dropped, WIDAC_PACKET_FRAMES - accepted);
         }
@@ -1386,11 +1567,11 @@ static widac_audio_diagnostics_report_t make_audio_diagnostics_report(void)
         &s_rx_last_underflow_missing_frames, memory_order_relaxed));
     report.last_underflow_reason = clamp_u16(atomic_load_explicit(
         &s_rx_last_underflow_reason, memory_order_relaxed));
-    portENTER_CRITICAL(&s_rx_ring_lock);
+    RX_RING_ENTER();
     report.ring_current_frames = clamp_u16(widac_frame_ring_used(&s_rx_ring));
     if (atomic_load_explicit(&s_rx_stream_active, memory_order_relaxed)) report.flags |= 1u;
     if (s_rx_asrc.primed) report.flags |= 2u;
-    portEXIT_CRITICAL(&s_rx_ring_lock);
+    RX_RING_EXIT();
     uint32_t ring_min = atomic_load_explicit(&s_rx_ring_min_frames, memory_order_relaxed);
     report.ring_min_frames = clamp_u16(ring_min == UINT32_MAX ? 0 : ring_min);
     report.ring_max_frames = clamp_u16(atomic_load_explicit(&s_rx_ring_max_frames,
@@ -1453,7 +1634,7 @@ static widac_audio_startup_diagnostics_report_t make_audio_startup_diagnostics_r
         &s_rx_session_reset_silence_last_uptime_ms, memory_order_relaxed);
     report.target_frames = (uint16_t)WIDAC_RX_ASRC_TARGET_FRAMES;
     report.callback_frames = (uint16_t)(48u * CONFIG_UAC_MIC_INTERVAL_MS);
-    portENTER_CRITICAL(&s_rx_ring_lock);
+    RX_RING_ENTER();
     report.stream_prefill_trimmed_frames = atomic_load_explicit(
         &s_rx_stream_prefill_trimmed_frames, memory_order_relaxed);
     report.stream_start_available_frames = clamp_u16(atomic_load_explicit(
@@ -1467,7 +1648,7 @@ static widac_audio_startup_diagnostics_report_t make_audio_startup_diagnostics_r
     report.flags |= (uint16_t)((stream_generation & UINT32_C(0x3FFF)) << 2);
     if (atomic_load_explicit(&s_rx_stream_active, memory_order_relaxed)) report.flags |= 1u;
     if (s_rx_asrc.primed) report.flags |= 2u;
-    portEXIT_CRITICAL(&s_rx_ring_lock);
+    RX_RING_EXIT();
 #endif
     return report;
 }
@@ -1637,11 +1818,30 @@ void app_main(void)
     widac_frame_ring_init(&s_tx_ring);
     widac_frame_ring_init(&s_rx_ring);
     widac_jitter_init(&s_jitter);
+#if !WIDAC_ROLE_TX
+#if WIDAC_RX_ADAPTIVE_ASRC
+    s_rx_ring_mutex = xSemaphoreCreateMutexStatic(&s_rx_ring_mutex_storage);
+    ESP_ERROR_CHECK(s_rx_ring_mutex != NULL ? ESP_OK : ESP_ERR_NO_MEM);
+#endif
+    rx_asrc_reset();
+#if WIDAC_RX_RATE_ESTIMATOR
+    widac_rate_observer_init(&s_rate_observer);
+#endif
+#if WIDAC_RX_ADAPTIVE_JITTER
+    const widac_adaptive_playout_config_t playout_config =
+        widac_adaptive_playout_defaults(true, WIDAC_RX_JITTER_RESERVE_MS);
+    ESP_ERROR_CHECK(widac_adaptive_playout_init(&s_adaptive_playout,
+        &playout_config) ? ESP_OK : ESP_ERR_INVALID_ARG);
+#endif
+#endif
     start_wifi();
 
     uac_device_config_t config = {
         .output_cb = playback_cb,
         .input_cb = capture_cb,
+#if WIDAC_RX_LIFECYCLE && !WIDAC_ROLE_TX
+        .input_epoch_cb = rx_input_epoch,
+#endif
         .set_mute_cb = set_mute,
         .set_volume_cb = set_volume,
         .stream_state_cb = set_stream_state,
@@ -1672,6 +1872,10 @@ void app_main(void)
 #if WIDAC_ROLE_TX
     ESP_LOGI(TAG,"WiDAC TX: UAC2 playback to 48 kHz stereo PCM16 over local UDP; 240-frame packets");
 #else
+    ESP_LOGI(TAG,"RX profile=%s asrc=%d estimator=%d kernel=%d jitter=%d lifecycle=%d usb-demand=%d",
+             WIDAC_RX_PROFILE_NAME, WIDAC_RX_ADAPTIVE_ASRC,
+             WIDAC_RX_RATE_ESTIMATOR, WIDAC_RX_KERNEL, WIDAC_RX_ADAPTIVE_JITTER,
+             WIDAC_RX_LIFECYCLE, WIDAC_RX_USB_DEMAND);
     ESP_LOGI(TAG,"WiDAC RX: local UDP jitter buffer/ASRC to UAC2 capture; target ring %u frames",
              (unsigned)WIDAC_RX_ASRC_TARGET_FRAMES);
 #ifdef WIDAC_RX_CLOCK_V2
