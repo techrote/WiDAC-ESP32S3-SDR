@@ -37,6 +37,7 @@ non-adaptive rows. Ring targets are pre-read occupancies, not total latency.
 | estimator | 1200 | Same as linear-v3 | original stable observer, original phase gains | Fixed packet path; original UAC |
 | estimator-q16 | 1200 | Same as linear-v3 | stable window with fractional observer smoothing | Otherwise estimator |
 | estimator-tracking | 1200 | Same as linear-v3 | shorter tracking observer window | Otherwise estimator |
+| estimator-phase | 1200 | Same as linear-v3 | tracking plus callback-phase observation | Otherwise estimator-tracking |
 | observer-servo | 1200 | Same as linear-v3 | original stable observer, gentle phase servo while valid | Otherwise estimator |
 | resampler | 1200 | Adaptive reader / cubic | off | Compare with linear-v3 for kernel effect |
 | resampler-fir8 | 1200 | Adaptive reader / eight-tap fractional FIR | off | Same controller and USB as resampler |
@@ -53,6 +54,12 @@ non-adaptive rows. Ring targets are pre-read occupancies, not total latency.
 The estimator profiles need the new observer implementation, including the
 explicit profile initializer. The phase-servo flag is restored after every
 ASRC reset; observer mode is retained across its generation resets.
+estimator-phase adds a coherent timestamp to the actual callback demand frontier.
+The observer projects only a bounded clock coordinate between callbacks; projected
+frames are never reported as delivered PCM. Source/USB generation changes invalidate
+the timestamp. This tests a proposed remedy for staircase aliasing in the short
+tracking observer, whose failed coarse-frontier accuracy result is retained.
+
 Comparing resampler directly to clock-v2 changes the controller as well as the
 kernel. linear-v3 provides the necessary causal control.
 

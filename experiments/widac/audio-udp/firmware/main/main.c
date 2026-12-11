@@ -352,6 +352,9 @@ static void rx_ring_exit_measured(void)
 static widac_rate_observer_t s_rate_observer; /* receiver task only */
 static portMUX_TYPE s_rx_frontier_lock = portMUX_INITIALIZER_UNLOCKED;
 static uint64_t s_rx_output_frontier; /* actual microphone callback requests */
+#if WIDAC_RX_OBSERVER_PHASE
+static uint64_t s_rx_output_event_us; /* same-demand frontier timestamp, not delivery */
+#endif
 static _Atomic uint32_t s_rx_observer_generation;
 static _Atomic int32_t s_rx_observer_ppm;
 static _Atomic bool s_rx_observer_valid;
@@ -480,6 +483,9 @@ static void rx_rate_invalidate(void)
     portENTER_CRITICAL(&s_rx_frontier_lock);
     atomic_store_explicit(&s_rx_observer_valid, false, memory_order_release);
     atomic_fetch_add_explicit(&s_rx_observer_generation, 1, memory_order_acq_rel);
+#if WIDAC_RX_OBSERVER_PHASE
+    s_rx_output_event_us = 0;
+#endif
     portEXIT_CRITICAL(&s_rx_frontier_lock);
 }
 #endif
@@ -681,7 +687,12 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
     zero_capture(buffer, length, bytes_read);
     return ESP_OK;
 #else
+#if WIDAC_RX_OBSERVER_PHASE
+    const uint64_t callback_event_us = (uint64_t)esp_timer_get_time();
+    const uint32_t callback_started_us = (uint32_t)callback_event_us;
+#else
     const uint32_t callback_started_us = (uint32_t)esp_timer_get_time();
+#endif
 #if WIDAC_RX_RUNTIME_METRICS
     atomic_store_explicit(&s_rx_capture_task, (uintptr_t)xTaskGetCurrentTaskHandle(), memory_order_relaxed);
 #endif
@@ -692,6 +703,9 @@ static esp_err_t capture_cb(uint8_t *buffer, size_t length, size_t *bytes_read, 
      * usb-demand mode it follows endpoint capacity, not a nominal task clock. */
     portENTER_CRITICAL(&s_rx_frontier_lock);
     s_rx_output_frontier += frames;
+#if WIDAC_RX_OBSERVER_PHASE
+    s_rx_output_event_us = callback_event_us;
+#endif
     const int32_t callback_rate_ppm = atomic_load_explicit(&s_rx_observer_ppm, memory_order_relaxed);
     const bool callback_rate_valid = atomic_load_explicit(&s_rx_observer_valid, memory_order_relaxed);
     const uint32_t callback_rate_generation = atomic_load_explicit(&s_rx_observer_generation, memory_order_relaxed);
@@ -1309,14 +1323,24 @@ static void receiver_task(void *context)
             uint64_t output_frontier;
             portENTER_CRITICAL(&s_rx_frontier_lock);
             output_frontier = s_rx_output_frontier;
+#if WIDAC_RX_OBSERVER_PHASE
+            const uint64_t output_event_us = s_rx_output_event_us;
+#endif
             const uint32_t observer_generation = atomic_load_explicit(
                 &s_rx_observer_generation, memory_order_relaxed);
             portEXIT_CRITICAL(&s_rx_frontier_lock);
             const bool eligible = atomic_load_explicit(&s_rx_stream_active,
                 memory_order_acquire);
+#if WIDAC_RX_OBSERVER_PHASE
+            (void)widac_rate_observer_update_phase(&s_rate_observer,
+                packet.first_frame + packet.frames, packet.sender_time_us,
+                received_at_us64, output_frontier, output_event_us,
+                observer_generation, eligible && output_event_us != 0);
+#else
             (void)widac_rate_observer_update(&s_rate_observer,
                 packet.first_frame + packet.frames, packet.sender_time_us,
                 received_at_us64, output_frontier, observer_generation, eligible);
+#endif
             /* Regression is outside both ring and jitter locks. A lifecycle
              * transition while fitting must not publish the old estimate. */
             portENTER_CRITICAL(&s_rx_frontier_lock);
