@@ -84,7 +84,7 @@ def main():
         flags += ["-DWIDAC_INTEGRATION_MIC_RECOVERY=1"]
     if v2_control:
         flags += ["-DWIDAC_INTEGRATION_V2_CONTROL=1"]
-    flags += ["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if args.sanitize else ["-O3"]
+    flags += ["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"] if args.sanitize else ["-O3"]
     trace_root = args.output.with_suffix("").with_name(args.output.stem + "-traces")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     receipt = {
