@@ -138,6 +138,20 @@ static int ppm(const simulation *s,unsigned domain,uint64_t t){
     if(domain==2)return (int)(100*sin(6.283185307179586*(double)t/(73000.0*NS_MS)+0.8));
     return 0;
 }
+/* Local device timestamp clocks follow the same oscillator model as their
+ * scheduled tasks. Integrate the sinusoidal ppm profile analytically rather
+ * than multiplying current ppm by the entire elapsed lifetime. */
+static uint64_t clock_us(const simulation *s,unsigned domain,uint64_t t){
+    double seconds=(double)t/(1000.0*NS_MS),offset;
+    if(s->scenario==4&&domain==1){
+        double omega=6.283185307179586/120.0;
+        offset=600.0/omega*(1.0-cos(omega*seconds));
+    }else if(s->scenario==4&&domain==2){
+        double omega=6.283185307179586/73.0;
+        offset=100.0/omega*(cos(0.8)-cos(omega*seconds+0.8));
+    }else offset=clock_ppm[s->scenario][domain]*seconds;
+    return (uint64_t)(seconds*1000000.0+offset);
+}
 static unsigned hist_bucket(uint64_t ns){
     uint64_t x=ns/NS_MS;return x>=HIST?HIST-1u:(unsigned)x;
 }
@@ -251,12 +265,12 @@ static void source_service(simulation *s,uint64_t t){
 static void produce_packet(simulation *s,uint64_t t){
     s->times[2]+=period(5*NS_MS,ppm(s,1,t));
     if(s->scenario==8&&!s->source_restarted&&t>=20u*1000u*NS_MS){
-        s->source_restarted=true;++s->session;s->seq=0;s->source_first_frame=0;s->source_stamp=0;
+        s->source_restarted=true;++s->session;s->seq=0;s->source_first_frame=0;s->source_stamp=clock_us(s,1,t);
         s->m.tx_discard+=widac_frame_ring_used(&s->tx);
         widac_frame_ring_keep_latest(&s->tx,0);memset(&s->tx_asrc,0,sizeof(s->tx_asrc));
         s->m.src_fifo_discard+=source_used(s);s->source_read=s->source_write;
     }
-    packet p={.generated=t,.stamp=s->source_stamp,.frame=s->source_first_frame,
+    packet p={.generated=t,.stamp=clock_us(s,1,t)-s->source_stamp,.frame=s->source_first_frame,
         .sequence=s->seq,.session=s->session};
     uint32_t before=atomic_load(&s->tx.read_frame),uf=0;bool primed=s->tx_asrc.primed;
     widac_frame_ring_read_asrc(&s->tx,&s->tx_asrc,p.pcm,PACKET,720u,&uf);
@@ -278,14 +292,14 @@ static void produce_packet(simulation *s,uint64_t t){
             p.due+=3*NS_MS;heap_push(s,&p);++s->m.network_duplicates;
         }
     }
-    ++s->m.tx_packets;++s->seq;s->source_first_frame+=PACKET;s->source_stamp+=5000u;
+    ++s->m.tx_packets;++s->seq;s->source_first_frame+=PACKET;
 }
 static void receive_packet(simulation *s,uint64_t t){
     packet p=heap_pop(s);
     bool had=s->jitter.have_session;uint32_t old=s->jitter.session_id;
     widac_packet_view_t view={.session_id=p.session,.sequence=p.sequence,.first_frame=p.frame,
         .sender_time_us=p.stamp,.frames=PACKET,.pcm=(uint8_t *)p.pcm,.pcm_bytes=PACKET*4u};
-    bool accepted=s->p->jitter==2?widac_adaptive_playout_push(&s->playout,&s->jitter,&view,t/NS_US):
+    bool accepted=s->p->jitter==2?widac_adaptive_playout_push(&s->playout,&s->jitter,&view,clock_us(s,2,t)):
         widac_jitter_push(&s->jitter,&view);
     if(!accepted){++s->m.rx_rejected;return;}
     ++s->m.rx_accepted;s->queue_stamp[p.sequence%16u]=p.generated;s->queue_arrival[p.sequence%16u]=t;
@@ -294,7 +308,7 @@ static void receive_packet(simulation *s,uint64_t t){
         widac_mic_service_transition(&s->mic,s->active,s->generation,true);
     }
     if(s->p->observer)
-        widac_rate_observer_update(&s->observer,p.frame+PACKET,p.stamp,t/NS_US,
+        widac_rate_observer_update(&s->observer,p.frame+PACKET,p.stamp,clock_us(s,2,t),
             s->output_frontier,s->observer_generation,s->active);
 }
 static void playout(simulation *s,uint64_t t){
@@ -302,11 +316,11 @@ static void playout(simulation *s,uint64_t t){
     unsigned used=widac_frame_ring_used(&s->rx);
     unsigned budget=s->p->jitter==0?1u:s->p->jitter==1?
         widac_clock_playout_budget(s->jitter.primed,s->jitter.queued,used,s->p->target):
-        widac_adaptive_playout_budget(&s->playout,&s->jitter,used,s->p->target,t/NS_US);
+        widac_adaptive_playout_budget(&s->playout,&s->jitter,used,s->p->target,clock_us(s,2,t));
     int16_t pcm[PACKET*2u];widac_playout_info_t info;
     for(unsigned k=0;k<budget;++k){
         bool ready=s->p->jitter==2?
-            widac_adaptive_playout_pop(&s->playout,&s->jitter,(uint8_t *)pcm,&info,t/NS_US):
+            widac_adaptive_playout_pop(&s->playout,&s->jitter,(uint8_t *)pcm,&info,clock_us(s,2,t)):
             widac_jitter_pop(&s->jitter,(uint8_t *)pcm,&info);
         if(!ready)break;
         uint64_t stamp=0;
