@@ -114,6 +114,53 @@ static void observer_tests(void){
     assert(a.core.integral_ppm_q16==400*65536&&a.core.correction_ppm==400);
     printf("{\"test\":\"observer_wrap_lifecycle_reorder_stale_and_bumpless\",\"status\":\"PASS\"}\n");
 }
+
+static int16_t source_sample(int64_t index,unsigned c){
+    if(index<0)index=0;
+    uint64_t v=(uint64_t)index;
+    uint32_t h=(uint32_t)(v*UINT64_C(747796405)+UINT64_C(2891336453)+c*UINT64_C(13371337));
+    h^=h>>16;h*=UINT32_C(2246822519);h^=h>>13;
+    return (int16_t)((int32_t)(h&65535u)-32768);
+}
+static void reader_oracle_tests(void){
+    for(unsigned kind=0;kind<3;++kind){
+        widac_frame_ring_t r;widac_frame_ring_init(&r);
+        atomic_store(&r.read_frame,UINT32_MAX-777u);atomic_store(&r.write_frame,UINT32_MAX-777u);
+        widac_adaptive_asrc_t a;widac_adaptive_asrc_init(&a,(widac_resampler_kind_t)kind,false);
+        uint64_t produced=0,read_coordinate=0,checks=0;double max_error=0;
+        int16_t input[960],output[960];
+        for(unsigned block=0;block<500;++block){
+            for(unsigned i=0;i<480;++i)for(unsigned c=0;c<2;++c)input[2*i+c]=source_sample((int64_t)(produced+i),c);
+            assert(widac_frame_ring_write(&r,input,480)==480);produced+=480;
+            uint64_t phase=a.core.primed?(a.core.phase_q16<<16)|a.core.phase_sub_q16:0;
+            uint32_t rd=atomic_load(&r.read_frame),uf=0;
+            widac_adaptive_asrc_set_rate(&a,900,block>=100,false);
+            uint32_t valid=widac_frame_ring_read_adaptive(&r,&a,output,480,1200,&uf);
+            if(valid){
+                assert(valid==480&&uf==0);
+                uint64_t step=(uint64_t)(INT64_C(4294967296)+INT64_C(4294967296)*a.core.correction_ppm/1000000);
+                for(unsigned i=0;i<480;++i){
+                    uint64_t position=read_coordinate+(phase>>32);int16_t window[8][2];
+                    for(unsigned j=0;j<8;++j)for(unsigned c=0;c<2;++c)
+                        window[j][c]=source_sample((int64_t)position+(int)j-3,c);
+                    for(unsigned c=0;c<2;++c){
+                        double expected=reference(window,c,(uint32_t)phase/4294967296.0,kind);
+                        double error=fabs(output[2*i+c]-expected);if(error>max_error)max_error=error;
+                        assert(error<=(kind==2?12.0:0.7));++checks;
+                    }
+                    phase+=step;
+                }
+                uint32_t actual_consumed=(uint32_t)(atomic_load(&r.read_frame)-rd);
+                assert(actual_consumed==(uint32_t)(phase>>32));
+                assert(((a.core.phase_q16<<16)|a.core.phase_sub_q16)==(phase&UINT64_C(0xffffffff)));
+                read_coordinate+=actual_consumed;
+            }else assert(uf==480);
+        }
+        printf("{\"test\":\"all_sample_reader_oracle\",\"kernel\":\"%s\",\"sample_checks\":%" PRIu64 ",\"max_lsb\":%.9f,\"status\":\"PASS\"}\n",
+            widac_resampler_name((widac_resampler_kind_t)kind),checks,max_error);
+    }
+}
+
 static double seconds(void){struct timespec t;timespec_get(&t,TIME_UTC);return t.tv_sec+t.tv_nsec*1e-9;}
 static void benchmark(void){
     int16_t w[8][2],out[2];volatile int64_t checksum=0;
@@ -125,7 +172,7 @@ static void benchmark(void){
     }
 }
 int main(void){
-    kernel_tests();recovery_tests();ring_tests();observer_tests();benchmark();
+    kernel_tests();recovery_tests();ring_tests();reader_oracle_tests();observer_tests();benchmark();
     printf("{\"test\":\"state_sizes\",\"asrc_bytes\":%zu,\"observer_bytes\":%zu,\"recovery_bytes\":%zu,\"fir_table_bytes\":2080,\"heap_allocations\":0,\"evidence_class\":\"host_build\"}\n",sizeof(widac_adaptive_asrc_t),sizeof(widac_rate_observer_t),sizeof(widac_audio_recovery_t));
     return 0;
 }
