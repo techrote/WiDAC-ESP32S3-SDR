@@ -172,6 +172,7 @@ macro_fields = {
     "kernel": "WIDAC_RX_KERNEL",
     "recovery": "WIDAC_RX_RECOVERY",
     "adaptive_jitter": "WIDAC_RX_ADAPTIVE_JITTER",
+    "jitter_reserve_guard": "WIDAC_RX_JITTER_RESERVE_GUARD",
     "lifecycle": "WIDAC_RX_LIFECYCLE",
     "usb_demand": "WIDAC_RX_USB_DEMAND",
     "usb_centered": "WIDAC_RX_USB_CENTERED",

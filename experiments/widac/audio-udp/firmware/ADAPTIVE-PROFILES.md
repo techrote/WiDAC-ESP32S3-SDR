@@ -216,3 +216,35 @@ observations. Reverse activation currently clears prebuffer and records resultin
 startup zeros. Full-duplex airtime, contention, USB coexistence and continuity
 remain separate physical qualification requirements. A successful pair of
 target builds or independent one-way runs is not full-duplex acceptance.
+
+## Centered guarded candidates for matched physical comparison
+
+The later balanced-centered and resilient-centered profiles preserve the
+earlier integrated-* profiles as independently buildable negative controls.
+They implement the exact coupled-model configurations agreed with transport:
+cubic kernel 1, original STABLE observer profile 0, normal adaptive PI
+(phase-servo off), adaptive packet reserve with reserve_guard true, microphone
+epoch fencing, demand gating and centered refill. Neither packet concealment
+nor ring concealment is enabled; compact allocation remains off unless
+independently requested.
+
+| Candidate | Ring target | Queue minimum / maximum | Distinguishing behavior |
+|---|---:|---|---|
+| balanced-centered | 1200 frames | 10 / 40 ms | Guarded reserve plus centered UAC |
+| resilient-centered | 1440 frames | 20 / 40 ms | Additional fixed ring and initial queue reserve |
+| fidelity-centered | 1200 frames | 10 / 40 ms | balanced-centered with FIR16 kernel 3 only |
+
+All use the existing 10 ms gap wait, 5 s stable decay, 50 ms outage and 1 ms
+margin. The PCM target remains fixed: queue reserve changes cannot retune the
+ASRC setpoint. Physical strict startup acceptance and original 539-frame
+microphone FIFO prefill remain unchanged.
+
+The coupled model supports comparing centered demand against capacity-induced
+USB rate bias, and guarded queue retention against a no-loss jitter failure.
+It does not establish physical latency or continuity. In the first short
+population balanced operation still produced generated gaps under jitter and
+hard zeros during a 30 ms interruption; the higher-reserve candidate traded
+more modeled latency for better interruption continuity. Retain those results
+and long-run outcomes rather than replacing a missing-data counter with a PASS.
+fidelity-centered needs its own coupled and target cost qualification; the
+kernel-only mapping does not establish its real-time margin.

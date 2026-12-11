@@ -2039,8 +2039,9 @@ void app_main(void)
 #endif
 #endif
 #if WIDAC_RX_ADAPTIVE_JITTER
-    const widac_adaptive_playout_config_t playout_config =
+    widac_adaptive_playout_config_t playout_config =
         widac_adaptive_playout_defaults(true, WIDAC_RX_JITTER_RESERVE_MS);
+    playout_config.reserve_guard = WIDAC_RX_JITTER_RESERVE_GUARD != 0;
     ESP_ERROR_CHECK(widac_adaptive_playout_init(&s_adaptive_playout,
         &playout_config) ? ESP_OK : ESP_ERR_INVALID_ARG);
 #endif
