@@ -38,6 +38,7 @@ static const char *modes[MODES]={
     "legacy","clock_v2","fixed_5ms","fixed_10ms","fixed_20ms","fixed_40ms",
     "adaptive_5_to40ms","adaptive_10_to40ms"};
 static unsigned reserves[MODES]={0,0,5,10,20,40,5,10};
+static const char *trace_directory;
 static int16_t tones[48000];
 static uint32_t hash32(uint32_t x){
     x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;
@@ -88,6 +89,14 @@ static void enqueue(delivery *pending,delivery p){
     assert(k<PENDING);pending[k]=p;
 }
 static void run(unsigned seconds,unsigned mode,unsigned scenario){
+    FILE *trace=NULL;uint64_t last_trace=NEVER;
+    if(trace_directory){
+        char name[1024];
+        int n=snprintf(name,sizeof(name),"%s/transport-m%u-s%u-%us.csv",trace_directory,mode,scenario,seconds);
+        if(n<0||(size_t)n>=sizeof(name)){fputs("trace path too long\n",stderr);exit(2);}
+        trace=fopen(name,"w");if(!trace){perror("trace fopen");exit(2);}
+        fputs("time_ms,queue_packets,ring_frames,reserve_packets,state,asrc_ppm,hard_zero_frames,gap_packets,session\n",trace);
+    }
     widac_jitter_t j;widac_jitter_init(&j);
     widac_frame_ring_t r;widac_frame_ring_init(&r);
     widac_asrc_t asrc={0};widac_adaptive_playout_t a;
@@ -247,7 +256,14 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
             ++s.target_hist[mode>=2?a.reserve_packets:0u];
         }
         conservation(&s,&a,&j,&r,mode);
+        if(trace&&event==2&&(last_trace==NEVER||t-last_trace>=100*NS_MS)){
+            fprintf(trace,"%.3f,%u,%u,%u,%u,%d,%"PRIu64",%"PRIu64",%u\n",
+                (double)t/NS_MS,j.queued,used,mode>=2?a.reserve_packets:0u,
+                mode>=2?(unsigned)a.state:0u,asrc.correction_ppm,s.hard_zero,s.concealed,j.session_id);
+            last_trace=t;
+        }
     }
+    if(trace&&fclose(trace)){perror("trace fclose");exit(2);}
     s.discard_packets=mode>=2?a.metrics.discarded_session_packets+a.metrics.discarded_resync_packets+
         a.metrics.discarded_lifecycle_packets:0;
     s.missing_resync=mode>=2?a.metrics.inferred_resync_missing_packets:0;
@@ -294,6 +310,7 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
 int main(int argc,char **argv){
     unsigned seconds=argc>1?(unsigned)strtoul(argv[1],NULL,10):120;
     int mode=argc>2?atoi(argv[2]):-1,scenario=argc>3?atoi(argv[3]):-1;
+    trace_directory=argc>4?argv[4]:NULL;
     if(seconds<40||seconds>21600||mode>=(int)MODES||scenario>=(int)SCENARIOS)return 2;
     for(unsigned k=0;k<48000;++k)tones[k]=(int16_t)(12000*sin(6.283185307179586*997*k/48000));
     for(unsigned m=0;m<MODES;++m)if(mode<0||m==(unsigned)mode)

@@ -45,6 +45,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=120)
     parser.add_argument("--long-seconds", type=int, default=0)
     parser.add_argument("--sanitize", action="store_true")
+    parser.add_argument("--no-traces", action="store_true", help="omit bounded 100 ms occupancy CSVs")
     parser.add_argument("--output", type=Path, default=Path("transport-results.json"))
     args = parser.parse_args()
     if not 40 <= args.seconds <= 21600:
@@ -77,6 +78,11 @@ def main():
     except (OSError, RuntimeError):
         receipt["git_head"] = None
     started = time.monotonic()
+    trace_dir = args.output.with_suffix("").with_name(args.output.stem + "-traces")
+    if not args.no_traces:
+        trace_dir.mkdir(parents=True, exist_ok=True)
+    trace_args = [] if args.no_traces else [trace_dir]
+    receipt["occupancy_trace_directory"] = None if args.no_traces else str(trace_dir)
     suffix = ".exe" if os.name == "nt" else ""
     with tempfile.TemporaryDirectory(prefix="widac-transport-") as tmp:
         build = Path(tmp)
@@ -96,13 +102,23 @@ def main():
         receipt["boundary"] = json.loads(run([test]))
         receipt["duplex_schedule"] = json.loads(run([duplex]))
         receipt["binaries_sha256"] = {p.name: sha(p) for p in (test, lab, duplex)}
-        receipt["cases"] = [json.loads(line) for line in run([lab, args.seconds]).splitlines() if line]
+        receipt["cases"] = [json.loads(line) for line in run([lab, args.seconds, -1, -1, *trace_args]).splitlines() if line]
         receipt["long_cases"] = []
         if args.long_seconds:
             for mode in (1, 3, 6, 7):
                 for scenario in (1, 2, 3):
-                    row = json.loads(run([lab, args.long_seconds, mode, scenario]))
+                    row = json.loads(run([lab, args.long_seconds, mode, scenario, *trace_args]))
                     receipt["long_cases"].append(row)
+    if not args.no_traces:
+        receipt["occupancy_traces"] = []
+        for path in sorted(trace_dir.glob("transport-*.csv")):
+            with path.open(encoding="utf-8") as handle:
+                header = handle.readline().strip()
+                sample = handle.readline().strip().split(",")
+            if header != "time_ms,queue_packets,ring_frames,reserve_packets,state,asrc_ppm,hard_zero_frames,gap_packets,session" or len(sample) != 9:
+                raise RuntimeError(f"invalid occupancy trace: {path}")
+            receipt["occupancy_traces"].append(
+                {"name": path.name, "bytes": path.stat().st_size, "sha256": sha(path)})
     all_rows = receipt["cases"] + receipt["long_cases"]
     nominal = [r for r in all_rows if r["mode"] not in ("legacy", "clock_v2") and r["scenario"] == "nominal"]
     constant = [r for r in all_rows if r["mode"] not in ("legacy", "clock_v2") and
@@ -126,6 +142,16 @@ def main():
     ]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    print("TRANSPORT_BOUNDARY " + json.dumps(receipt["boundary"], sort_keys=True))
+    print("TRANSPORT_DUPLEX " + json.dumps(receipt["duplex_schedule"], sort_keys=True))
+    fields = ("mode", "scenario", "seconds", "injected_loss", "rejected",
+              "generated_gap_packets", "resync_missing_packets", "discarded_received_packets",
+              "hard_zero_frames", "priming_zero_frames", "ring_drop_frames", "max_queue_packets",
+              "residence_p50_ms_lower_bound", "residence_p99_ms_lower_bound", "residence_max_ms",
+              "packet_to_asrc_age_p50_ms_lower_bound", "packet_to_asrc_age_p99_ms_lower_bound",
+              "packet_to_asrc_age_max_ms", "recovery_max_ms", "target_increases", "target_decreases")
+    for row in all_rows:
+        print("TRANSPORT_CASE " + json.dumps({k: row[k] for k in fields}, sort_keys=True))
     print(json.dumps({"output": str(args.output), "gates": receipt["gates"],
                       "aggregate_virtual_hours": receipt["aggregate_virtual_hours"]}, sort_keys=True))
     return 0 if all(receipt["gates"].values()) else 1
