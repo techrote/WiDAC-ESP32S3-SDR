@@ -47,7 +47,8 @@
       "Gentle servo causes nominal and disturbed continuity regressions.",
       "Phase+v2 feedforward increases long variable-drift and repeated-reset hard zeros."
     ],
-    "recovery": "Guarded return fades reduce several waveform-relative errors; speech gap RMSE remains worse than zero. Optional concealment never counts as original delivery."
+    "recovery": "Guarded return fades reduce several waveform-relative errors; speech gap RMSE remains worse than zero. Optional concealment never counts as original delivery.",
+    "sanitizer_policy_note": "Checkpoint006 enabled ASan/UBSan but did not explicitly disable recovery. Captured stderr could hide a recoverable diagnostic, so exit success alone is weaker evidence. The new runner requires -fno-sanitize-recover=all and fresh execution; historical rows remain unchanged."
   },
   "core_native": [
     {

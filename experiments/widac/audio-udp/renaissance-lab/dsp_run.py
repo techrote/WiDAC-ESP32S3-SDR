@@ -45,7 +45,7 @@ def main():
     cc = shlex.split(os.environ.get("CC", "gcc" if os.name == "nt" else "cc"))
     flags = ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-I", str(PROTOCOL)]
     if a.sanitize:
-        flags += ["-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+        flags += ["-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
     compiler = run(cc + ["--version"], a.output / "compiler.txt").splitlines()[0]
     executable = a.output / ("dsp-core.exe" if os.name == "nt" else "dsp-core")
     command = cc + flags + [str(x) for x in SOURCES] + [str(HERE/"dsp_core_test.c"), "-lm", "-o", str(executable)]

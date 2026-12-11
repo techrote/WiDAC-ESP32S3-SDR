@@ -29,7 +29,11 @@ Earlier 40-, 64- and 80-case receipts retain their original case counts. Duratio
 means virtual event time, never physical board streaming.
 
 Native failures retain complete logs and print bounded failure diagnostics.
-Partial C receipts are flushed before an assertion can abort. A candidate's
+Partial C receipts are flushed before an assertion can abort. Sanitizer builds
+also use `-fno-sanitize-recover=all`, so a UB report must terminate the subprocess.
+Earlier checkpoint006 sanitizer receipts enabled instrumentation but did not
+explicitly disable recovery; they are preserved as weaker evidence until a fresh
+fatal-mode campaign passes. A candidate's
 accuracy goal can fail while the remaining population executes. Such failures
 appear under `candidate_selection_failures` and
 `REJECTED_CANDIDATES_PRESENT`; execution/accounting PASS does not erase them.
