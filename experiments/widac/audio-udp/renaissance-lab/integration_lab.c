@@ -47,44 +47,54 @@
 #else
 #define MIC_RECOVERY_PROFILES 0u
 #endif
-#define PROFILES (12u+OBSERVER_PROFILES+PHASE_PROFILES+GUARDED_PROFILES+MIC_RECOVERY_PROFILES)
+#ifdef WIDAC_INTEGRATION_V2_CONTROL
+#define V2_CONTROL_PROFILES 3u
+#else
+#define V2_CONTROL_PROFILES 0u
+#endif
+#define PROFILES (12u+OBSERVER_PROFILES+PHASE_PROFILES+GUARDED_PROFILES+MIC_RECOVERY_PROFILES+V2_CONTROL_PROFILES)
 
 typedef struct {
     const char *name;
     unsigned asrc,jitter,reserve,target,kernel;
     bool observer,demand,centered,packet_recovery;
-    unsigned observer_profile;bool gentle,epoch_fence,phase_observer,reserve_guard,mic_recovery;
+    unsigned observer_profile;bool gentle,epoch_fence,phase_observer,reserve_guard,mic_recovery,v2_control;
 } profile;
 static const profile profiles[PROFILES]={
-    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false,false,false,false,false},
-    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false,false,false,false,false},
-    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false,true,false,false,false},
-    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false,true,false,false,false},
-    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,false,false},
-    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,false,false},
-    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false,true,false,false,false},
-    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,false,false},
-    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,false,false},
-    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false,true,false,false,false},
-    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false,true,false,false,false},
-    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false,true,false,false,false}
+    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false,false,false,false,false,false},
+    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false,false,false,false,false,false},
+    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false,true,false,false,false,false},
+    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false,true,false,false,false,false},
+    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,false,false,false},
+    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,false,false,false},
+    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false,true,false,false,false,false},
+    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,false,false,false},
+    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,false,false,false},
+    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false,true,false,false,false,false},
+    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false,true,false,false,false,false},
+    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false,true,false,false,false,false}
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
-    ,{"integrated-stableq16-gentle-centered",2,2,10,1200,1,true,true,true,false,1,true,true,false,false,false}
-    ,{"integrated-tracking-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,false,false,false}
+    ,{"integrated-stableq16-gentle-centered",2,2,10,1200,1,true,true,true,false,1,true,true,false,false,false,false}
+    ,{"integrated-tracking-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,false,false,false,false}
 #endif
 #ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
-    ,{"integrated-tracking-phase-centered",2,2,10,1200,1,true,true,true,false,2,false,true,true,false,false}
-    ,{"integrated-tracking-phase-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,true,false,false}
+    ,{"integrated-tracking-phase-centered",2,2,10,1200,1,true,true,true,false,2,false,true,true,false,false,false}
+    ,{"integrated-tracking-phase-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,true,false,false,false}
 #endif
 #ifdef WIDAC_INTEGRATION_RESERVE_GUARD
-    ,{"integrated-guarded-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true,false}
-    ,{"integrated-guarded-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true,false}
-    ,{"integrated-guarded-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,true,false}
-    ,{"integrated-guarded-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,true,false}
+    ,{"integrated-guarded-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true,false,false}
+    ,{"integrated-guarded-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true,false,false}
+    ,{"integrated-guarded-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,true,false,false}
+    ,{"integrated-guarded-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,true,false,false}
 #endif
 #ifdef WIDAC_INTEGRATION_MIC_RECOVERY
-    ,{"integrated-guarded-recovery-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true,true}
-    ,{"integrated-guarded-recovery-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true,true}
+    ,{"integrated-guarded-recovery-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true,true,false}
+    ,{"integrated-guarded-recovery-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true,true,false}
+#endif
+#ifdef WIDAC_INTEGRATION_V2_CONTROL
+    ,{"integrated-guarded-v2-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true,false,true}
+    ,{"integrated-guarded-resilient-v2-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true,false,true}
+    ,{"integrated-tracking-phase-v2-centered",2,2,10,1200,1,true,true,true,false,2,false,true,true,false,false,true}
 #endif
 };
 static const char *scenario_names[SCENARIOS]={
@@ -232,6 +242,9 @@ static packet heap_pop(simulation *s){
 static void reset_asrc(simulation *s){
     memset(&s->rx_v1,0,sizeof(s->rx_v1));
     widac_adaptive_asrc_init(&s->rx_v3,(widac_resampler_kind_t)s->p->kernel,false);
+#ifdef WIDAC_INTEGRATION_V2_CONTROL
+    widac_adaptive_asrc_set_v2_control(&s->rx_v3,s->p->v2_control);
+#endif
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
     widac_adaptive_asrc_set_phase_servo(&s->rx_v3,s->p->gentle);
 #endif
@@ -633,6 +646,9 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
 #endif
     widac_packet_recovery_init(&s.plc);
     widac_adaptive_asrc_init(&s.rx_v3,(widac_resampler_kind_t)p.kernel,false);
+#ifdef WIDAC_INTEGRATION_V2_CONTROL
+    widac_adaptive_asrc_set_v2_control(&s.rx_v3,p.v2_control);
+#endif
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
     widac_adaptive_asrc_set_phase_servo(&s.rx_v3,p.gentle);
 #endif
@@ -757,7 +773,7 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
         0u
 #endif
     );
-    printf(",\"ownership_conservation\":\"PASS\",\"physical\":\"NOT RUN\"}\n");
+    printf(",\"v2_control\":%s,\"ownership_conservation\":\"PASS\",\"physical\":\"NOT RUN\"}\n",p.v2_control?"true":"false");
 }
 static void policy_tests(void){
     simulation x={0};

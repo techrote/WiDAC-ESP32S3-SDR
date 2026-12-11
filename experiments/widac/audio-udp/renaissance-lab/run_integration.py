@@ -68,6 +68,7 @@ def main():
     phase_observer = "widac_rate_observer_update_phase" in clock_header
     reserve_guard = "bool reserve_guard;" in (CORE / "widac_adaptive_playout.h").read_text()
     mic_recovery = reserve_guard and "widac_mic_recovery_window_note_need" in helper
+    v2_control = reserve_guard and phase_observer and "widac_adaptive_asrc_set_v2_control" in clock_header
     cc = os.environ.get("CC") or shutil.which("gcc") or shutil.which("cc")
     if not cc:
         raise SystemExit("A C11 GCC/Clang compiler is required.")
@@ -81,6 +82,8 @@ def main():
         flags += ["-DWIDAC_INTEGRATION_RESERVE_GUARD=1"]
     if mic_recovery:
         flags += ["-DWIDAC_INTEGRATION_MIC_RECOVERY=1"]
+    if v2_control:
+        flags += ["-DWIDAC_INTEGRATION_V2_CONTROL=1"]
     flags += ["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if args.sanitize else ["-O3"]
     trace_root = args.output.with_suffix("").with_name(args.output.stem + "-traces")
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -111,7 +114,7 @@ def main():
         },
         "observer_candidates_available": observer_candidates,
         "phase_observer_available": phase_observer, "reserve_guard_available": reserve_guard,
-        "microphone_recovery_available": mic_recovery,
+        "microphone_recovery_available": mic_recovery, "v2_control_available": v2_control,
     }
     try:
         receipt["git_head"] = command(["git", "-C", str(HERE), "rev-parse", "HEAD"]).strip()
@@ -173,10 +176,12 @@ def main():
                 for scenario in (1, 2, 4):
                     receipt["long_cases"] += replay(args.long_seconds, mode, scenario, group="long")
             for name in ("integrated-stableq16-gentle-centered", "integrated-tracking-gentle-centered",
-                         "integrated-tracking-phase-centered", "integrated-tracking-phase-gentle-centered"):
+                         "integrated-tracking-phase-centered", "integrated-tracking-phase-gentle-centered",
+                         "integrated-tracking-phase-v2-centered"):
                 if name in profile_ids:
                     receipt["long_cases"] += replay(args.long_seconds, profile_ids[name], 4, group="long-observers")
-            for name in ("integrated-guarded-centered", "integrated-guarded-resilient-centered"):
+            for name in ("integrated-guarded-centered", "integrated-guarded-resilient-centered",
+                         "integrated-guarded-v2-centered", "integrated-guarded-resilient-v2-centered"):
                 if name in profile_ids:
                     for scenario in (1, 2, 4):
                         receipt["long_cases"] += replay(
@@ -187,7 +192,8 @@ def main():
                       "integrated-resilient-centered", "integrated-linear-centered",
                       "integrated-fir8-centered", "integrated-guarded-centered",
                       "integrated-guarded-resilient-centered", "integrated-guarded-recovery-centered",
-                      "integrated-guarded-recovery-resilient-centered")
+                      "integrated-guarded-recovery-resilient-centered", "integrated-guarded-v2-centered",
+                      "integrated-guarded-resilient-v2-centered")
     nominal = [r for r in actual if r["profile"] in centered_names and r["scenario"] == "nominal"]
     constant = [r for r in actual if r["profile"] in centered_names and
                 r["scenario"] in ("independent_plus200_minus200", "independent_minus200_plus200")]
@@ -273,7 +279,7 @@ def main():
             "source_usb_to_packet_p50_ms_lower", "source_usb_to_packet_p99_ms_lower",
             "source_usb_to_host_p50_ms_lower", "source_usb_to_host_p99_ms_lower", "source_usb_to_host_max_ms",
             "first_10ms_silent_slices", "first_10ms_slices", "fault_phase",
-            "microphone_task_block_episodes", "mic_recovery_activations", "mic_recovery_boosted_productions")
+            "microphone_task_block_episodes", "mic_recovery_activations", "mic_recovery_boosted_productions", "v2_control")
     for row in all_rows:
         print("INTEGRATION_CASE " + json.dumps({k: row[k] for k in keys}, sort_keys=True))
     print(json.dumps({"output": str(args.output), "gates": receipt["gates"],
