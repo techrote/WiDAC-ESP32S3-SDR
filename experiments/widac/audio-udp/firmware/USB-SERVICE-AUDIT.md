@@ -148,3 +148,19 @@ also changes packet scheduling; such a model is not hardware execution.
 The experiment may add transient FIFO latency and ASRC disturbance. Matched
 isolated and clustered microphone-task stalls must establish its trade-off
 before selection. Existing centered profiles keep the option off.
+
+## First-activation format publication
+
+The original set-interface callback marks a stream active and calls the
+application's stream-state hook before assigning bytes_per_ms. Because the
+device structure begins zeroed, the first active notification exposes a zero
+format length. The native production fixture observes this ordering directly;
+it does not claim a particular DWC2 interleaving occurred on hardware.
+
+Epoch-enabled microphone and owned-speaker paths now publish resolution and
+bytes_per_ms under their handoff lock before marking the stream active.
+Legacy paths retain their original order as a negative control. The fixture
+requires each corrected first notification to observe 192 bytes/ms, while
+original paths still expose zero at that point. This is coherent configuration
+publication; the original FIFO prefill and strict startup acceptance are
+unchanged. Actual first endpoint/sample timing remains physical qualification.

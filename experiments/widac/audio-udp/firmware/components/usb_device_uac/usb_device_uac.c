@@ -603,7 +603,14 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
 #if SPEAK_CHANNEL_NUM
     if (s_uac_device->spk_itf_num == itf && alt != 0) {
         s_uac_device->spk_data_size = 0;
+#if WIDAC_UAC_SPK_HANDOFF
+        UAC_ENTER_CRITICAL();
+#endif
         s_uac_device->spk_resolution = spk_resolutions_per_format[alt - 1];
+#if WIDAC_UAC_SPK_HANDOFF
+        s_uac_device->spk_bytes_per_ms = s_uac_device->current_sample_rate / 1000 * SPEAK_CHANNEL_NUM * CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_RX;
+        UAC_EXIT_CRITICAL();
+#endif
 #if WIDAC_UAC_SPK_HANDOFF
         spk_set_active(true, true);
 #else
@@ -611,7 +618,9 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
 #endif
         s_uac_device->resume_spk_active = true;
         notify_stream_state(UAC_STREAM_PLAYBACK, true);
+#if !WIDAC_UAC_SPK_HANDOFF
         s_uac_device->spk_bytes_per_ms = s_uac_device->current_sample_rate / 1000 * SPEAK_CHANNEL_NUM * CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_RX;
+#endif
         notify_audio_task(s_uac_device->spk_task_handle);
         TU_LOG1("Speaker interface %d-%d opened", itf, alt);
         printf("Speaker interface %d-%d opened\n", itf, alt);
@@ -621,7 +630,14 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
 #if MIC_CHANNEL_NUM
     if (s_uac_device->mic_itf_num == itf && alt != 0) {
         s_uac_device->mic_data_size = 0;
+#if WIDAC_UAC_MIC_EPOCH
+        UAC_ENTER_CRITICAL();
+#endif
         s_uac_device->mic_resolution = mic_resolutions_per_format[alt - 1];
+#if WIDAC_UAC_MIC_EPOCH
+        s_uac_device->mic_bytes_per_ms = s_uac_device->current_sample_rate / 1000 * MIC_CHANNEL_NUM * CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_TX;
+        UAC_EXIT_CRITICAL();
+#endif
 #if WIDAC_UAC_MIC_EPOCH
         mic_set_active(true, true);
 #else
@@ -629,7 +645,9 @@ bool tud_audio_set_itf_cb(uint8_t rhport, tusb_control_request_t const *p_reques
 #endif
         s_uac_device->resume_mic_active = true;
         notify_stream_state(UAC_STREAM_CAPTURE, true);
+#if !WIDAC_UAC_MIC_EPOCH
         s_uac_device->mic_bytes_per_ms = s_uac_device->current_sample_rate / 1000 * MIC_CHANNEL_NUM * CFG_TUD_AUDIO_FUNC_1_FORMAT_1_N_BYTES_PER_SAMPLE_TX;
+#endif
 #if CONFIG_UAC_MIC_PREFILL_ON_START
         // Prefill to the flow-control setpoint (depth/2): the controller only
         // corrects ~0.4% per packet, so from an empty FIFO it climbs for
