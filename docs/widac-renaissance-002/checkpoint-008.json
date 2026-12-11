@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "checkpoint": "008",
+  "previous_commit": "275015d8e08028922994f9974fdc193266d95982",
+  "previous_tree": "b3c34c92d587caae7e209dad84301151266b5842",
+  "disposition": "DRAFT_HOLD",
+  "firmware_algorithms_changed": false,
+  "changes": [
+    "Preserve four exact duplex image/install receipts and reject undersized HID feature buffers",
+    "Replace biased coarse tone ranking with bounded least-squares ranking; retain independent 20 Hz and search-boundary regressions",
+    "Add separately labelled 37th target using existing R27 no-prefill Kconfig overlay; all ordinary prefill defaults unchanged",
+    "Correct historical index path and describe partial tone-window scope"
+  ],
+  "known_007": {
+    "run": 48701191799,
+    "linux_native": "PASS including fatal ASan/UBSan",
+    "windows_native": "PASS",
+    "firmware_cases": 13,
+    "firmware_assertions": 30435,
+    "coupled_cases_cross_os_identical": 502,
+    "transport_cases_cross_os_identical": 140,
+    "duplex_policy_checks_before_receipt_extension": 12,
+    "new_duplex_policy_checks_expected": 25,
+    "portable_windows_evaluator": "PASS at 007; low-frequency fit correction needs fresh 008 qualification",
+    "long_clocks": "In progress",
+    "target_matrix": "36 requested; completing"
+  },
+  "physical_execution": false,
+  "merge_authorized": false,
+  "release_promotion_authorized": false
+}

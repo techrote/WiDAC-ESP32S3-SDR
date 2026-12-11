@@ -166,11 +166,30 @@ def tone_metrics(samples, frequency):
     t = np.arange(size) / FS
     bank = frequency + np.linspace(-3, 3, 61)
     vectors = np.exp(-2j * np.pi * bank[:, None] * t)
+    # Rank the coarse bank by least-squares explained energy. Raw complex
+    # correlation is biased when the finite-window real sine/cosine/DC basis
+    # is not orthogonal, particularly near the lower supported frequencies.
+    # The imaginary basis is negative sine; that sign does not change the fit.
+    real, imag = vectors.real, vectors.imag
+    gram = np.empty((len(bank), 3, 3))
+    gram[:, 0, 0] = np.einsum("fi,fi->f", real, real)
+    gram[:, 1, 1] = np.einsum("fi,fi->f", imag, imag)
+    gram[:, 0, 1] = gram[:, 1, 0] = np.einsum("fi,fi->f", real, imag)
+    gram[:, 0, 2] = gram[:, 2, 0] = real.sum(axis=1)
+    gram[:, 1, 2] = gram[:, 2, 1] = imag.sum(axis=1)
+    gram[:, 2, 2] = size
     golden = (math.sqrt(5)-1)/2
     for start in range(0, len(samples) - size + 1, size):
         x = np.asarray(samples[start:start + size], dtype=float) / 32768
         x -= x.mean(axis=0)
-        peaks = np.argmax(np.abs(vectors @ x), axis=0)
+        correlation = vectors @ x
+        rhs = np.empty((len(bank), 3, x.shape[1]))
+        rhs[:, 0, :], rhs[:, 1, :] = correlation.real, correlation.imag
+        rhs[:, 2, :] = x.sum(axis=0)
+        coarse_coef = np.linalg.solve(gram, rhs)
+        # Total input energy is constant across the bank, so maximizing the
+        # explained part exactly minimizes the coarse least-squares residual.
+        peaks = np.argmax(np.einsum("fkc,fkc->fc", rhs, coarse_coef), axis=0)
         channels = []
         for c, best in enumerate(peaks):
             if not np.any(x[:, c]):
@@ -183,8 +202,8 @@ def tone_metrics(samples, frequency):
                 coef = np.linalg.lstsq(basis, x[:, c], rcond=None)[0]
                 residual = x[:, c] - basis @ coef
                 return float(np.mean(residual**2)), coef
-            # Bound refinement to the neighboring coarse bins. A24-step golden
-            # search removes the0.1Hz grid residual floor without SciPy.
+            # Bound refinement to neighboring residual-ranked coarse bins.
+            # A 24-step golden search removes the 0.1 Hz grid residual floor.
             lo, hi = float(bank[max(0, best-1)]), float(bank[min(len(bank)-1, best+1)])
             f1, f2 = hi-golden*(hi-lo), lo+golden*(hi-lo)
             y1, y2 = fit(f1), fit(f2)
@@ -211,6 +230,7 @@ def tone_metrics(samples, frequency):
         return [r["channels"][channel][key] for r in rows if r["channels"][channel][key] is not None]
     return {"requested_frequency_hz": frequency, "window_frames": size, "startup_excluded_frames": 0,
             "frequency_search_half_width_hz": 3., "refinement_iterations": 24,
+            "coarse_selection": "LEAST_SQUARES_EXPLAINED_ENERGY",
             "frequency_hz": [distribution(values("frequency_hz", c)) for c in range(2)],
             "residual_to_tone_db": [distribution(values("residual_to_tone_db", c)) for c in range(2)],
             "silent_windows_per_channel": [sum(r["channels"][c]["frequency_estimation_status"] == "SILENT_WINDOW" for r in rows) for c in range(2)],

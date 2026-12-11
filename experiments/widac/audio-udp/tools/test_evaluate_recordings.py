@@ -124,6 +124,32 @@ class RecordingEvaluation(unittest.TestCase):
         self.assertIsNone(result["frequency_hz"][0]["median"])
         self.assertIsNone(result["residual_to_tone_db"][0]["median"])
 
+    def test_low_frequency_coarse_ranking_uses_residual(self):
+        # Raw complex magnitude selects 19.9 Hz for the left channel and
+        # brackets [19.8, 20.0], excluding this valid off-grid 20.043 Hz tone.
+        t = np.arange(12000)/48000
+        truths = (20.043, 20.081)
+        phases = (.2, -.3)
+        channels = [np.round(10000*np.sin(2*np.pi*f*t + phase)).astype(np.int16)
+                    for f, phase in zip(truths, phases)]
+        result = m.tone_metrics(np.column_stack(channels), 20)
+        self.assertEqual(result["coarse_selection"], "LEAST_SQUARES_EXPLAINED_ENERGY")
+        for c, truth in enumerate(truths):
+            self.assertAlmostEqual(result["frequency_hz"][c]["median"], truth, delta=2e-5)
+            self.assertLess(result["residual_to_tone_db"][c]["median"], -80)
+            self.assertFalse(result["windows"][0]["channels"][c]["search_boundary"])
+
+    def test_tone_outside_search_band_retains_boundary_status(self):
+        t = np.arange(12000)/48000
+        x = np.round(10000*np.sin(2*np.pi*1001*t + .2)).astype(np.int16)
+        result = m.tone_metrics(np.column_stack((x, -x)), 997)
+        for c in range(2):
+            row = result["windows"][0]["channels"][c]
+            self.assertTrue(row["search_boundary"])
+            self.assertEqual(row["frequency_estimation_status"], "SEARCH_BOUNDARY")
+            self.assertLessEqual(row["frequency_hz"], 1000.)
+            self.assertGreater(row["frequency_hz"], 999.99998)
+
     def test_r27_historical_negative_preserved(self):
         root = HERE.parents[3]
         path = root / "evidence/widac-audio-udp/physical/r26-capture-lifecycle-20x10s-20261201/series-summary.json"

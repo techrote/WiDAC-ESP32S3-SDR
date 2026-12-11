@@ -22,9 +22,13 @@ The command-line interface is also available in PowerShell:
 .\WiDAC-Evaluate.exe --compare .\comparison.json --output .\comparison-01.json --html .\comparison-01.html
 ~~~
 
-For a known pure tone, add `--tone-hz 997`. This is a local frequency fit over
-the entire input, including startup; residual energy is not a calibrated THD+N
-measurement. Do not use tone correlation as a loss or absolute-latency oracle.
+For a known pure tone, add `--tone-hz 997`. This fits complete 250 ms windows,
+starting at the beginning of the recording. Any final partial window is omitted
+from the tone fit; full-window waveform metrics still retain every frame. The
+search is bounded to the declared tone plus or minus 3 Hz, then refined locally.
+Boundary fits and silent windows are identified in JSON. Drift outside this band,
+particularly at high frequencies, is outside this measurement. Residual energy
+is not calibrated THD+N. Do not use tone correlation as a loss or absolute-latency oracle.
 
 Exit codes are **0** for completed analysis without an inherited FAIL,
 **4** when original adverse verdicts remain, and **2** for invalid input or an

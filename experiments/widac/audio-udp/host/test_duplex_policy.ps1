@@ -33,4 +33,35 @@ $r=Capture 101000000 411000000;$r.timestampErrorPacketCount=1;$a=Get-WiDACDuplex
 Check ($a.host_faults -contains 'capture_clock_overlap_inconclusive')
 $r=Capture 101000000 411000000;$r.hostServiceDeadlineMissCount=1;$a=Get-WiDACDuplexCaptureAssessment $f $r 30
 Check ($a.host_faults -contains 'reverse:hostServiceDeadlineMissCount')
+Reject {Assert-WiDACDuplexFeatureCapacity 0}
+Reject {Assert-WiDACDuplexFeatureCapacity 56}
+Assert-WiDACDuplexFeatureCapacity 57;Check $true
+# Four distinguishable input byte streams must survive packaging exactly.
+$temporary=Join-Path ([IO.Path]::GetTempPath()) ('widac-duplex-receipts-'+[Guid]::NewGuid().ToString('N'))
+try {
+    New-Item -ItemType Directory -Path $temporary|Out-Null
+    $evidence=Join-Path $temporary 'evidence'
+    New-Item -ItemType Directory -Path $evidence|Out-Null
+    $inputPaths=@()
+    for($index=0;$index -lt 4;$index++) {
+        $path=Join-Path $temporary ("input-$index.json")
+        [IO.File]::WriteAllText($path,('{"specimen":' + $index + ',"literal":"receipt bytes"}' + [Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+        $inputPaths+=$path
+    }
+    $copied=@(Copy-WiDACDuplexReceiptFiles -EvidenceDirectory $evidence `
+        -SourceBuildReceipt $inputPaths[0] -SinkBuildReceipt $inputPaths[1] `
+        -SourceInstallReceipt $inputPaths[2] -SinkInstallReceipt $inputPaths[3])
+    Check ($copied.Count -eq 4)
+    $names=@('source-build-receipt.json','sink-build-receipt.json','source-install-receipt.json','sink-install-receipt.json')
+    for($index=0;$index -lt 4;$index++) {
+        $expected=(Get-FileHash -LiteralPath $inputPaths[$index] -Algorithm SHA256).Hash.ToLowerInvariant()
+        Check ($copied[$index].name -eq $names[$index] -and $copied[$index].sha256 -eq $expected)
+        Check ((Get-FileHash -LiteralPath (Join-Path $evidence $names[$index]) -Algorithm SHA256).Hash.ToLowerInvariant() -eq $expected)
+    }
+    Reject {Copy-WiDACDuplexReceiptFiles -EvidenceDirectory $evidence `
+        -SourceBuildReceipt $inputPaths[0] -SinkBuildReceipt $inputPaths[1] `
+        -SourceInstallReceipt $inputPaths[2] -SinkInstallReceipt $inputPaths[3]}
+} finally {
+    if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Recurse -Force}
+}
 @{schema='widac-duplex-host-policy-fixture-v1';checks=$checks;status='PASS-offline';physical_execution=$false} | ConvertTo-Json

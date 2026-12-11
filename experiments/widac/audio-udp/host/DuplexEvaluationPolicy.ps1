@@ -1,4 +1,4 @@
-# Pure admission/accounting helpers. No hardware access.
+# Offline admission, accounting and evidence packaging helpers. No hardware access.
 function Assert-WiDACDuplexMapping($Endpoints, $Roots, $Roles, $Ids) {
     if (@($Ids.Values | Select-Object -Unique).Count -ne 4) { throw 'Select four distinct endpoints.' }
     $selected = @{}
@@ -66,5 +66,40 @@ function Get-WiDACDuplexCaptureAssessment($Forward, $Reverse, [int]$Seconds) {
         capture_overlap_status=$clockStatus; qpc_units='100ns'
         interpretation='Common-host capture interval only; no source-to-host latency or original-sample-delivery claim.'
         physical_acceptance='HOLD'; full_duplex_qualified=$false
+    }
+}
+
+
+function Assert-WiDACDuplexFeatureCapacity([int]$FeatureReportLength) {
+    # Includes report ID byte. A zero-length legacy candidate must be rejected
+    # before allocating/indexing the request buffer or issuing GET_FEATURE.
+    if ($FeatureReportLength -lt 57) {
+        throw "Selected HID interface cannot carry the 57-byte Report 4 request (capacity $FeatureReportLength)."
+    }
+}
+
+function Copy-WiDACDuplexReceiptFiles {
+    param(
+        [Parameter(Mandatory=$true)][string]$EvidenceDirectory,
+        [Parameter(Mandatory=$true)][string]$SourceBuildReceipt,
+        [Parameter(Mandatory=$true)][string]$SinkBuildReceipt,
+        [Parameter(Mandatory=$true)][string]$SourceInstallReceipt,
+        [Parameter(Mandatory=$true)][string]$SinkInstallReceipt
+    )
+    $files=[ordered]@{
+        'source-build-receipt.json'=$SourceBuildReceipt
+        'sink-build-receipt.json'=$SinkBuildReceipt
+        'source-install-receipt.json'=$SourceInstallReceipt
+        'sink-install-receipt.json'=$SinkInstallReceipt
+    }
+    foreach($name in $files.Keys) {
+        $destination=Join-Path $EvidenceDirectory $name
+        if(Test-Path -LiteralPath $destination){throw "Preserve existing evidence file: $name"}
+        Copy-Item -LiteralPath $files[$name] -Destination $destination -ErrorAction Stop
+        [ordered]@{
+            name=$name
+            bytes=(Get-Item -LiteralPath $destination).Length
+            sha256=(Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
     }
 }

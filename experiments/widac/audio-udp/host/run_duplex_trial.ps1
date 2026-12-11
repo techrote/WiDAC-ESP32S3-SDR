@@ -64,7 +64,9 @@ foreach($device in [HidSharp.DeviceList]::Local.GetHidDevices(0x303A,0x82D0)){
     if(!$root -or $root -notin @($roots.Values)){continue}
     $stream=$null
     try {
-        $stream=$device.Open();$report=New-Object byte[] ($device.GetMaxFeatureReportLength());$report[0]=4
+        $featureLength=$device.GetMaxFeatureReportLength()
+        Assert-WiDACDuplexFeatureCapacity $featureLength
+        $stream=$device.Open();$report=New-Object byte[] $featureLength;$report[0]=4
         $stream.GetFeature($report)
         $expected=if($role -eq 'source'){1}else{2}
         if($report.Length -lt 57 -or $report[0] -ne 4 -or $report[1] -ne 1 -or $report[2] -ne $expected){throw 'Invalid role Feature4 response.'}
@@ -77,10 +79,14 @@ $selected=Assert-WiDACDuplexMapping $endpoints $roots $roles $ids
 $EvidenceDirectory=[IO.Path]::GetFullPath($EvidenceDirectory)
 if(Test-Path -LiteralPath $EvidenceDirectory){throw 'Evidence directory must be new.'}
 New-Item -ItemType Directory -Path $EvidenceDirectory|Out-Null
+$inputReceipts=@(Copy-WiDACDuplexReceiptFiles -EvidenceDirectory $EvidenceDirectory `
+    -SourceBuildReceipt $SourceBuildReceipt -SinkBuildReceipt $SinkBuildReceipt `
+    -SourceInstallReceipt $SourceInstallReceipt -SinkInstallReceipt $SinkInstallReceipt)
 $receipt=[ordered]@{
     schema='widac-simultaneous-duplex-trial-v1';utc=[DateTimeOffset]::UtcNow.ToString('o')
     source_image_sha256=$builds.tx.image_sha256;sink_image_sha256=$builds.rx.image_sha256
     firmware_identity_basis='Supplied build and app-readback installation receipts; no flash read performed by this runner.'
+    input_receipts=$inputReceipts
     endpoint_mapping_verified=$true;endpoint_ids_omitted=$true
     intended_seconds=$Seconds;wasapi_buffer_ms=$BufferMs
     forward_tone_hz=997;reverse_tone_hz=1499;amplitude=0.1

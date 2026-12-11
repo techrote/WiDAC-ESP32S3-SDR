@@ -184,6 +184,7 @@ jobs:
       max-parallel: 4
       matrix:
         include:
+          - {profile: original, role: rx, duplex: 'OFF', prefill: 'n', label: original-rx-no-prefill-control}
           - {profile: balanced-v2, role: rx, duplex: 'OFF', label: balanced-v2-rx}
           - {profile: resilient-v2, role: rx, duplex: 'OFF', label: resilient-v2-rx}
           - {profile: fidelity-v2, role: rx, duplex: 'OFF', label: fidelity-v2-rx}
@@ -225,6 +226,7 @@ jobs:
       ROLE: ${{ matrix.role }}
       DUPLEX: ${{ matrix.duplex }}
       SPEAKER: ${{ matrix.speaker || 'OFF' }}
+      MIC_PREFILL: ${{ matrix.prefill || 'y' }}
       IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e
       PROJECT: experiments/widac/audio-udp/firmware
     steps:
@@ -257,11 +259,16 @@ jobs:
           sdk="$RUNNER_TEMP/esp-idf"
           build="$RUNNER_TEMP/widac-rx-build"
           source "$sdk/export.sh"
-          idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" \
+          defaults="$GITHUB_WORKSPACE/$PROJECT/sdkconfig.defaults"
+          if [[ "$MIC_PREFILL" == "n" ]]; then
+            defaults="$defaults;$GITHUB_WORKSPACE/$PROJECT/profiles/r27-no-uac-mic-prefill/sdkconfig.defaults"
+          fi
+          test ! -e "$build/sdkconfig"
+          idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" -D SDKCONFIG_DEFAULTS="$defaults" \
             -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
             -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 reconfigure
           python "$PROJECT/patch_tinyusb_hid_instrumentation.py" --component-root "$PROJECT/managed_components/espressif__tinyusb" --lock-path "$PROJECT/dependencies.lock"
-          idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" \
+          idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" -D SDKCONFIG_DEFAULTS="$defaults" \
             -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
             -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 build
           python "$PROJECT/receipt.py" --build "$build" --sdk "$sdk" --role "$ROLE" --ap-channel 13 --wifi-country-code GB --network-tag R18-CH13 > "$build/receipt.stdout.json"
@@ -273,12 +280,14 @@ jobs:
           assert bool(r["rx_profile"]["duplex_experiment"]) == (os.environ["DUPLEX"] == "ON"), r
           assert r["idf_revision"] == os.environ["IDF_SHA"]
           assert r["source_revision"] == subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
-          assert r["uac_mic_prefill_on_start"] == "y"
+          assert r["uac_mic_prefill_on_start"] == os.environ["MIC_PREFILL"]
+          if os.environ["MIC_PREFILL"] == "n":
+              assert r["rx_profile"]["profile"] == "original" and r["role"] == "rx"
           assert r["runtime_configuration"]["SPIRAM"] != "y"
           assert not r["rx_clock_log"] and not r["source_dirty"]
           assert r["compiled_hid_report_descriptor"]["sha256"] == "6552898b2396a5cad9a6af218c7a7bb9c64d19bd34c7bbc8ec60a605c003531e"
           assert hashlib.sha256((b/r["image"]).read_bytes()).hexdigest() == r["image_sha256"]
-          fields = ("source_revision", "git_tree", "rx_profile", "idf_revision", "image_size_bytes", "image_sha256", "elf_sha256", "sdkconfig_sha256", "profile_manifest_sha256", "runtime_configuration", "elf_allocated_sections")
+          fields = ("source_revision", "git_tree", "rx_profile", "idf_revision", "uac_mic_prefill_on_start", "image_size_bytes", "image_sha256", "elf_sha256", "sdkconfig_sha256", "profile_manifest_sha256", "runtime_configuration", "elf_allocated_sections")
           print("WIDAC_TARGET_RECEIPT " + json.dumps({k:r[k] for k in fields}, sort_keys=True))
           PY
           mkdir -p "$RUNNER_TEMP/widac-r002-target"

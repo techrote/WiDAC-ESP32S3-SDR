@@ -27,7 +27,7 @@ Use only the existing application-only installer at address 0x10000 with readbac
 
 ## Recover evidence and prepare the tools
 
-The cloud reverified seven available historical archives and reanalysed six original WAVs. See [the byte receipt](docs/widac-renaissance-002/historical-byte-recovery-004.json). Raw R26 five-minute and lifecycle release assets could not be downloaded with the cloud connection's permissions. Their published hashes and receipts remain in [the historical index](docs/widac-renaissance-002/historical-assets.json).
+The cloud reverified seven available historical archives and reanalysed six original WAVs. See [the byte receipt](docs/widac-renaissance-002/historical-byte-recovery-004.json). Raw R26 five-minute and lifecycle release assets could not be downloaded with the cloud connection's permissions. Their published hashes and receipts remain in [the historical index](evidence/widac-audio-udp/adaptive-wireless-audio-002/historical-assets.json).
 
 If those original ZIPs already exist locally, run the offline recovery tool against their directory. It checks exact indexed filenames, lengths, SHA-256, ZIP CRC and member paths before analysis:
 
@@ -76,6 +76,8 @@ The corrected R27 image was not recorded as physically installed/tested in the a
 Follow [the R27 qualification](docs/WiDAC-R27-no-prefill-qualification.md): at most 2 of 20 first captured 10 ms slices may be exactly silent, every cycle must pass the existing first 20 ms startup policy, and no new hard/steady underflow, FIFO starvation, host/USB discontinuity or UDP loss is allowed. Retain the raw first-window analysis, each original cycle result and aggregate result separately. A passing 100 ms-trimmed tone analysis cannot replace the full-window verdict.
 
 For R28, use [the Report 8 contract](docs/WiDAC-R28-underflow-trace-report-8.md). The two newest events are near-event ring/ASRC/jitter snapshots; separate locks make them intentionally non-atomic. Ages and low-bit counters saturate/wrap as documented. Feature retrieval does not prove audio delivery. An empty Report 8 is expected only from a Source image that implements that report; the older R18 Source may not expose it.
+
+The delivery also includes original-rx-no-prefill-control: a newly compiled original-RX image with only the existing R27 Kconfig prefill overlay. It is a controlled comparison against the same-source original-RX image, not the historical corrected R27 binary or a replacement for its authorized investigation. Its profile manifest is identical to original; its generated sdkconfig must differ only in UAC_MIC_PREFILL_ON_START. All ordinary images retain prefill enabled.
 
 The local dirty-tree R28 hashes printed in that older document are distinct from clean hosted artifacts. Use the authenticated clean image receipt for the actual specimen and retain the dirty-tree history as historical evidence.
 
@@ -132,7 +134,7 @@ Store exact Source/Sink build and installation receipts beside the trial. The si
 
 The [profile guide](experiments/widac/audio-udp/firmware/ADAPTIVE-PROFILES.md) is authoritative for compiled choices. Keep original and clock-v2 controls. The old integrated-low/balanced/resilient profiles remain available as measured alternatives; their names do not imply that they were selected.
 
-Balanced-centered and resilient-centered use finite guarded packet reserves, separate fixed audio-ring targets and a centered USB eligibility policy. Balanced-v2 and resilient-v2 retain those settings while restoring predecessor v2 controller dynamics and disabling observer feedforward. Fidelity-centered and fidelity-v2 change only their corresponding interpolation kernel to FIR16. The new v2 variants are candidates for the cumulative qualification; consult the final result manifest before selecting an image. Compare identical buffer and USB settings when changing controller dynamics.
+Balanced-centered and resilient-centered use finite guarded packet reserves, separate fixed audio-ring targets and a centered USB eligibility policy. Balanced-v2 and resilient-v2 retain those settings while restoring predecessor v2 controller dynamics and disabling the rate observer and feedforward. Fidelity-centered and fidelity-v2 change only their corresponding interpolation kernel to FIR16. The matched short qualification found a trade-off: balanced-v2 reduced jitter gaps but increased ring hard zeros during 30 ms stalls. Retain centered controls and consult the final long-run result manifest before selecting an image. Compare identical buffer and USB settings when changing controller dynamics.
 
 The legacy linear interpolator, rounded linear, cubic, FIR8 and FIR16 have different frequency/error/cost trade-offs. Actual target cycle cost and subjective preference remain to be measured. Recovery is OFF in the selected clean-path profiles. Guarded recovery reduced some return seams but made some missing speech spans worse than zeros in the synthetic comparison. The recorded auditions had zero confidence-gate rejections: they demonstrate the return-fade behaviour, not successful rejection of unpredictable input. The current AR2 coefficient bound also prevents faithful sinusoidal prediction below approximately 492 Hz; its contribution to the recorded speech error has not been measured.
 
@@ -144,7 +146,7 @@ Generation fencing does not retract audio already accepted into the TinyUSB micr
 
 ## Bidirectional evaluator
 
-run_duplex_trial.ps1 opens two distinct render endpoints and two distinct capture endpoints concurrently. It verifies the two physical USB composites and role reports, checks clean duplex build/app-install receipts, retains independent forward 997 Hz and reverse 1499 Hz WAVs, and computes their common-host capture interval from valid WASAPI QPC timestamps. Its receipt always retains HOLD; it cannot certify reverse firmware counters from the unchanged forward HID reports.
+run_duplex_trial.ps1 opens two distinct render endpoints and two distinct capture endpoints concurrently. It verifies the two physical USB composites and role reports, checks and preserves all four exact duplex build/app-install receipts with file hashes, retains independent forward 997 Hz and reverse 1499 Hz WAVs, and computes their common-host capture interval from valid WASAPI QPC timestamps. Its receipt always retains HOLD; it cannot certify reverse firmware counters from the unchanged forward HID reports.
 
 Pass the actual four endpoint IDs, the two role build receipts and the two matching local application-install receipts. Begin with InspectOnly, then invoke the same finite 30 s configuration without that switch. It never flashes, opens a COM port or changes radio configuration.
 
