@@ -184,7 +184,7 @@ def main():
         elif name == "widac-r002-windows-evaluator":
             evaluator(destination, commit, tree)
         archives.append({k: artifact[k] for k in ("id", "name", "size_in_bytes", "digest", "created_at", "expires_at")})
-        print("VERIFIED_ARTIFACT " + json.dumps({"name": name, "sha256": digest, "bytes": archive.stat().st_size()}), flush=True)
+        print("VERIFIED_ARTIFACT " + json.dumps({"name": name, "sha256": digest, "bytes": archive.stat().st_size}), flush=True)
     def sdk_values(path):
         values = {}
         for line in path.read_text().splitlines():
