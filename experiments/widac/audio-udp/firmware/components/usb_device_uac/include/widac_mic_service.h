@@ -32,6 +32,23 @@ typedef struct {
     bool active;
 } widac_mic_service_t;
 
+/* The centered policy aligns the 10 ms producer's sawtooth with TinyUSB's
+ * half-FIFO flow-control setpoint. Half an endpoint interval accounts for
+ * request/production/enqueue phasing. Actual task stalls remain measurable. */
+static inline bool widac_mic_service_can_produce(size_t depth, size_t used,
+    size_t block_bytes, size_t bytes_per_ms, bool centered)
+{
+    if (block_bytes == 0 || bytes_per_ms == 0 || bytes_per_ms > block_bytes ||
+        used > depth || block_bytes > depth || depth - used < block_bytes) return false;
+    if (!centered) return true;
+    const size_t half = depth / 2u;
+    const size_t half_block = block_bytes / 2u;
+    size_t low = half > half_block ? half - half_block : 0;
+    low += bytes_per_ms / 2u;
+    if (low > depth - block_bytes) low = depth - block_bytes;
+    return used <= low;
+}
+
 static inline void widac_mic_service_discard(widac_mic_service_t *s, bool epoch)
 {
     if (epoch) s->discarded_epoch_bytes += s->pending_bytes;

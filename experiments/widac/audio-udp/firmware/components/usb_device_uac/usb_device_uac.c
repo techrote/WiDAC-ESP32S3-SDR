@@ -23,6 +23,12 @@
 #ifndef WIDAC_UAC_MIC_DEMAND
 #define WIDAC_UAC_MIC_DEMAND 0
 #endif
+#ifndef WIDAC_UAC_MIC_CENTERED
+#define WIDAC_UAC_MIC_CENTERED 0
+#endif
+#if WIDAC_UAC_MIC_CENTERED && !WIDAC_UAC_MIC_DEMAND
+#error Centered microphone service requires demand pacing
+#endif
 #if WIDAC_UAC_MIC_DEMAND && !WIDAC_UAC_MIC_EPOCH
 #error Demand microphone service requires epoch fencing
 #endif
@@ -109,6 +115,15 @@ static void notify_audio_task(TaskHandle_t handle)
 }
 
 #if WIDAC_UAC_MIC_EPOCH
+static bool mic_can_produce(tu_fifo_t *fifo, size_t block_bytes)
+{
+    if (fifo == NULL) return false;
+    const size_t depth = tu_fifo_depth(fifo);
+    const size_t used = depth - tu_fifo_remaining(fifo);
+    return widac_mic_service_can_produce(depth, used, block_bytes,
+        s_uac_device->mic_bytes_per_ms, WIDAC_UAC_MIC_CENTERED != 0);
+}
+
 static uint32_t mic_input_epoch(void)
 {
     return s_uac_device->user_cfg.input_epoch_cb ?
@@ -621,7 +636,7 @@ bool tud_audio_tx_done_isr(uint8_t rhport, uint16_t n_bytes_sent, uint8_t func_i
     }
     const bool request = s_uac_device->mic_service.active &&
         s_uac_device->mic_service.pending_bytes == 0 &&
-        tu_fifo_remaining(sw_in_fifo) >= bytes_require;
+        mic_can_produce(sw_in_fifo, bytes_require);
     UAC_EXIT_CRITICAL();
 #if WIDAC_UAC_MIC_DEMAND
     if (request) notify_audio_task(s_uac_device->mic_task_handle);
@@ -681,7 +696,7 @@ static void usb_mic_service_once(void)
         (WIDAC_UAC_MIC_DEMAND && pending)) return;
 #if WIDAC_UAC_MIC_DEMAND
     tu_fifo_t *fifo = tud_audio_get_ep_in_ff();
-    if (fifo == NULL || tu_fifo_remaining(fifo) < bytes_require) return;
+    if (!mic_can_produce(fifo, bytes_require)) return;
 #endif
     if (s_uac_device->user_cfg.input_cb) {
         size_t bytes_read = 0;

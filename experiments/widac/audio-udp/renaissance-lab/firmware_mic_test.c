@@ -45,6 +45,13 @@ static void drain_endpoint(void){
 #endif
 }
 int main(void){
+    CHECK(widac_mic_service_can_produce(4312,2392,1920,192,false));
+    CHECK(!widac_mic_service_can_produce(4312,2393,1920,192,false));
+    CHECK(widac_mic_service_can_produce(4312,1292,1920,192,true));
+    CHECK(!widac_mic_service_can_produce(4312,1293,1920,192,true));
+    CHECK(!widac_mic_service_can_produce(4312,4313,1920,192,true));
+    CHECK(!widac_mic_service_can_produce(4312,0,8192,192,true));
+    CHECK(!widac_mic_service_can_produce(4312,0,1920,0,true));
     reset_fixture();
 #if CONFIG_UAC_MIC_PREFILL_ON_START
     CHECK(fixture_accepted_size==2156); /* Original half-FIFO prefill is retained. */
@@ -67,6 +74,10 @@ int main(void){
 #endif
     CHECK(s_uac_device->mic_data_size==0);
 #if WIDAC_UAC_MIC_DEMAND
+#if WIDAC_UAC_MIC_CENTERED
+    CHECK(fixture_isr_notifications==0); /* No above-setpoint refill demand. */
+    fixture_fifo.used=0;drain_endpoint();
+#endif
     CHECK(fixture_isr_notifications>0);
 #endif
     reset_fixture();fixture_fifo.used=fixture_fifo.depth;
@@ -117,6 +128,6 @@ int main(void){
     reset_fixture();fixture_fifo.used=0;produce_once();uac_device_notify_bus_event(UAC_DEVICE_BUS_UNMOUNTED);drain_endpoint();
     CHECK(s_uac_device->mic_data_size==0);CHECK(s_uac_device->mic_service.discarded_epoch_bytes==1920);
 #endif
-    printf("{\"adapter\":\"production-usb_device_uac.c\",\"epoch\":%d,\"demand\":%d,\"prefill\":%d,\"assertions\":%u,\"status\":\"PASS-scoped-host\"}\n",WIDAC_UAC_MIC_EPOCH,WIDAC_UAC_MIC_DEMAND,CONFIG_UAC_MIC_PREFILL_ON_START,test_count);
+    printf("{\"adapter\":\"production-usb_device_uac.c\",\"epoch\":%d,\"demand\":%d,\"centered\":%d,\"prefill\":%d,\"assertions\":%u,\"status\":\"PASS-scoped-host\"}\n",WIDAC_UAC_MIC_EPOCH,WIDAC_UAC_MIC_DEMAND,WIDAC_UAC_MIC_CENTERED,CONFIG_UAC_MIC_PREFILL_ON_START,test_count);
     free(s_uac_device);return 0;
 }

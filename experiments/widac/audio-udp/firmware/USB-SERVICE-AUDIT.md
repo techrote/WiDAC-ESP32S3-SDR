@@ -60,3 +60,21 @@ fixture injects precisely this crossing and requires both the adverse accepted
 byte count and the new epoch. This is an observed limitation of snapshot fences;
 physical lifecycle acceptance must include it in addition to pre-publication
 rejections and existing endpoint/host queues.
+
+## Separately selectable centered demand
+
+The pinned audio class adjusts 48 kHz IN packets between 47, 48 and 49 stereo
+frames. Its FIFO setpoint is half of 4,312 bytes; correction events have a
+10-packet blackout. Capacity-only refill can hold occupancy above this setpoint,
+inducing a persistent excess demand even when device clocks otherwise match.
+That mechanism must be compared with the ASRC correction range.
+
+The independent usb-demand-centered profile retains all usb-demand features
+and adds only a refill low-water policy. For the unchanged 1,920-byte callback
+and 192 bytes per millisecond, production requires FIFO occupancy at or below
+1,292 bytes, in addition to enough free space. The shared production helper
+computes depth/2 - block/2 + bytes_per_ms/2 with bounds checks. It adds no buffer
+and preserves default microphone prefill. Capacity-only behavior remains an
+explicit comparison. Integrated profiles are unchanged pending comparative
+qualification. Packet-count control, scheduler delay and callback processing
+must be measured together; a low-water policy alone is not physical continuity.

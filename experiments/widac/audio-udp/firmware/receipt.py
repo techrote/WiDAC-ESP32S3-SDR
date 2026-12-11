@@ -166,6 +166,7 @@ macro_fields = {
     "adaptive_jitter": "WIDAC_RX_ADAPTIVE_JITTER",
     "lifecycle": "WIDAC_RX_LIFECYCLE",
     "usb_demand": "WIDAC_RX_USB_DEMAND",
+    "usb_centered": "WIDAC_RX_USB_CENTERED",
     "packet_recovery": "WIDAC_RX_PACKET_RECOVERY",
     "ring_target_frames": "WIDAC_RX_TARGET_FRAMES",
     "jitter_reserve_ms": "WIDAC_RX_JITTER_RESERVE_MS",
@@ -180,7 +181,7 @@ uac_entries = [e for e in compile_entries if (pathlib.Path(e["directory"]) / e["
 if len(uac_entries) != 1:
     raise SystemExit("Could not uniquely identify compiled usb_device_uac.c")
 uac_command = uac_entries[0].get("command") or " ".join(uac_entries[0].get("arguments", []))
-for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand")):
+for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand"), ("WIDAC_UAC_MIC_CENTERED", "usb_centered")):
     if compiled_number(uac_command, macro) != profile[field]:
         raise SystemExit(f"UAC profile/compiler mismatch: {macro}")
 elf_sections = []
