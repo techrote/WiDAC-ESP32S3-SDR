@@ -2,15 +2,25 @@
 
 **Draft / HOLD.** This is an independently buildable ESP32-S3 matched-pair specimen for carrying stereo PCM16 playback from a computer, through the first board's standard USB Audio Class endpoint, over a local Wi-Fi link, and into the second board's standard USB recording endpoint. It uses a local SoftAP and does not require a router, analog codec, extra wiring, or the experimental raw-PHY SDR transmitter.
 
-The source profile is an ordinary UAC2 stereo 48 kHz PCM16 device. Its playback callback writes complete frames to a bounded single-producer/single-consumer ring. A 5 ms sender task uses a bounded linear-interpolation sample-rate servo to track USB playback clock drift, then sends 240 frames per UDP datagram. The receiver validates packets, uses an eight-slot sequence-indexed reorder buffer, conceals a declared missing packet with silence, and feeds a 4096-frame SPSC ring. Its USB capture callback uses a second bounded sample-rate servo to track the independent capture clock. Both servos expose current ring occupancy and correction through diagnostic HID.
+The source profile is an ordinary UAC2 stereo 48 kHz PCM16 device. Its playback callback writes complete frames to a bounded single-producer/single-consumer ring. A 5 ms sender task uses a bounded linear-interpolation sample-rate servo to track USB playback clock drift, then sends 240 frames per UDP datagram. The receiver validates packets, uses an sixteen-slot sequence-indexed reorder buffer, conceals a declared missing packet with silence, and feeds a 4096-frame SPSC ring. Its USB capture callback uses a second bounded sample-rate servo to track the independent capture clock. Both servos expose current ring occupancy and correction through diagnostic HID.
 
 The diagnostic HID report exposes compact transport counters; audio streaming does not require a host control program. Its USB interface strings identify Source and Sink separately so Windows audio endpoint selection and HID diagnostics can verify each role. The standard UAC descriptor also advertises a microphone endpoint on the source and a speaker endpoint on the sink; those unused directions return silence. The intended path remains source playback to sink recording.
+
+## Renaissance 002 experimental profiles
+
+The default remains the R28-equivalent `original` reference. Selectable clock,
+resampler, adaptive queue and USB service alternatives are built from the same
+source with a compiler-verified `widac-profile.json`. See the
+[comparison contract](../../../docs/widac-renaissance-002/QUALIFICATION-PLAN.md)
+and [offline Windows evaluator](../../../docs/widac-renaissance-002/EVALUATOR.md).
+Every new profile remains Draft/HOLD pending matched physical qualification.
+A passing native or target-build job does not establish continuous board audio.
 
 ## Packet budget
 
 The datagram consists of a 40-byte little-endian header and 960 bytes of stereo PCM. It carries magic/version, session and sequence identifiers, first sample-frame index, sender monotonic time, format lengths, and a CRC32 over the header fields and payload. The 1000-byte datagram stays below the common 1472-byte IPv4/UDP payload limit for a 1500-byte MTU. At 200 packets/s, PCM payload is 768 kbit/s before IP, UDP, Wi-Fi and link overhead.
 
-The receiver holds up to eight 5 ms packets and primes after four packets. That is 20 ms before audio ring fill; the ring target is another 15 ms. The source sends unicast to the receiver's fixed `192.168.4.2` station address over the private SoftAP subnet. It waits until a station associates before sending, clears queued audio and starts a new session when the peer leaves or rejoins. These are design starting points, not measured end-to-end latency. Packet CRC is error detection, not authentication or encryption.
+The receiver holds up to sixteen 5 ms packets and the legacy reference primes after six packets. The R28-equivalent legacy ring has a 960-frame (20 ms) pre-read target. Clock-v2 uses 1,200 frames (25 ms). Experimental adaptive profiles vary the packet reserve independently of their declared ring target. The source sends unicast to the receiver's fixed `192.168.4.2` station address over the private SoftAP subnet. It waits until a station associates before sending, clears queued audio and starts a new session when the peer leaves or rejoins. These are design starting points, not measured end-to-end latency. Packet CRC is error detection, not authentication or encryption.
 
 ## Build and host tests
 

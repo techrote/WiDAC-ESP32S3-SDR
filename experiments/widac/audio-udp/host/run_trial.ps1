@@ -18,6 +18,7 @@ param(
     [switch]$CaptureAudioDiagnostics,
     [switch]$CaptureUsbTransportDiagnostics,
     [switch]$CaptureUnderflowTrace,
+    [ValidateSet(960, 1200, 1440)][int]$ExpectedTargetFrames = 960,
     [string]$EvidenceDirectory = (Join-Path 'C:\cyd-diviner\widac-evidence' (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 )
 
@@ -483,7 +484,8 @@ if ($null -ne $captureReport -and $captureReport.streamStartedUtc -and $captureR
     if ($CaptureAudioDiagnostics -and $audioStartupDiagnosticsOutcome -eq 'PASS') {
         $audioStartupDiagnosticsWindow = Get-AudioStartupDiagnosticsWindow -LogPath $sinkFeaturePath `
             -StartUtc ([DateTimeOffset]$captureReport.streamStartedUtc) `
-            -EndUtc ([DateTimeOffset]$captureReport.streamStoppedUtc)
+            -EndUtc ([DateTimeOffset]$captureReport.streamStoppedUtc) `
+            -ExpectedTargetFrames $ExpectedTargetFrames
     }
 }
 $sourceWindowCounters = $sourceWindow.counterDeltas
@@ -502,6 +504,7 @@ $sinkStartupUnderflow = if ($null -ne $sinkWindowCounters -and $null -ne $sinkSt
         -PrefillWaitFrames $audioStartupDiagnosticsWindow.prefillWaitFrames `
         -HardUnderflowFrames $audioStartupDiagnosticsWindow.hardUnderflowFrames `
         -TargetFrames $audioStartupDiagnosticsWindow.targetFrames `
+        -ExpectedTargetFrames $ExpectedTargetFrames `
         -SessionResetSilenceFrames $audioStartupDiagnosticsWindow.sessionResetSilenceFrames `
         -SessionResetSilenceEvents $audioStartupDiagnosticsWindow.sessionResetSilenceEvents `
         -PrefillWaitEvents $audioStartupDiagnosticsWindow.prefillWaitEvents `
@@ -610,6 +613,7 @@ $outcome = if ($null -eq $captureExitCode) {
 
 $receipt = [ordered]@{
     schema = 'widac-physical-trial-v1'
+    declaredExpectedTargetFrames = $ExpectedTargetFrames
     outcome = $outcome
     evidenceClass = 'PHYSICAL-HOST-AND-FIRMWARE'
     durationSeconds = $Seconds

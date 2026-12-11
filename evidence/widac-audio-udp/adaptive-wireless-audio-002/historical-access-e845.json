@@ -1,0 +1,23 @@
+{
+  "schema": "widac-historical-recovery-access-observation-v1",
+  "utc": "2026-12-11T01:25:17Z",
+  "source_commit": "e8453b12df8483d88244191d0cc8848be39a28b0",
+  "workflow_run": 48689946597,
+  "job": 149662460099,
+  "release_assets": {
+    "attempted": 8,
+    "result": "HTTP_403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION",
+    "bytes_recovered": 0,
+    "scope": "Default repository Actions token with contents:read. No privilege change attempted."
+  },
+  "workflow_artifacts": {
+    "attempted": 3,
+    "result": "HTTP_415_WRONG_ACCEPT_HEADER",
+    "bytes_recovered": 0,
+    "correction": "Use application/vnd.github+json for Actions artifact ZIP endpoint; subsequent verification required."
+  },
+  "original_raw_recordings": "UNRECOVERED_FROM_CURRENT_CLOUD_ACCESS",
+  "historical_negative_findings": "Preserved from original repository receipts; raw audio not claimed reverified.",
+  "next_local_step": "Use existing authorized owner GitHub session to download indexed assets, or run replay_archived_audio.py --scope lineage --local-assets <exact-archive-directory> --retain-archives --output <fresh-output>. No board action involved.",
+  "physical_acceptance": "HOLD"
+}

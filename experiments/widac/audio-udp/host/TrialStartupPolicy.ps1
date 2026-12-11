@@ -111,7 +111,8 @@ function Get-AudioStartupDiagnosticsWindow {
         [Parameter(Mandatory = $true)][DateTimeOffset]$StartUtc,
         [Parameter(Mandatory = $true)][DateTimeOffset]$EndUtc,
         [int]$MaximumBoundaryAgeMilliseconds = 750,
-        [int]$MaximumSampleGapMilliseconds = 1000
+        [int]$MaximumSampleGapMilliseconds = 1000,
+        [ValidateSet(960, 1200, 1440)][int]$ExpectedTargetFrames = 960
     )
 
     if (!(Test-Path -LiteralPath $LogPath -PathType Leaf) -or $EndUtc -le $StartUtc) {
@@ -193,11 +194,12 @@ function Get-AudioStartupDiagnosticsWindow {
     $hardEvents = Get-WrapSafeUInt32Delta $start.HardUnderflowEvents $end.HardUnderflowEvents
     $resetSilenceFrames = Get-WrapSafeUInt32Delta $start.SessionResetSilenceFrames $end.SessionResetSilenceFrames
     $resetSilenceEvents = Get-WrapSafeUInt32Delta $start.SessionResetSilenceEvents $end.SessionResetSilenceEvents
-    $targetMatches = $start.TargetFrames -eq 960 -and $end.TargetFrames -eq 960 -and
-        $start.TargetFrames -eq $end.TargetFrames -and $start.CallbackFrames -eq 480 -and
-        $end.CallbackFrames -eq 480
-    $versionMatches = $start.ReportVersion -in @(2, 3, 4) -and
-        $end.ReportVersion -in @(2, 3, 4) -and $start.ReportVersion -eq $end.ReportVersion
+    $targetMatches = @($windowRows | Where-Object {
+        $_.TargetFrames -ne $ExpectedTargetFrames -or $_.CallbackFrames -ne 480
+    }).Count -eq 0
+    $versionMatches = $start.ReportVersion -in @(2, 3, 4) -and @($windowRows | Where-Object {
+        $_.ReportVersion -ne $start.ReportVersion
+    }).Count -eq 0
 
     $streamStartTelemetry = [ordered]@{
         outcome = 'NOT-SUPPORTED'
@@ -279,7 +281,11 @@ function Get-AudioStartupDiagnosticsWindow {
             'FAIL'
         } elseif ($start.ReportVersion -eq 4 -and $missingGenerationAfterCommit) {
             'INCONCLUSIVE'
-        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $firstReadSample.TargetFrames) {
+        } elseif ($firstReadSample.TargetFrames -ne $ExpectedTargetFrames -or $firstReadSample.CallbackFrames -ne 480) {
+            'FAIL'
+        } elseif ($null -eq $firstReadSample.StreamStartAvailableFrames) {
+            'INCONCLUSIVE'
+        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $ExpectedTargetFrames) {
             'FAIL'
         } else {
             'PASS'
@@ -298,7 +304,11 @@ function Get-AudioStartupDiagnosticsWindow {
             @('stream_start_generation_changed_during_capture')
         } elseif ($start.ReportVersion -eq 4 -and $missingGenerationAfterCommit) {
             @('stream_start_generation_telemetry_missing_after_start')
-        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $firstReadSample.TargetFrames) {
+        } elseif ($firstReadSample.TargetFrames -ne $ExpectedTargetFrames -or $firstReadSample.CallbackFrames -ne 480) {
+            @('first_read_profile_target_or_callback_mismatch')
+        } elseif ($null -eq $firstReadSample.StreamStartAvailableFrames) {
+            @('first_read_available_frames_missing')
+        } elseif ($firstReadSample.StreamStartAvailableFrames -lt $ExpectedTargetFrames) {
             @('first_read_available_frames_below_target')
         } else { @() }
         $streamStartTelemetry.firstObservedActivePrimedUtc = if ($null -ne $firstReadSample) {
@@ -399,6 +409,7 @@ function Get-AudioStartupDiagnosticsWindow {
         reportCount = $windowRows.Count
         reportVersion = $end.ReportVersion
         targetFrames = $end.TargetFrames
+        expectedTargetFrames = $ExpectedTargetFrames
         callbackFrames = $end.CallbackFrames
         prefillWaitFrames = $prefillFrames
         prefillWaitEvents = $prefillEvents
@@ -432,7 +443,8 @@ function Get-FirmwareStartupPrefillDisposition {
         [double]$CounterWindowStartAgeMilliseconds = [double]::NaN,
         [double]$CounterWindowEndAgeMilliseconds = [double]::NaN,
         [double]$CaptureDurationMilliseconds = [double]::NaN,
-        [ValidateRange(0, 1000)][double]$CounterBoundaryGuardMilliseconds = 20
+        [ValidateRange(0, 1000)][double]$CounterBoundaryGuardMilliseconds = 20,
+        [ValidateSet(960, 1200, 1440)][int]$ExpectedTargetFrames = 960
     )
 
     if ($FullWindowFrames -eq 0 -and $SteadyStateFrames -eq 0 -and
@@ -504,16 +516,17 @@ function Get-FirmwareStartupPrefillDisposition {
         if ($resetSilenceIncludedInCounterWindow) { $expectedCounterFrames += $SessionResetSilenceFrames }
     }
     $countersConsistent = $expectedCounterFrames -eq $FullWindowFrames
-    $prefillValid = $PrefillWaitFrames -le $TargetFrames -and
+    ## Profile target does not increase the historical silence allowance.
+    $prefillValid = $PrefillWaitFrames -le 960 -and
         (($PrefillWaitFrames -eq 0 -and $PrefillWaitEvents -eq 0) -or
          ($PrefillWaitFrames -gt 0 -and $PrefillWaitEvents -ge 1 -and $PrefillWaitEvents -le 2))
     $resetSilenceValid = ($SessionResetSilenceFrames -eq 0 -and $SessionResetSilenceEvents -eq 0) -or
         ($SessionResetSilenceFrames -eq $CallbackFrames -and $SessionResetSilenceEvents -eq 1 -and
          $SessionResetSilenceAtStart)
     $startupPrefillOnly = $SteadyStateFrames -eq 0 -and $HardUnderflowFrames -eq 0 -and
-        $TargetFrames -eq 960 -and $CallbackFrames -eq 480 -and $prefillValid -and
+        $TargetFrames -eq $ExpectedTargetFrames -and $CallbackFrames -eq 480 -and $prefillValid -and
         $resetSilenceValid -and $countersConsistent -and
-        $FullWindowFrames -le ($TargetFrames + $CallbackFrames)
+        $FullWindowFrames -le (960 + $CallbackFrames)
     $disposition = if ($counterBoundaryAmbiguous) { 'INCONCLUSIVE' }
         elseif (!$startupPrefillOnly) { 'FAIL' }
         elseif ($SessionResetSilenceFrames -gt 0 -and $PrefillWaitFrames -gt 0) { 'ACCEPTED-STARTUP-RESET-PREFILL' }
@@ -530,6 +543,7 @@ function Get-FirmwareStartupPrefillDisposition {
         sessionResetSilenceEvents = $SessionResetSilenceEvents
         prefillWaitEvents = $PrefillWaitEvents
         targetFrames = $TargetFrames
+        expectedTargetFrames = $ExpectedTargetFrames
         prefillAllowanceFrames = 960
         resetSilenceAllowanceFrames = $CallbackFrames
         expectedCounterWindowFrames = $expectedCounterFrames

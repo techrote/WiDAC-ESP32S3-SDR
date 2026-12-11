@@ -1,0 +1,217 @@
+{
+  "run": 48692013405,
+  "job": 149669549080,
+  "records": [
+    {
+      "actual_bytes": 523898,
+      "actual_sha256": "1c5791638138d5585b55f8067d59d79b59af8eac6a37f92dcb804fb3b798fe8e",
+      "expected_bytes": 523898,
+      "expected_sha256": "1c5791638138d5585b55f8067d59d79b59af8eac6a37f92dcb804fb3b798fe8e",
+      "id": 15450375006,
+      "member_index": "asset-15450375006-members.json",
+      "members": 3,
+      "name": "widac-r26-rx-firmware-15450375006.zip",
+      "read_method": "AUTHORIZED_GITHUB_API",
+      "retained_path": "original-assets/15450375006/widac-r26-rx-firmware-15450375006.zip",
+      "source_url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46569086914/artifacts/15450375006",
+      "status": "BYTE_VERIFIED",
+      "waveforms": 0,
+      "zip_crc_verified": true
+    },
+    {
+      "actual_bytes": 523896,
+      "actual_sha256": "2cd93b09a1df67e5d40cd0e27498a0bf9a2357c62c4c3a705c66d2efdb46ef17",
+      "expected_bytes": 523896,
+      "expected_sha256": "2cd93b09a1df67e5d40cd0e27498a0bf9a2357c62c4c3a705c66d2efdb46ef17",
+      "id": 15557810016,
+      "member_index": "asset-15557810016-members.json",
+      "members": 3,
+      "name": "widac-r26-rx-firmware-15557810016.zip",
+      "read_method": "AUTHORIZED_GITHUB_API",
+      "retained_path": "original-assets/15557810016/widac-r26-rx-firmware-15557810016.zip",
+      "source_url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46780087399/artifacts/15557810016",
+      "status": "BYTE_VERIFIED",
+      "waveforms": 0,
+      "zip_crc_verified": true
+    },
+    {
+      "actual_bytes": 524336,
+      "actual_sha256": "c55b31de3160898c43a586752434efeaf6da226c7a7be92e4dcbf68eeb5ec25f",
+      "expected_bytes": 524336,
+      "expected_sha256": "c55b31de3160898c43a586752434efeaf6da226c7a7be92e4dcbf68eeb5ec25f",
+      "id": 15557280962,
+      "member_index": "asset-15557280962-members.json",
+      "members": 3,
+      "name": "widac-clock-v2-rx-firmware-15557280962.zip",
+      "read_method": "AUTHORIZED_GITHUB_API",
+      "retained_path": "original-assets/15557280962/widac-clock-v2-rx-firmware-15557280962.zip",
+      "source_url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/46780087399/artifacts/15557280962",
+      "status": "BYTE_VERIFIED",
+      "waveforms": 0,
+      "zip_crc_verified": true
+    },
+    {
+      "actual_bytes": 11069,
+      "actual_sha256": "d2ff0d720b8c58c7fc241d32d1a731cf685f36f3596fd637b10307a66f5573d3",
+      "expected_bytes": 11069,
+      "expected_sha256": "d2ff0d720b8c58c7fc241d32d1a731cf685f36f3596fd637b10307a66f5573d3",
+      "id": "git-r18-channel13-idle-pair-10s-20261130",
+      "member_index": "asset-git-r18-channel13-idle-pair-10s-20261130-members.json",
+      "members": 8,
+      "name": "r18-channel13-idle-pair-10s-20261130-trial-evidence.zip",
+      "read_method": "AUTHENTICATED_REPOSITORY_COPY",
+      "retained_path": "original-assets/git-r18-channel13-idle-pair-10s-20261130/r18-channel13-idle-pair-10s-20261130-trial-evidence.zip",
+      "source_url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/blob/b25f119bd4fc1626cc2ff668a081d4f9e6422ccf/evidence/widac-audio-udp/physical/r18-channel13-idle-pair-10s-20261130/trial-evidence.zip",
+      "status": "BYTE_VERIFIED",
+      "waveforms": 0,
+      "zip_crc_verified": true
+    },
+    {
+      "asset_id": "git-r20-r19tag-tone-10s-20261130",
+      "path": "sink-capture.wav",
+      "sha256": "1d9e266e47cf3d25dbea55d05487c2e2aabf11c899b5cb541efcd40111c16c04",
+      "frames": 481920,
+      "seconds": 10.04,
+      "leading_exact_zero_frames": 970,
+      "first_10ms_exactly_silent": true,
+      "exact_zero_frames": 1059,
+      "longest_zero_run_frames": 970,
+      "largest_zero_runs_at_least_1ms": [
+        {
+          "start_frame": 0,
+          "frames": 970
+        }
+      ]
+    },
+    {
+      "asset_id": "git-r20-r19tag-tone-10s-20261130",
+      "path": "source-tone.wav",
+      "sha256": "ec66f413274bee98ea1bb7a568b1ccbd43f74d6e082ac56522f7590cf7df50f9",
+      "frames": 960000,
+      "seconds": 20,
+      "leading_exact_zero_frames": 1,
+      "first_10ms_exactly_silent": false,
+      "exact_zero_frames": 120,
+      "longest_zero_run_frames": 1,
+      "largest_zero_runs_at_least_1ms": []
+    },
+    {
+      "actual_bytes": 2342319,
+      "actual_sha256": "e8c085bc4b7ac56dd3a68cd3d27eef44c5a9810211b006f2c8a8ab548dd9cb33",
+      "expected_bytes": 2342319,
+      "expected_sha256": "e8c085bc4b7ac56dd3a68cd3d27eef44c5a9810211b006f2c8a8ab548dd9cb33",
+      "id": "git-r20-r19tag-tone-10s-20261130",
+      "member_index": "asset-git-r20-r19tag-tone-10s-20261130-members.json",
+      "members": 21,
+      "name": "r20-r19tag-tone-10s-20261130-trial-evidence.zip",
+      "read_method": "AUTHENTICATED_REPOSITORY_COPY",
+      "retained_path": "original-assets/git-r20-r19tag-tone-10s-20261130/r20-r19tag-tone-10s-20261130-trial-evidence.zip",
+      "source_url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/blob/b25f119bd4fc1626cc2ff668a081d4f9e6422ccf/evidence/widac-audio-udp/physical/r20-r19tag-tone-10s-20261130/trial-evidence.zip",
+      "status": "BYTE_VERIFIED",
+      "waveforms": 2,
+      "zip_crc_verified": true
+    },
+    {
+      "asset_id": "git-r21-r18tag-tone-10s-20261130",
+      "path": "sink-capture.wav",
+      "sha256": "c385114315a0b4282a1ae49e9d7b9a00a6056d9911c472773740e9b14581fc3b",
+      "frames": 481920,
+      "seconds": 10.04,
+      "leading_exact_zero_frames": 490,
+      "first_10ms_exactly_silent": true,
+      "exact_zero_frames": 596,
+      "longest_zero_run_frames": 490,
+      "largest_zero_runs_at_least_1ms": [
+        {
+          "start_frame": 0,
+          "frames": 490
+        }
+      ]
+    },
+    {
+      "asset_id": "git-r21-r18tag-tone-10s-20261130",
+      "path": "source-tone.wav",
+      "sha256": "ec66f413274bee98ea1bb7a568b1ccbd43f74d6e082ac56522f7590cf7df50f9",
+      "frames": 960000,
+      "seconds": 20,
+      "leading_exact_zero_frames": 1,
+      "first_10ms_exactly_silent": false,
+      "exact_zero_frames": 120,
+      "longest_zero_run_frames": 1,
+      "largest_zero_runs_at_least_1ms": []
+    },
+    {
+      "actual_bytes": 2355861,
+      "actual_sha256": "aa532247d61e3e716f3ec61679d46db9de22b24550cbe36cc65dc768e133b425",
+      "expected_bytes": 2355861,
+      "expected_sha256": "aa532247d61e3e716f3ec61679d46db9de22b24550cbe36cc65dc768e133b425",
+      "id": "git-r21-r18tag-tone-10s-20261130",
+      "member_index": "asset-git-r21-r18tag-tone-10s-20261130-members.json",
+      "members": 21,
+      "name": "r21-r18tag-tone-10s-20261130-trial-evidence.zip",
+      "read_method": "AUTHENTICATED_REPOSITORY_COPY",
+      "retained_path": "original-assets/git-r21-r18tag-tone-10s-20261130/r21-r18tag-tone-10s-20261130-trial-evidence.zip",
+      "source_url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/blob/b25f119bd4fc1626cc2ff668a081d4f9e6422ccf/evidence/widac-audio-udp/physical/r21-r18tag-tone-10s-20261130/trial-evidence.zip",
+      "status": "BYTE_VERIFIED",
+      "waveforms": 2,
+      "zip_crc_verified": true
+    },
+    {
+      "asset_id": "git-r21-r18tag-tone-10s-repeat2-20261130",
+      "path": "sink-capture.wav",
+      "sha256": "ea47a7c11de83a643aca92f90897f9d99f863ba79d628e7ce301221cf2fda051",
+      "frames": 481920,
+      "seconds": 10.04,
+      "leading_exact_zero_frames": 971,
+      "first_10ms_exactly_silent": true,
+      "exact_zero_frames": 1066,
+      "longest_zero_run_frames": 971,
+      "largest_zero_runs_at_least_1ms": [
+        {
+          "start_frame": 0,
+          "frames": 971
+        }
+      ]
+    },
+    {
+      "asset_id": "git-r21-r18tag-tone-10s-repeat2-20261130",
+      "path": "source-tone.wav",
+      "sha256": "ec66f413274bee98ea1bb7a568b1ccbd43f74d6e082ac56522f7590cf7df50f9",
+      "frames": 960000,
+      "seconds": 20,
+      "leading_exact_zero_frames": 1,
+      "first_10ms_exactly_silent": false,
+      "exact_zero_frames": 120,
+      "longest_zero_run_frames": 1,
+      "largest_zero_runs_at_least_1ms": []
+    },
+    {
+      "actual_bytes": 2345906,
+      "actual_sha256": "6f9d50b0f840400c0854a347642a74072d2a46ccfeb6172759de744c79c31c8a",
+      "expected_bytes": 2345906,
+      "expected_sha256": "6f9d50b0f840400c0854a347642a74072d2a46ccfeb6172759de744c79c31c8a",
+      "id": "git-r21-r18tag-tone-10s-repeat2-20261130",
+      "member_index": "asset-git-r21-r18tag-tone-10s-repeat2-20261130-members.json",
+      "members": 21,
+      "name": "r21-r18tag-tone-10s-repeat2-20261130-trial-evidence.zip",
+      "read_method": "AUTHENTICATED_REPOSITORY_COPY",
+      "retained_path": "original-assets/git-r21-r18tag-tone-10s-repeat2-20261130/r21-r18tag-tone-10s-repeat2-20261130-trial-evidence.zip",
+      "source_url": "https://github.com/techrote/WiDAC-ESP32S3-SDR/blob/b25f119bd4fc1626cc2ff668a081d4f9e6422ccf/evidence/widac-audio-udp/physical/r21-r18tag-tone-10s-repeat2-20261130/trial-evidence.zip",
+      "status": "BYTE_VERIFIED",
+      "waveforms": 2,
+      "zip_crc_verified": true
+    },
+    {
+      "schema": "widac-historical-byte-recovery-v1",
+      "evidence_class": "ARCHIVED_PHYSICAL_BYTES_REANALYSED_OFFLINE",
+      "physical_acceptance": "HOLD",
+      "new_physical_execution": false,
+      "scope": "available",
+      "index_sha256": "190dc307b6d4f6f30dfd3a98adfb42515a4a8bd86bc588199222203c4cac37cb",
+      "all_requested_bytes_verified": true,
+      "interpretation": "Original full windows preserved. Exact waveform silence is not a packet-loss oracle. No historical acceptance decision is revised."
+    }
+  ],
+  "raw_R26_recovered": false,
+  "physical_acceptance": "HOLD"
+}

@@ -1,0 +1,35 @@
+{
+  "schema": "widac-r002-checkpoint-v1",
+  "checkpoint": "003-reviewed-interactions-and-delivery",
+  "utc": "2026-12-11T01:25:00Z",
+  "base_commit": "5baaba32e250988ee5e456791542578b120bcbe9",
+  "base_tree": "fd0937f1168dbc490bfc8b20d453defc4cdd2db7",
+  "donors": {
+    "dsp": "e83aac274d40174b6611976d4a60f4c6e0dd2894",
+    "transport": "792d16c934c19b9a74457924ce0140cf763c01e8",
+    "firmware": "d667acf267d0af8bc99b111630ffe80667166e7a"
+  },
+  "prior_run": {
+    "id": 48688097958,
+    "source": "5baaba32e250988ee5e456791542578b120bcbe9",
+    "jobs": 13,
+    "completed_success": 13
+  },
+  "changes": [
+    "Correct post-read low-water transport urgency",
+    "Use context-correct USB ISR notifications",
+    "Fence ASRC observer snapshot by source generation and republish health after packet pop",
+    "Count any source-epoch crossing during FIFO copy explicitly; retain unresolved queued-byte boundary",
+    "Expose detailed DSP, transport and target receipts in hosted logs",
+    "Read-only authenticated original recording and three-source baseline recovery",
+    "Portable Windows evaluator with desktop file picker and full-window HTML/JSON reporting"
+  ],
+  "pending": [
+    "Fresh CI for this cumulative source",
+    "Integrated production-core ring/packet/abstract-USB interaction campaign",
+    "Detailed numerical/latency candidate selection",
+    "Physical R27/R28 investigation and matched candidate evaluation"
+  ],
+  "physical_execution": false,
+  "disposition": "EXPERIMENTAL_DRAFT_HOLD"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "checkpoint": "009",
+  "previous_commit": "a5a88a0646856794abb8f7a605ec3d865a0269e5",
+  "previous_tree": "01b7a12e26227d6a9f09151507e53c9c637bde33",
+  "disposition": "EXPERIMENTAL_DRAFT_HOLD",
+  "runtime_algorithms_changed": false,
+  "changes": [
+    "Real resilient-1200-centered selector: only target1440 to1200 versus resilient-centered",
+    "Exact balanced-centered plus hybrid target image",
+    "All14 short and3 two-hour matched clocks added to ordinary coupled runner; no thresholds changed",
+    "Preserve complete 007 long selection evidence"
+  ],
+  "qualification": {
+    "checkpoint007_run": 48701191799,
+    "checkpoint007_jobs": "41/41 PASS, including36/36 targets",
+    "checkpoint007_fatal_sanitizers": "PASS",
+    "checkpoint007_dsp_long_cases": 96,
+    "checkpoint007_transport_long_cases": 18,
+    "checkpoint007_coupled_long_cases": 41,
+    "checkpoint008_run": 48702644699,
+    "checkpoint008_disposition": "Superseded by complete 009 cohort to avoid duplicate target rebuilds; source and prior results retained",
+    "checkpoint009_expected_targets": 39
+  },
+  "ci_concurrency": "Latest cohort cancels superseded runs only after007 completed successfully",
+  "physical_execution": false,
+  "merge_authorized": false
+}

@@ -1,0 +1,399 @@
+name: WiDAC Renaissance 002
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/widac-renaissance-002.yml'
+      - 'experiments/widac/audio-udp/**'
+      - 'docs/widac-renaissance-002/**'
+      - 'evidence/widac-audio-udp/adaptive-wireless-audio-002/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: widac-r002-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    name: Production source and recording evaluator (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned recording dependency
+        run: python -m pip install -r experiments/widac/audio-udp/tools/requirements-audio-analysis.txt
+      - name: Compile and execute production UAC source fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" && -d /c/mingw64/bin ]]; then
+            export PATH="/c/mingw64/bin:$PATH"
+          fi
+          mkdir -p "$RUNNER_TEMP/widac-r002"
+          python experiments/widac/audio-udp/renaissance-lab/firmware_run.py --output "$RUNNER_TEMP/widac-r002/firmware.json"
+      - name: Sanitize actual UAC component fixtures
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python experiments/widac/audio-udp/renaissance-lab/firmware_run.py --sanitize --output "$RUNNER_TEMP/widac-r002/firmware-sanitizers.json"
+      - name: Exercise evaluator numerical and adverse evidence cases
+        run: python -m unittest discover -s experiments/widac/audio-udp/tools -p 'test_evaluate_recordings.py' -v
+      - name: Validate declared target without enlarging original startup allowances
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & ./experiments/widac/audio-udp/host/test_candidate_profiles.ps1 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'widac-r002/profile-policy.json')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify simultaneous-capture policy and local runner syntax
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & ./experiments/widac/audio-udp/host/test_duplex_policy.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Re-evaluate historical adverse recordings without revising them
+        shell: python
+        run: |
+          import pathlib, os, subprocess, sys
+          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "widac-r002"
+          args = [sys.executable, "experiments/widac/audio-udp/tools/evaluate_recordings.py", "--series", "evidence/widac-audio-udp/physical/r26-capture-lifecycle-20x10s-20261201/series-summary.json", "--output", str(out/"historical-r26.json"), "--html", str(out/"historical-r26.html")]
+          p = subprocess.run(args)
+          assert p.returncode == 4, "Historical FAIL must remain an adverse result"
+      - name: Install speech generator for reproducible auditions
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng
+      - name: Run DSP kernels, numerical references and matched clock population
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" && -d /c/mingw64/bin ]]; then
+            export PATH="/c/mingw64/bin:$PATH"
+          fi
+          audio=()
+          if [[ "$RUNNER_OS" == "Linux" ]]; then audio+=(--audio --require-speech); fi
+          python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output "$RUNNER_TEMP/widac-r002/dsp" --clock-seconds 120 "${audio[@]}"
+      - name: Run independent transport reserve comparisons
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" && -d /c/mingw64/bin ]]; then
+            export PATH="/c/mingw64/bin:$PATH"
+          fi
+          python experiments/widac/audio-udp/renaissance-lab/run_transport.py --seconds 120 --output "$RUNNER_TEMP/widac-r002/transport.json"
+      - name: Run coupled production pipeline and target sweep
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" && -d /c/mingw64/bin ]]; then
+            export PATH="/c/mingw64/bin:$PATH"
+          fi
+          python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 60 --targets --output "$RUNNER_TEMP/widac-r002/integration.json"
+      - name: Sanitize DSP cores
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --sanitize --output "$RUNNER_TEMP/widac-r002/dsp-sanitizers"
+      - name: Sanitize transport cores independently
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: |
+          python experiments/widac/audio-udp/renaissance-lab/run_transport.py --sanitize --seconds 40 --output "$RUNNER_TEMP/widac-r002/transport-sanitizers.json"
+      - name: Sanitize coupled production pipeline independently
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: |
+          python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 30 --sanitize --output "$RUNNER_TEMP/widac-r002/integration-sanitizers.json"
+      - name: Test actual reverse core and ESP-IDF adapter ownership
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" && -d /c/mingw64/bin ]]; then
+            export PATH="/c/mingw64/bin:$PATH"
+          fi
+          python experiments/widac/audio-udp/renaissance-lab/run_reverse.py --output "$RUNNER_TEMP/widac-r002/reverse.json"
+      - name: Sanitize reverse core and adapter
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: python experiments/widac/audio-udp/renaissance-lab/run_reverse.py --sanitize --output "$RUNNER_TEMP/widac-r002/reverse-sanitizers.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widac-r002-offline-${{ matrix.os }}
+          path: ${{ runner.temp }}/widac-r002
+          if-no-files-found: error
+
+  long-clocks:
+    name: Two-hour independent-clock populations
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run long deterministic C populations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/widac-r002-long"
+          python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output "$RUNNER_TEMP/widac-r002-long/dsp" --clock-seconds 7200
+      - name: Long transport clocks and reserve guard
+        if: always()
+        shell: bash
+        run: |
+          python experiments/widac/audio-udp/renaissance-lab/run_transport.py --seconds 120 --long-seconds 7200 --output "$RUNNER_TEMP/widac-r002-long/transport.json"
+      - name: Long coupled USB and network clocks
+        if: always()
+        shell: bash
+        run: |
+          python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 60 --long-seconds 7200 --output "$RUNNER_TEMP/widac-r002-long/integration.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widac-r002-long-clocks
+          path: ${{ runner.temp }}/widac-r002-long
+          if-no-files-found: error
+
+  target:
+    name: ESP32-S3 ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {profile: resilient-1200-centered, role: rx, duplex: 'OFF', label: resilient-1200-centered-rx}
+          - {profile: balanced-centered, role: rx, duplex: 'OFF', hybrid: 'ON', label: balanced-hybrid-centered-rx}
+          - {profile: original, role: rx, duplex: 'OFF', prefill: 'n', label: original-rx-no-prefill-control}
+          - {profile: balanced-v2, role: rx, duplex: 'OFF', label: balanced-v2-rx}
+          - {profile: resilient-v2, role: rx, duplex: 'OFF', label: resilient-v2-rx}
+          - {profile: fidelity-v2, role: rx, duplex: 'OFF', label: fidelity-v2-rx}
+          - {profile: usb-demand-hybrid, role: rx, duplex: 'OFF', label: usb-demand-hybrid-rx}
+          - {profile: original, role: tx, duplex: 'OFF', speaker: 'OFF', label: reference-source-tx}
+          - {profile: original, role: tx, duplex: 'OFF', speaker: 'ON', label: owned-source-tx}
+          - {profile: original, role: tx, duplex: 'ON', label: duplex-source-tx}
+          - {profile: usb-demand-centered, role: rx, duplex: 'ON', label: duplex-sink-rx}
+          - {profile: linear-v2-control, role: rx, duplex: 'OFF', label: linear-v2-control-rx}
+          - {profile: phase-v2-control, role: rx, duplex: 'OFF', label: phase-v2-control-rx}
+          - {profile: balanced-centered, role: rx, duplex: 'OFF', label: balanced-centered-rx}
+          - {profile: resilient-centered, role: rx, duplex: 'OFF', label: resilient-centered-rx}
+          - {profile: fidelity-centered, role: rx, duplex: 'OFF', label: fidelity-centered-rx}
+          - {profile: original, role: rx, duplex: 'OFF', label: original-rx}
+          - {profile: clock-v2, role: rx, duplex: 'OFF', label: clock-v2-rx}
+          - {profile: linear-v3, role: rx, duplex: 'OFF', label: linear-v3-rx}
+          - {profile: estimator, role: rx, duplex: 'OFF', label: estimator-rx}
+          - {profile: estimator-q16, role: rx, duplex: 'OFF', label: estimator-q16-rx}
+          - {profile: estimator-tracking, role: rx, duplex: 'OFF', label: estimator-tracking-rx}
+          - {profile: estimator-phase, role: rx, duplex: 'OFF', label: estimator-phase-rx}
+          - {profile: observer-servo, role: rx, duplex: 'OFF', label: observer-servo-rx}
+          - {profile: resampler, role: rx, duplex: 'OFF', label: resampler-rx}
+          - {profile: resampler-fir8, role: rx, duplex: 'OFF', label: resampler-fir8-rx}
+          - {profile: resampler-fir16, role: rx, duplex: 'OFF', label: resampler-fir16-rx}
+          - {profile: jitter, role: rx, duplex: 'OFF', label: jitter-rx}
+          - {profile: lifecycle, role: rx, duplex: 'OFF', label: lifecycle-rx}
+          - {profile: usb-demand, role: rx, duplex: 'OFF', label: usb-demand-rx}
+          - {profile: usb-demand-centered, role: rx, duplex: 'OFF', label: usb-demand-centered-rx}
+          - {profile: diagnostic-centered, role: rx, duplex: 'OFF', label: diagnostic-centered-rx}
+          - {profile: compact-rx, role: rx, duplex: 'OFF', label: compact-rx-rx}
+          - {profile: packet-recovery, role: rx, duplex: 'OFF', label: packet-recovery-rx}
+          - {profile: packet-recovery-hold, role: rx, duplex: 'OFF', label: packet-recovery-hold-rx}
+          - {profile: packet-recovery-guarded, role: rx, duplex: 'OFF', label: packet-recovery-guarded-rx}
+          - {profile: integrated-low, role: rx, duplex: 'OFF', label: integrated-low-rx}
+          - {profile: integrated-balanced, role: rx, duplex: 'OFF', label: integrated-balanced-rx}
+          - {profile: integrated-resilient, role: rx, duplex: 'OFF', label: integrated-resilient-rx}
+    env:
+      PROFILE: ${{ matrix.profile }}
+      ROLE: ${{ matrix.role }}
+      DUPLEX: ${{ matrix.duplex }}
+      SPEAKER: ${{ matrix.speaker || 'OFF' }}
+      MIC_PREFILL: ${{ matrix.prefill || 'y' }}
+      HYBRID: ${{ matrix.hybrid || 'OFF' }}
+      IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e
+      PROJECT: experiments/widac/audio-udp/firmware
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch exact ESP-IDF and submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/idf-tools"
+          sdk="$RUNNER_TEMP/esp-idf"
+          git init -q "$sdk"
+          git -C "$sdk" remote add origin https://github.com/espressif/esp-idf.git
+          git -C "$sdk" fetch --depth=1 origin "$IDF_SHA"
+          git -C "$sdk" checkout --detach FETCH_HEAD
+          test "$(git -C "$sdk" rev-parse HEAD)" = "$IDF_SHA"
+          git -C "$sdk" submodule update --init --recursive --depth 1 --jobs 8
+          "$sdk/install.sh" esp32s3
+      - name: Build and bind compiled profile, ELF, app, descriptor and configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/idf-tools"
+          sdk="$RUNNER_TEMP/esp-idf"
+          build="$RUNNER_TEMP/widac-rx-build"
+          source "$sdk/export.sh"
+          defaults="$GITHUB_WORKSPACE/$PROJECT/sdkconfig.defaults"
+          if [[ "$MIC_PREFILL" == "n" ]]; then
+            defaults="$defaults;$GITHUB_WORKSPACE/$PROJECT/profiles/r27-no-uac-mic-prefill/sdkconfig.defaults"
+          fi
+          test ! -e "$build/sdkconfig"
+          idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" -D SDKCONFIG_DEFAULTS="$defaults" \
+            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_RX_USB_HYBRID="$HYBRID" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
+            -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 reconfigure
+          python "$PROJECT/patch_tinyusb_hid_instrumentation.py" --component-root "$PROJECT/managed_components/espressif__tinyusb" --lock-path "$PROJECT/dependencies.lock"
+          idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" -D SDKCONFIG_DEFAULTS="$defaults" \
+            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_SPK_HANDOFF="$SPEAKER" -D WIDAC_RX_USB_HYBRID="$HYBRID" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
+            -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 build
+          python "$PROJECT/receipt.py" --build "$build" --sdk "$sdk" --role "$ROLE" --ap-channel 13 --wifi-country-code GB --network-tag R18-CH13 > "$build/receipt.stdout.json"
+          python - "$build" <<'PY'
+          import hashlib, json, os, pathlib, subprocess, sys
+          b=pathlib.Path(sys.argv[1])
+          r=json.loads((b/("widac-"+os.environ["ROLE"]+"-build-receipt.json")).read_text())
+          assert r["role"] == os.environ["ROLE"] and r["rx_profile"]["profile"] == os.environ["PROFILE"], r
+          assert bool(r["rx_profile"]["duplex_experiment"]) == (os.environ["DUPLEX"] == "ON"), r
+          if os.environ["HYBRID"] == "ON":
+              assert r["rx_profile"]["usb_hybrid"] == 1 and r["rx_profile"]["profile"] == "balanced-centered"
+          assert r["idf_revision"] == os.environ["IDF_SHA"]
+          assert r["source_revision"] == subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          assert r["uac_mic_prefill_on_start"] == os.environ["MIC_PREFILL"]
+          if os.environ["MIC_PREFILL"] == "n":
+              assert r["rx_profile"]["profile"] == "original" and r["role"] == "rx"
+          assert r["runtime_configuration"]["SPIRAM"] != "y"
+          assert not r["rx_clock_log"] and not r["source_dirty"]
+          assert r["compiled_hid_report_descriptor"]["sha256"] == "6552898b2396a5cad9a6af218c7a7bb9c64d19bd34c7bbc8ec60a605c003531e"
+          assert hashlib.sha256((b/r["image"]).read_bytes()).hexdigest() == r["image_sha256"]
+          fields = ("source_revision", "git_tree", "rx_profile", "idf_revision", "uac_mic_prefill_on_start", "image_size_bytes", "image_sha256", "elf_sha256", "sdkconfig_sha256", "profile_manifest_sha256", "runtime_configuration", "elf_allocated_sections")
+          print("WIDAC_TARGET_RECEIPT " + json.dumps({k:r[k] for k in fields}, sort_keys=True))
+          PY
+          mkdir -p "$RUNNER_TEMP/widac-r002-target"
+          for file in widac_udp_audio.bin widac_udp_audio.elf widac_udp_audio.map sdkconfig widac-profile.json "widac-$ROLE-build-receipt.json" widac-hid-report-descriptor.bin; do
+            cp "$build/$file" "$RUNNER_TEMP/widac-r002-target/"
+          done
+          git rev-parse HEAD HEAD^{tree} > "$RUNNER_TEMP/widac-r002-target/SOURCE.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widac-r002-${{ matrix.label }}-firmware
+          path: ${{ runner.temp }}/widac-r002-target
+          if-no-files-found: error
+
+  historical-bytes:
+    name: Available original recordings and exact-source images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r experiments/widac/audio-udp/tools/requirements-audio-analysis.txt
+      - name: Recover authenticated historical bytes without hardware
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python experiments/widac/audio-udp/tools/replay_archived_audio.py --scope available --retain-archives --output "$RUNNER_TEMP/widac-r002-history"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widac-r002-historical-recovery
+          path: ${{ runner.temp }}/widac-r002-history
+          compression-level: 0
+          if-no-files-found: error
+
+  windows-evaluator:
+    name: Portable Windows recording evaluator
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build portable offline application
+        shell: pwsh
+        run: |
+          python -m pip install -r experiments/widac/audio-udp/tools/requirements-evaluator-build.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m PyInstaller --noconfirm --clean --onedir --name WiDAC-Evaluate --distpath "$env:RUNNER_TEMP/widac-evaluator" --workpath "$env:RUNNER_TEMP/widac-evaluator-work" --specpath "$env:RUNNER_TEMP/widac-evaluator-spec" experiments/widac/audio-udp/tools/evaluate_gui.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Execute packaged application and preserve historical failure
+        shell: python
+        run: |
+          import hashlib, json, math, os, pathlib, shutil, struct, subprocess, sys, wave
+          folder=pathlib.Path(os.environ["RUNNER_TEMP"])/"widac-evaluator/WiDAC-Evaluate"
+          exe=folder/"WiDAC-Evaluate.exe"
+          fixtures=folder/"smoke-evidence"
+          fixtures.mkdir()
+          wav=fixtures/"stereo-test.wav"
+          with wave.open(str(wav),"wb") as stream:
+              stream.setparams((2,2,48000,0,"NONE","not compressed"))
+              stream.writeframes(b"".join(struct.pack("<hh", (i*7919)%20001-10000, 10000-(i*3571)%20001) for i in range(24000)))
+          subprocess.run([str(exe),"--self-test-gui"],check=True,timeout=60)
+          subprocess.run([str(exe),"--wav",str(wav),"--output",str(fixtures/"wave.json"),"--html",str(fixtures/"wave.html")],check=True,timeout=90)
+          measured=json.loads((fixtures/"wave.json").read_text())
+          assert measured["waveform"]["frames"]==24000 and measured["physical_acceptance"]=="HOLD"
+          tone=fixtures/"off-grid-tone.wav"
+          with wave.open(str(tone),"wb") as stream:
+              stream.setparams((2,2,48000,0,"NONE","not compressed"))
+              stream.writeframes(b"".join(struct.pack("<hh", v,-v) for v in (round(10000*math.sin(2*math.pi*997.043*i/48000)) for i in range(12000))))
+          subprocess.run([str(exe),"--wav",str(tone),"--tone-hz","997","--output",str(fixtures/"tone.json")],check=True,timeout=120)
+          fitted=json.loads((fixtures/"tone.json").read_text())["tone"]
+          assert abs(fitted["frequency_hz"][0]["median"]-997.043)<2e-5
+          assert fitted["residual_to_tone_db"][0]["median"] < -80
+          original=pathlib.Path("evidence/widac-audio-udp/physical/r26-capture-lifecycle-20x10s-20261201/series-summary.json")
+          shutil.copy2(original,fixtures/"historical-r26-input.json")
+          replay=subprocess.run([str(exe),"--series",str(fixtures/"historical-r26-input.json"),"--output",str(fixtures/"historical-r26.json"),"--html",str(fixtures/"historical-r26.html")],timeout=90)
+          assert replay.returncode==4, "Packaged evaluator must retain historical FAIL"
+          hist=json.loads((fixtures/"historical-r26.json").read_text())
+          assert hist["original_passes"]==15 and hist["silent_first_10ms_slices"]==19
+          shutil.copy2("docs/widac-renaissance-002/EVALUATOR.md",folder/"READ-ME.md")
+          (folder/"dependency-versions.txt").write_text(subprocess.check_output([sys.executable,"-m","pip","freeze"],text=True),encoding="utf-8")
+          identity={"schema":"widac-portable-evaluator-delivery-v1","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),"source_tree":subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip(),"host_os":"GitHub hosted Windows","physical_execution":False,"checks":{"desktop_widgets":True,"frozen_numpy_pcm_analysis":True,"frozen_lapack_off_grid_sine_fit":True,"historical_negative_preserved":True},"files":[]}
+          for path in sorted(folder.rglob("*")):
+              if path.is_file():
+                  identity["files"].append({"path":path.relative_to(folder).as_posix(),"bytes":path.stat().st_size,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()})
+          (folder/"delivery-receipt.json").write_text(json.dumps(identity,indent=2)+"\n",encoding="utf-8")
+          print("WIDAC_WINDOWS_EVALUATOR "+json.dumps({k:v for k,v in identity.items() if k!="files"}))
+          print("WIDAC_WINDOWS_EXE "+json.dumps(next(f for f in identity["files"] if f["path"]=="WiDAC-Evaluate.exe")))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widac-r002-windows-evaluator
+          path: ${{ runner.temp }}/widac-evaluator/WiDAC-Evaluate
+          if-no-files-found: error

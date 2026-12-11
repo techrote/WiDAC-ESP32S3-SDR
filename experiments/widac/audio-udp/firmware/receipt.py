@@ -128,6 +128,11 @@ compiled_descriptor, descriptor_address, descriptor_section = compiled_hid_repor
 source_descriptor = source_hid_report_descriptor(specimen / "firmware/main/usb_descriptors.c")
 if compiled_descriptor != source_descriptor:
     raise SystemExit("Compiled HID report descriptor differs from the source descriptor bytes.")
+# The descriptor source blob is unchanged from authenticated predecessor b25f119:
+# 3106fbf07fc1c260ce4bcb41a2c35d09958b8651. Retain its compiled report contract.
+expected_hid_sha256 = "6552898b2396a5cad9a6af218c7a7bb9c64d19bd34c7bbc8ec60a605c003531e"
+if hashlib.sha256(compiled_descriptor).hexdigest() != expected_hid_sha256:
+    raise SystemExit("Compiled HID descriptor changed from the authenticated Report 1-8 baseline")
 descriptor_artifact = build / "widac-hid-report-descriptor.bin"
 descriptor_artifact.write_bytes(compiled_descriptor)
 tinyusb_manifest = specimen / "firmware/managed_components/espressif__tinyusb/idf_component.yml"
@@ -144,14 +149,137 @@ main_command = main_entries[0].get("command") or " ".join(main_entries[0].get("a
 clock_v2 = "-DWIDAC_RX_CLOCK_V2=1" in main_command
 clock_log = "-DWIDAC_RX_CLOCK_LOG=1" in main_command
 cache_text = (build / "CMakeCache.txt").read_text(encoding="utf-8")
-for name, enabled in (("WIDAC_RX_CLOCK_V2", clock_v2), ("WIDAC_RX_CLOCK_LOG", clock_log)):
-    cached = re.search(rf"^{name}:[^=]+=([^\r\n]+)$", cache_text, flags=re.MULTILINE)
-    if not cached or (cached.group(1).upper() in {"ON", "TRUE", "1", "YES"}) != enabled:
-        raise SystemExit(f"Clock profile/compiler mismatch: {name}")
+profile_path = build / "widac-profile.json"
+profile = json.loads(profile_path.read_text(encoding="utf-8"))
+if profile["clock_v2"] != int(clock_v2):
+    raise SystemExit("Resolved clock profile does not match compiled main.c")
+cached_log = re.search(r"^WIDAC_RX_CLOCK_LOG:[^=]+=([^\r\n]+)$", cache_text, flags=re.MULTILINE)
+if not cached_log or (cached_log.group(1).upper() in {"ON", "TRUE", "1", "YES"}) != clock_log:
+    raise SystemExit("Clock log/compiler mismatch")
+
+def compiled_number(command, macro):
+    matches = re.findall(rf"(?:^|\s)-D{re.escape(macro)}=(\d+)(?=\s|$)", command)
+    if len(matches) != 1:
+        raise SystemExit(f"Could not uniquely identify compiled {macro}")
+    return int(matches[0])
+
+macro_fields = {
+    "adaptive_asrc": "WIDAC_RX_ADAPTIVE_ASRC",
+    "asrc_v2_control": "WIDAC_RX_V2_CONTROL",
+    "estimator": "WIDAC_RX_RATE_ESTIMATOR",
+    "observer_profile": "WIDAC_RX_OBSERVER_PROFILE",
+    "observer_phase": "WIDAC_RX_OBSERVER_PHASE",
+    "phase_servo": "WIDAC_RX_PHASE_SERVO",
+    "kernel": "WIDAC_RX_KERNEL",
+    "recovery": "WIDAC_RX_RECOVERY",
+    "adaptive_jitter": "WIDAC_RX_ADAPTIVE_JITTER",
+    "jitter_reserve_guard": "WIDAC_RX_JITTER_RESERVE_GUARD",
+    "lifecycle": "WIDAC_RX_LIFECYCLE",
+    "usb_demand": "WIDAC_RX_USB_DEMAND",
+    "usb_centered": "WIDAC_RX_USB_CENTERED",
+    "usb_hybrid": "WIDAC_RX_USB_HYBRID",
+    "packet_recovery": "WIDAC_RX_PACKET_RECOVERY",
+    "packet_recovery_mode": "WIDAC_RX_PACKET_RECOVERY_MODE",
+    "compact_rx_ram": "WIDAC_RX_COMPACT_RAM",
+    "runtime_metrics": "WIDAC_RX_RUNTIME_METRICS",
+    "speaker_handoff": "WIDAC_SPK_HANDOFF",
+    "duplex_experiment": "WIDAC_DUPLEX_EXPERIMENT",
+    "ring_target_frames": "WIDAC_RX_TARGET_FRAMES",
+    "jitter_reserve_ms": "WIDAC_RX_JITTER_RESERVE_MS",
+}
+for field, macro in macro_fields.items():
+    if compiled_number(main_command, macro) != profile[field]:
+        raise SystemExit(f"Resolved profile/compiler mismatch: {field}")
+if "WIDAC_RX_PROFILE_NAME" not in main_command or profile["profile"] not in main_command:
+    raise SystemExit("Resolved profile name absent from compiled main.c")
+uac_source = (specimen / "firmware/components/usb_device_uac/usb_device_uac.c").resolve()
+uac_entries = [e for e in compile_entries if (pathlib.Path(e["directory"]) / e["file"]).resolve() == uac_source]
+if len(uac_entries) != 1:
+    raise SystemExit("Could not uniquely identify compiled usb_device_uac.c")
+uac_command = uac_entries[0].get("command") or " ".join(uac_entries[0].get("arguments", []))
+for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand"), ("WIDAC_UAC_MIC_CENTERED", "usb_centered"), ("WIDAC_UAC_SPK_HANDOFF", "speaker_handoff"), ("WIDAC_UAC_MIC_HYBRID", "usb_hybrid")):
+    if compiled_number(uac_command, macro) != profile[field]:
+        raise SystemExit(f"UAC profile/compiler mismatch: {macro}")
+reverse_configuration = None
+reverse_source = (specimen / "firmware/main/widac_reverse_audio.c").resolve()
+reverse_entries = [e for e in compile_entries if (pathlib.Path(e["directory"]) / e["file"]).resolve() == reverse_source]
+if profile["duplex_experiment"]:
+    if len(reverse_entries) != 1:
+        raise SystemExit("Duplex profile did not compile exactly one reverse firmware adapter")
+    reverse_command = reverse_entries[0].get("command") or " ".join(reverse_entries[0].get("arguments", []))
+    if compiled_number(reverse_command, "WIDAC_DUPLEX_EXPERIMENT") != 1:
+        raise SystemExit("Reverse adapter compiler flag mismatch")
+    if profile["compact_rx_ram"] or not all(profile[f] for f in
+        ("lifecycle", "usb_demand", "usb_centered", "speaker_handoff")):
+        raise SystemExit("Duplex requires full ring storage and owned, IRQ-safe centered UAC on both roles")
+
+    def header_number(path, name):
+        matches = re.findall(rf"^#define\s+{re.escape(name)}\s+(\d+)u?\s*$",
+                             path.read_text(encoding="utf-8"), re.MULTILINE)
+        if len(matches) != 1:
+            raise SystemExit(f"Missing exact reverse configuration macro: {name}")
+        return int(matches[0])
+
+    reverse_root = specimen / "firmware/main"
+    reverse_configuration = {
+        "version": header_number(reverse_root / "widac_reverse_core.h", "WIDAC_REVERSE_EXPERIMENT_VERSION"),
+        "udp_port": header_number(reverse_root / "widac_reverse_audio.h", "WIDAC_REVERSE_PORT"),
+        "capture_ring_target_frames": header_number(reverse_root / "widac_reverse_core.h", "WIDAC_REVERSE_RING_TARGET"),
+        "source_ring_target_frames": header_number(reverse_root / "widac_reverse_core.h", "WIDAC_REVERSE_SOURCE_TARGET"),
+        "source_board": args.role == "tx",
+        "reused_ring": "s_rx_ring" if args.role == "tx" else "s_tx_ring",
+        "physical_full_duplex_qualified": False,
+    }
+elif reverse_entries:
+    raise SystemExit("Disabled duplex profile unexpectedly compiles the reverse firmware adapter")
+elf_sections = []
+elf_static_objects = {}
+with (build / "widac_udp_audio.elf").open("rb") as stream:
+    elf = ELFFile(stream)
+    symtab = elf.get_section_by_name(".symtab")
+    for name in ("s_tx_ring", "s_rx_ring", "s_jitter", "s_adaptive_playout",
+                 "s_rate_observer", "s_rx_adaptive_asrc", "s_packet_recovery"):
+        symbols = symtab.get_symbol_by_name(name) if symtab else []
+        if symbols:
+            if len(symbols) != 1:
+                raise SystemExit(f"Ambiguous static object: {name}")
+            symbol = symbols[0]
+            elf_static_objects[name] = {
+                "size_bytes": int(symbol["st_size"]),
+                "address": f"0x{int(symbol['st_value']):08x}",
+            }
+    if profile["compact_rx_ram"] and "s_tx_ring" in elf_static_objects:
+        raise SystemExit("Compact RX still allocates the unused TX ring")
+    for section in elf.iter_sections():
+        if int(section["sh_flags"]) & 2:  # SHF_ALLOC: actual linked target sections
+            elf_sections.append({
+                "name": section.name,
+                "address": f"0x{int(section['sh_addr']):08x}",
+                "size_bytes": int(section["sh_size"]),
+                "type": section["sh_type"],
+                "flags": int(section["sh_flags"]),
+            })
 record = {
     "schema": "widac-audio-udp-build-receipt-v1",
     "rx_clock_v2": clock_v2,
     "rx_clock_log": clock_log,
+    "rx_profile": profile,
+    "reverse_configuration": reverse_configuration,
+    "profile_manifest_sha256": sha(profile_path),
+    "git_tree": subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD^{tree}"], text=True).strip(),
+    "elf_sha256": optional_sha(build / "widac_udp_audio.elf"),
+    "elf_size_bytes": (build / "widac_udp_audio.elf").stat().st_size,
+    "map_sha256": optional_sha(build / "widac_udp_audio.map"),
+    "elf_allocated_sections": elf_sections,
+    "elf_static_objects": elf_static_objects,
+    "runtime_configuration": {
+        name: sdkconfig_value(build / "sdkconfig", name)
+        for name in ("SPIRAM", "FREERTOS_HZ", "FREERTOS_SUPPORT_STATIC_ALLOCATION",
+                     "UAC_TINYUSB_TASK_PRIORITY", "UAC_TINYUSB_TASK_CORE",
+                     "UAC_MIC_TASK_PRIORITY", "UAC_MIC_TASK_CORE",
+                     "UAC_SPK_TASK_PRIORITY", "UAC_SPK_TASK_CORE",
+                     "UAC_MIC_INTERVAL_MS", "UAC_SPK_INTERVAL_MS")
+    },
     "role": args.role,
     "ap_channel": int(args.ap_channel) if args.role == "tx" and args.ap_channel else None,
     "wifi_country_code": args.wifi_country_code,
@@ -182,6 +310,7 @@ record = {
         "size_bytes": len(compiled_descriptor),
         "sha256": hashlib.sha256(compiled_descriptor).hexdigest(),
         "matches_source_descriptor": True,
+        "matches_authenticated_report_baseline": True,
         "artifact": descriptor_artifact.name,
     },
     "image": app.name,
