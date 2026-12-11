@@ -271,7 +271,9 @@ static _Atomic uint32_t s_tx_send_other_errors;
 static _Atomic uint32_t s_tx_ap_join_events;
 static _Atomic uint32_t s_tx_ap_leave_events;
 #endif
+#if WIDAC_ROLE_TX || !WIDAC_RX_COMPACT_RAM
 static widac_frame_ring_t s_tx_ring;
+#endif
 static widac_frame_ring_t s_rx_ring;
 #if WIDAC_ROLE_TX
 static widac_asrc_t s_tx_asrc;
@@ -1863,7 +1865,9 @@ void tud_resume_cb(void)
 
 void app_main(void)
 {
+#if WIDAC_ROLE_TX || !WIDAC_RX_COMPACT_RAM
     widac_frame_ring_init(&s_tx_ring);
+#endif
     widac_frame_ring_init(&s_rx_ring);
     widac_jitter_init(&s_jitter);
 #if WIDAC_RX_PACKET_RECOVERY
