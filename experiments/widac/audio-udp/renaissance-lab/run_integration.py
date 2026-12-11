@@ -53,6 +53,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--long-seconds", type=int, default=0)
     parser.add_argument("--targets", action="store_true", help="matched 720/960/1200/1440/2400 frame sweep")
+    parser.add_argument("--resilient-1200-only", action="store_true", help="only the existing guard20/current-controller/1200-frame configuration: all 14 short cases and three long clocks")
     parser.add_argument("--sanitize", action="store_true")
     parser.add_argument("--no-traces", action="store_true")
     parser.add_argument("--no-counterfactual", action="store_true")
@@ -141,20 +142,35 @@ def main():
                 row["population"] = group
             return rows
 
-        receipt["cases"] = replay(args.seconds)
+        if args.resilient_1200_only and "integrated-guarded-resilient-centered" not in profile_ids:
+            raise RuntimeError("The bounded resilient-1200 configuration requires the actual guarded centered core.")
+        receipt["configuration_mapping"] = {
+            "firmware_profile": "resilient-1200-centered",
+            "base_lab_profile": "integrated-guarded-resilient-centered",
+            "target_override_frames": 1200, "queue_minimum_ms": 20,
+            "queue_maximum_ms": 40, "observer": "STABLE0", "v2_control": False,
+            "hybrid_refill": False, "configuration_only": args.resilient_1200_only,
+            "available": "integrated-guarded-resilient-centered" in profile_ids,
+        }
+        receipt["cases"] = [] if args.resilient_1200_only else replay(args.seconds)
+        receipt["configuration_cases"] = []
+        if "integrated-guarded-resilient-centered" in profile_ids:
+            receipt["configuration_cases"] = replay(
+                args.seconds, profile_ids["integrated-guarded-resilient-centered"],
+                target=1200, group="resilient-1200")
         receipt["fixed48_counterfactual"] = []
-        if not args.no_counterfactual:
+        if not args.no_counterfactual and not args.resilient_1200_only:
             for mode in (2, 4, 5):
                 for scenario in (0, 1, 4):
                     receipt["fixed48_counterfactual"] += replay(
                         args.seconds, mode, scenario, counterfactual=True, group="fixed48")
         receipt["target_sweep"] = []
-        if args.targets:
+        if args.targets and not args.resilient_1200_only:
             for target in (720, 960, 1200, 1440, 2400):
                 for scenario in (0, 4, 6):
                     receipt["target_sweep"] += replay(
                         args.seconds, 5, scenario, target=target, group="target-sweep")
-        if args.targets:
+        if args.targets and not args.resilient_1200_only:
             for name in ("integrated-guarded-centered", "integrated-guarded-resilient-centered"):
                 if name in profile_ids:
                     for target in (720, 960, 1200, 1440, 2400):
@@ -163,7 +179,7 @@ def main():
                                 args.seconds, profile_ids[name], scenario, target=target,
                                 group=f"selected-target-{name}")
         receipt["microphone_task_phase_pool"] = []
-        if mic_recovery:
+        if mic_recovery and not args.resilient_1200_only:
             for phase in range(10):
                 for name in ("integrated-guarded-centered", "integrated-guarded-capacity",
                              "integrated-guarded-recovery-centered", "integrated-guarded-resilient-centered",
@@ -171,7 +187,7 @@ def main():
                     receipt["microphone_task_phase_pool"] += replay(
                         args.seconds, profile_ids[name], 13, group=f"mic-task-phase-{phase}", fault_phase=phase)
         receipt["long_cases"] = []
-        if args.long_seconds:
+        if args.long_seconds and not args.resilient_1200_only:
             for mode in (1, 2, 3, 4, 5, 8):
                 for scenario in (1, 2, 4):
                     receipt["long_cases"] += replay(args.long_seconds, mode, scenario, group="long")
@@ -187,7 +203,12 @@ def main():
                     for scenario in (1, 2, 4):
                         receipt["long_cases"] += replay(
                             args.long_seconds, profile_ids[name], scenario, group="long-guarded")
-    actual = receipt["cases"] + receipt["long_cases"]
+        if args.long_seconds and "integrated-guarded-resilient-centered" in profile_ids:
+            for scenario in (1, 2, 4):
+                receipt["long_cases"] += replay(
+                    args.long_seconds, profile_ids["integrated-guarded-resilient-centered"],
+                    scenario, target=1200, group="long-resilient-1200")
+    actual = receipt["cases"] + receipt["configuration_cases"] + receipt["long_cases"]
     all_rows = actual + receipt["fixed48_counterfactual"] + receipt["target_sweep"] + receipt["microphone_task_phase_pool"]
     centered_names = ("integrated-centered", "integrated-low-centered",
                       "integrated-resilient-centered", "integrated-linear-centered",
@@ -265,6 +286,7 @@ def main():
         "Observer variants name their combined factors; phase projection and gentle servo are separately selectable. They remain laboratory candidates.",
         "Guarded profiles change only the explicit queue reserve hold rule, leaving the ASRC target fixed. Default transport remains unguarded until comparison justifies selection.",
         "The two no-feedforward v2-control candidates disable the observer entirely, matching firmware balanced-v2 and resilient-v2. Stable-observer v2-control rows remain separate comparison factors; available estimates and applied-rate callback counts are separate.",
+        "resilient-1200-centered uses the existing guarded resilient/current-controller pipeline with only its fixed ring target changed from 1440 to 1200. The bounded-only mode runs all 14 short scenarios and the same three long clocks; it changes no algorithms, thresholds or populations.",
     ]
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print("INTEGRATION_POLICY " + json.dumps(receipt["policy_boundaries"], sort_keys=True))
