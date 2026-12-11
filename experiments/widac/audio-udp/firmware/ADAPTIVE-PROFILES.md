@@ -248,3 +248,21 @@ more modeled latency for better interruption continuity. Retain those results
 and long-run outcomes rather than replacing a missing-data counter with a PASS.
 fidelity-centered needs its own coupled and target cost qualification; the
 kernel-only mapping does not establish its real-time margin.
+
+## Causal predecessor-control option
+
+linear-v2-control differs from linear-v3 only by the adaptive reader's explicit
+predecessor controller option. phase-v2-control differs from estimator-phase
+by that same factor. The option restores predecessor P3/I3 dynamics and an
+immediate bounded correction instead of the new reader's P3/I1 and correction
+slew. Interpolation arithmetic, history and missing-source accounting still
+belong to the selected adaptive reader; this is not a claim of identical PCM
+bits to the historical linear implementation.
+
+`-DWIDAC_RX_V2_CONTROL=ON` / `-RxV2Control` applies this factor independently
+to an adaptive-reader profile, including cubic or FIR candidates. It is off by
+default. Nonadaptive reader profiles and combinations with the independently
+adverse gentle phase servo are rejected. The manifest and compiler receipt
+record asrc_v2_control, and every ASRC lifecycle reset restores the selected
+control flag. Direct and coupled matched populations must qualify it before
+changing a selected candidate.

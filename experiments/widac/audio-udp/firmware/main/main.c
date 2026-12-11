@@ -469,6 +469,9 @@ static void rx_asrc_reset(void)
 #if WIDAC_RX_ADAPTIVE_ASRC
     widac_adaptive_asrc_init(&s_rx_adaptive_asrc,
         (widac_resampler_kind_t)WIDAC_RX_KERNEL, WIDAC_RX_RECOVERY != 0);
+#if WIDAC_RX_V2_CONTROL
+    widac_adaptive_asrc_set_v2_control(&s_rx_adaptive_asrc, true);
+#endif
 #if WIDAC_RX_PHASE_SERVO
     widac_adaptive_asrc_set_phase_servo(&s_rx_adaptive_asrc, true);
 #endif
