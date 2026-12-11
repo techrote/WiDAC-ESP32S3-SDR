@@ -81,6 +81,7 @@ typedef struct {
     bool rate_valid;
     bool disturbed;
     bool gentle_phase_servo;
+    bool v2_control_dynamics;
     int32_t rate_ppm;
     uint32_t target_frames;
     int16_t history[7][2];
@@ -98,6 +99,10 @@ void widac_adaptive_asrc_init(widac_adaptive_asrc_t *state,
                              widac_resampler_kind_t kernel, bool recovery);
 /* Coherent observer snapshot under caller's audio lock. disturbed freezes
  * integral growth. Packet queue target must not drive the PCM ring target. */
+/* Isolate predecessor PI dynamics: P3/I3, no extra rate slew. Defaults false.
+ * With no feedforward and fixed target, controller/phase match real v2.
+ * Kernel and accounting remain the selected new-reader implementation. */
+void widac_adaptive_asrc_set_v2_control(widac_adaptive_asrc_t *state, bool enabled);
 void widac_adaptive_asrc_set_phase_servo(widac_adaptive_asrc_t *state, bool enabled);
 void widac_adaptive_asrc_set_rate(widac_adaptive_asrc_t *state,
                                  int32_t rate_ppm, bool valid, bool disturbed);

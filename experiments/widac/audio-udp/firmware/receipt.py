@@ -128,6 +128,11 @@ compiled_descriptor, descriptor_address, descriptor_section = compiled_hid_repor
 source_descriptor = source_hid_report_descriptor(specimen / "firmware/main/usb_descriptors.c")
 if compiled_descriptor != source_descriptor:
     raise SystemExit("Compiled HID report descriptor differs from the source descriptor bytes.")
+# The descriptor source blob is unchanged from authenticated predecessor b25f119:
+# 3106fbf07fc1c260ce4bcb41a2c35d09958b8651. Retain its compiled report contract.
+expected_hid_sha256 = "6552898b2396a5cad9a6af218c7a7bb9c64d19bd34c7bbc8ec60a605c003531e"
+if hashlib.sha256(compiled_descriptor).hexdigest() != expected_hid_sha256:
+    raise SystemExit("Compiled HID descriptor changed from the authenticated Report 1-8 baseline")
 descriptor_artifact = build / "widac-hid-report-descriptor.bin"
 descriptor_artifact.write_bytes(compiled_descriptor)
 tinyusb_manifest = specimen / "firmware/managed_components/espressif__tinyusb/idf_component.yml"
@@ -160,6 +165,7 @@ def compiled_number(command, macro):
 
 macro_fields = {
     "adaptive_asrc": "WIDAC_RX_ADAPTIVE_ASRC",
+    "asrc_v2_control": "WIDAC_RX_V2_CONTROL",
     "estimator": "WIDAC_RX_RATE_ESTIMATOR",
     "observer_profile": "WIDAC_RX_OBSERVER_PROFILE",
     "observer_phase": "WIDAC_RX_OBSERVER_PHASE",
@@ -167,6 +173,7 @@ macro_fields = {
     "kernel": "WIDAC_RX_KERNEL",
     "recovery": "WIDAC_RX_RECOVERY",
     "adaptive_jitter": "WIDAC_RX_ADAPTIVE_JITTER",
+    "jitter_reserve_guard": "WIDAC_RX_JITTER_RESERVE_GUARD",
     "lifecycle": "WIDAC_RX_LIFECYCLE",
     "usb_demand": "WIDAC_RX_USB_DEMAND",
     "usb_centered": "WIDAC_RX_USB_CENTERED",
@@ -175,6 +182,7 @@ macro_fields = {
     "compact_rx_ram": "WIDAC_RX_COMPACT_RAM",
     "runtime_metrics": "WIDAC_RX_RUNTIME_METRICS",
     "speaker_handoff": "WIDAC_SPK_HANDOFF",
+    "duplex_experiment": "WIDAC_DUPLEX_EXPERIMENT",
     "ring_target_frames": "WIDAC_RX_TARGET_FRAMES",
     "jitter_reserve_ms": "WIDAC_RX_JITTER_RESERVE_MS",
 }
@@ -191,6 +199,38 @@ uac_command = uac_entries[0].get("command") or " ".join(uac_entries[0].get("argu
 for macro, field in (("WIDAC_UAC_MIC_EPOCH", "lifecycle"), ("WIDAC_UAC_MIC_DEMAND", "usb_demand"), ("WIDAC_UAC_MIC_CENTERED", "usb_centered"), ("WIDAC_UAC_SPK_HANDOFF", "speaker_handoff")):
     if compiled_number(uac_command, macro) != profile[field]:
         raise SystemExit(f"UAC profile/compiler mismatch: {macro}")
+reverse_configuration = None
+reverse_source = (specimen / "firmware/main/widac_reverse_audio.c").resolve()
+reverse_entries = [e for e in compile_entries if (pathlib.Path(e["directory"]) / e["file"]).resolve() == reverse_source]
+if profile["duplex_experiment"]:
+    if len(reverse_entries) != 1:
+        raise SystemExit("Duplex profile did not compile exactly one reverse firmware adapter")
+    reverse_command = reverse_entries[0].get("command") or " ".join(reverse_entries[0].get("arguments", []))
+    if compiled_number(reverse_command, "WIDAC_DUPLEX_EXPERIMENT") != 1:
+        raise SystemExit("Reverse adapter compiler flag mismatch")
+    if profile["compact_rx_ram"] or not all(profile[f] for f in
+        ("lifecycle", "usb_demand", "usb_centered", "speaker_handoff")):
+        raise SystemExit("Duplex requires full ring storage and owned, IRQ-safe centered UAC on both roles")
+
+    def header_number(path, name):
+        matches = re.findall(rf"^#define\s+{re.escape(name)}\s+(\d+)u?\s*$",
+                             path.read_text(encoding="utf-8"), re.MULTILINE)
+        if len(matches) != 1:
+            raise SystemExit(f"Missing exact reverse configuration macro: {name}")
+        return int(matches[0])
+
+    reverse_root = specimen / "firmware/main"
+    reverse_configuration = {
+        "version": header_number(reverse_root / "widac_reverse_core.h", "WIDAC_REVERSE_EXPERIMENT_VERSION"),
+        "udp_port": header_number(reverse_root / "widac_reverse_audio.h", "WIDAC_REVERSE_PORT"),
+        "capture_ring_target_frames": header_number(reverse_root / "widac_reverse_core.h", "WIDAC_REVERSE_RING_TARGET"),
+        "source_ring_target_frames": header_number(reverse_root / "widac_reverse_core.h", "WIDAC_REVERSE_SOURCE_TARGET"),
+        "source_board": args.role == "tx",
+        "reused_ring": "s_rx_ring" if args.role == "tx" else "s_tx_ring",
+        "physical_full_duplex_qualified": False,
+    }
+elif reverse_entries:
+    raise SystemExit("Disabled duplex profile unexpectedly compiles the reverse firmware adapter")
 elf_sections = []
 elf_static_objects = {}
 with (build / "widac_udp_audio.elf").open("rb") as stream:
@@ -223,6 +263,7 @@ record = {
     "rx_clock_v2": clock_v2,
     "rx_clock_log": clock_log,
     "rx_profile": profile,
+    "reverse_configuration": reverse_configuration,
     "profile_manifest_sha256": sha(profile_path),
     "git_tree": subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD^{tree}"], text=True).strip(),
     "elf_sha256": optional_sha(build / "widac_udp_audio.elf"),
@@ -268,6 +309,7 @@ record = {
         "size_bytes": len(compiled_descriptor),
         "sha256": hashlib.sha256(compiled_descriptor).hexdigest(),
         "matches_source_descriptor": True,
+        "matches_authenticated_report_baseline": True,
         "artifact": descriptor_artifact.name,
     },
     "image": app.name,

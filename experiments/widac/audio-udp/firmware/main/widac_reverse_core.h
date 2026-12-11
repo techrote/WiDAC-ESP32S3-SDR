@@ -10,6 +10,7 @@
 #define WIDAC_REVERSE_EXPERIMENT_VERSION 1u
 #define WIDAC_REVERSE_RING_TARGET 1200u
 #define WIDAC_REVERSE_SOURCE_TARGET 720u
+#define WIDAC_REVERSE_MAX_CALLBACK_FRAMES 1024u
 typedef struct {
     uint64_t usb_input_frames, usb_input_rejected_frames, ring_written_frames;
     uint64_t ring_consumed_frames, ring_discarded_frames;

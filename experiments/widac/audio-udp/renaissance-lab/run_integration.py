@@ -155,10 +155,11 @@ def main():
                          "integrated-tracking-phase-centered", "integrated-tracking-phase-gentle-centered"):
                 if name in profile_ids:
                     receipt["long_cases"] += replay(args.long_seconds, profile_ids[name], 4, group="long-observers")
-            if "integrated-guarded-centered" in profile_ids:
-                for scenario in (1, 2, 4):
-                    receipt["long_cases"] += replay(
-                        args.long_seconds, profile_ids["integrated-guarded-centered"], scenario, group="long-guarded")
+            for name in ("integrated-guarded-centered", "integrated-guarded-resilient-centered"):
+                if name in profile_ids:
+                    for scenario in (1, 2, 4):
+                        receipt["long_cases"] += replay(
+                            args.long_seconds, profile_ids[name], scenario, group="long-guarded")
     actual = receipt["cases"] + receipt["long_cases"]
     all_rows = actual + receipt["fixed48_counterfactual"] + receipt["target_sweep"]
     centered_names = ("integrated-centered", "integrated-low-centered",

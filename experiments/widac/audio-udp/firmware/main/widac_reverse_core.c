@@ -19,6 +19,7 @@ bool widac_reverse_core_init(widac_reverse_core_t *c,bool sender,widac_frame_rin
     if(!sender) {
         widac_jitter_init(j);
         widac_adaptive_playout_config_t cfg=widac_adaptive_playout_defaults(false,10);
+        cfg.reserve_guard=true; /* Preserve the finite reverse queue reserve above safety floor. */
         if(!widac_adaptive_playout_init(&c->playout,&cfg))return false;
     }
     return true;
@@ -32,7 +33,7 @@ void widac_reverse_core_reset(widac_reverse_core_t *c,uint32_t epoch,uint32_t se
     observe(c);
 }
 uint32_t widac_reverse_core_write(widac_reverse_core_t *c,const int16_t *pcm,uint32_t n) {
-    if(!c||!c->sender||!pcm)return 0;
+    if(!c||!c->sender||!pcm||n>WIDAC_REVERSE_MAX_CALLBACK_FRAMES)return 0;
     c->stats.usb_input_frames+=n;
     uint32_t accepted=c->active?widac_frame_ring_write(c->ring,pcm,n):0;
     c->stats.usb_input_rejected_frames+=n-accepted;
@@ -69,7 +70,7 @@ unsigned widac_reverse_core_accept(widac_reverse_core_t *c,const widac_packet_vi
     observe(c);return 1;
 }
 unsigned widac_reverse_core_service(widac_reverse_core_t *c,uint64_t now) {
-    if(!c||c->sender||now<c->next_service_us)return 0;
+    if(!c||c->sender||(now-c->next_service_us)>=UINT64_C(0x8000000000000000))return 0;
     if(now-c->next_service_us>10000u){c->stats.service_deadline_misses++;c->next_service_us=now;}
     c->next_service_us+=5000u;
     unsigned budget=widac_adaptive_playout_budget(&c->playout,c->jitter,widac_frame_ring_used(c->ring),WIDAC_REVERSE_RING_TARGET,now);
@@ -91,7 +92,7 @@ unsigned widac_reverse_core_service(widac_reverse_core_t *c,uint64_t now) {
     observe(c);return done;
 }
 uint32_t widac_reverse_core_capture(widac_reverse_core_t *c,int16_t *pcm,uint32_t n) {
-    if(!c||c->sender||!pcm||n>WIDAC_FRAME_RING_CAPACITY)return 0;
+    if(!c||c->sender||!pcm||n>WIDAC_REVERSE_MAX_CALLBACK_FRAMES)return 0;
     c->stats.capture_frames+=n;
     if(!c->active) {
         memset(pcm,0,(size_t)n*4u);c->stats.capture_inactive_zero_frames+=n;return 0;
@@ -107,6 +108,12 @@ bool widac_reverse_core_accounting(const widac_reverse_core_t *c) {
     if(!c||!c->ring)return false;
     if(c->stats.ring_written_frames!=c->stats.ring_consumed_frames+c->stats.ring_discarded_frames+widac_frame_ring_used(c->ring))return false;
     if(c->sender)return c->stats.usb_input_frames==c->stats.ring_written_frames+c->stats.usb_input_rejected_frames;
+    const widac_adaptive_playout_metrics_t *m=&c->playout.metrics;
+    if(c->stats.rx_packets_accepted!=c->stats.rx_original_packets_played+c->jitter->queued+
+        m->discarded_session_packets+m->discarded_resync_packets+m->discarded_lifecycle_packets)return false;
+    if(c->stats.rx_original_packets_played!=m->delivered_original_packets||
+        c->stats.rx_generated_gap_packets!=m->generated_gap_packets)return false;
+    if((uint32_t)(m->generated_gap_packets+m->inferred_resync_missing_packets)!=c->jitter->missing_packets)return false;
     return c->stats.capture_frames==c->stats.capture_ring_supported_frames+c->stats.capture_priming_zero_frames+c->stats.capture_hard_zero_frames+c->stats.capture_inactive_zero_frames
         &&c->stats.rx_packets_seen==c->stats.rx_packets_accepted+c->stats.rx_packets_rejected
         &&(c->stats.rx_original_packets_played+c->stats.rx_generated_gap_packets)*WIDAC_PACKET_FRAMES==c->stats.ring_written_frames+c->stats.rx_ring_drop_frames;

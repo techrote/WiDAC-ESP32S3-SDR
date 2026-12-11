@@ -1,0 +1,42 @@
+{
+  "schema": "widac-engineering-checkpoint-v1",
+  "disposition": "DRAFT_HOLD",
+  "predecessor": "e94737cb7d3df76b4e257485ae80adf1d45b87bd",
+  "donors": {
+    "firmware": "c693c6ba27a3955c40cb72eb908b8419e082b61a",
+    "dsp": "215d22dbf195603c1b723c25b9257b19ae00a5bf",
+    "transport": "4f4681f8e692bc5b79488d45ab2ae2495a906606"
+  },
+  "completed_experiments": {
+    "run": 48693988384,
+    "linux_job": 149676312786,
+    "windows_job": 149676312801,
+    "long_job": 149676312530,
+    "host_execution_and_accounting": "PASS",
+    "strict_physical_startup": "NOT_RUN; historical failure unchanged",
+    "dsp_virtual_hours": 160,
+    "transport_virtual_hours": 40.6666666667,
+    "coupled_virtual_hours": 54.15
+  },
+  "selected_for_further_qualification": {
+    "balanced_centered": "1200 frame target + guarded10ms reserve + centered USB + cubic; 2h independent clock populations clean, stronger disturbances retain failures; modeled median63-64ms",
+    "resilient_centered": "1440 frame target + guarded20ms reserve + centered USB + cubic; fewer gaps in matched short disturbances, higher latency; long qualification pending",
+    "fidelity_centered": "balanced with FIR16 only; spectral benefit measured but target timing and integrated pipeline candidate pending"
+  },
+  "important_negatives": [
+    "Coarse tracking observer 362ppm error retains explicit FAIL",
+    "Gentle occupancy servo rejected for continuity regressions",
+    "Default FIFO prefill continues to silence first10ms in models; no acceptance relaxation",
+    "Guarded recovery speech missing-span RMSE worse than zeros; no transparent-recovery claim",
+    "Capacity-only USB demand creates about+1893ppm rate bias in pinned model"
+  ],
+  "correction_to_005_scope": "Nine UAC configurations genuinely exercised. Three packet recovery labels used a stale default-only fixture; distinct mode coverage NOT established. Updated fixture and explicit requested-vs-observed mode gate included now.",
+  "new_unqualified_work": [
+    "Actual reverse-port ESP-IDF adapter hooks on both roles, default OFF",
+    "Two independent interleaved reverse-core populations and deterministic actual-adapter race fixture",
+    "v2 controller dynamics isolated in new reader, with independent phase and ownership equivalence test",
+    "30 target image configurations incl matched controls and two-role duplex"
+  ],
+  "hardware_execution": false,
+  "no_merge_or_promotion": true
+}

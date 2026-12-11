@@ -61,7 +61,7 @@ uint32_t widac_reverse_audio_epoch(void) {return atomic_load_explicit(&s_input_e
 esp_err_t widac_reverse_audio_playback(uint8_t *buffer,size_t length) {
     if(!buffer||s_source_board||!atomic_load(&s_initialized))return ESP_ERR_INVALID_STATE;
     uint32_t frames=(uint32_t)(length/WIDAC_FRAME_BYTES);
-    if(frames>WIDAC_FRAME_RING_CAPACITY||length%4u||((uintptr_t)buffer&1u)) {
+    if(frames>WIDAC_REVERSE_MAX_CALLBACK_FRAMES||length%4u||((uintptr_t)buffer&1u)) {
         atomic_fetch_add(&s_invalid_callback,frames);return ESP_ERR_INVALID_ARG;
     }
     if(!lock_now()) {
@@ -74,7 +74,7 @@ esp_err_t widac_reverse_audio_capture(uint8_t *buffer,size_t length,size_t *byte
     if(!buffer||!bytes_read||!s_source_board||!atomic_load(&s_initialized))return ESP_ERR_INVALID_STATE;
     memset(buffer,0,length);*bytes_read=length;
     uint32_t frames=(uint32_t)(length/4u);
-    if(frames>WIDAC_FRAME_RING_CAPACITY||length%4u||((uintptr_t)buffer&1u)) {
+    if(frames>WIDAC_REVERSE_MAX_CALLBACK_FRAMES||length%4u||((uintptr_t)buffer&1u)) {
         atomic_fetch_add(&s_invalid_callback,frames);return ESP_OK;
     }
     if(!lock_now()) {
@@ -114,11 +114,12 @@ static void reverse_task(void *context) {
     (void)context;
     int fd=-1;uint32_t socket_epoch=0;
     uint64_t retry_at=0,next_send=now_us()+2500u,next_log=now_us()+10000000u;
-    TickType_t wake=xTaskGetTickCount();
+    TickType_t wake=xTaskGetTickCount(),period=pdMS_TO_TICKS(1);
+    if(!period)period=1;
     struct sockaddr_in peer={0};peer.sin_family=AF_INET;peer.sin_port=htons(WIDAC_REVERSE_PORT);
     peer.sin_addr.s_addr=inet_addr(s_source_board?"192.168.4.2":"192.168.4.1");
     for(;;) {
-        vTaskDelayUntil(&wake,pdMS_TO_TICKS(1));
+        vTaskDelayUntil(&wake,period);
         uint64_t begin=now_us(),now=begin;
         uint32_t requested=atomic_load_explicit(&s_requested_epoch,memory_order_acquire);
         bool connected=atomic_load_explicit(s_peer,memory_order_acquire);
@@ -165,9 +166,23 @@ static void reverse_task(void *context) {
                     atomic_fetch_add(&s_invalid,1);continue;
                 }
                 if(lock_now()) {
-                    sync_epoch(now);
-                    unsigned accepted=widac_reverse_core_accept(&s_core,&packet,now);
-                    if(accepted==2u)atomic_fetch_add_explicit(&s_input_epoch,1,memory_order_acq_rel);
+                    /* The socket belongs to one epoch. Never adopt a datagram
+                     * dequeued before a concurrent endpoint/peer transition. */
+                    uint32_t before=atomic_load_explicit(&s_requested_epoch,memory_order_acquire);
+                    if(socket_epoch!=before)atomic_fetch_add(&s_generation_discarded,1);
+                    else {
+                        sync_epoch(now);
+                        if(s_core.epoch!=socket_epoch)atomic_fetch_add(&s_generation_discarded,1);
+                        else {
+                            unsigned accepted=widac_reverse_core_accept(&s_core,&packet,now);
+                            if(accepted==2u)atomic_fetch_add_explicit(&s_input_epoch,1,memory_order_acq_rel);
+                            if(socket_epoch!=atomic_load_explicit(&s_requested_epoch,memory_order_acquire)) {
+                                /* Count the accepted input and its lifecycle
+                                 * discard; pending USB PCM is epoch-fenced. */
+                                sync_epoch(now);atomic_fetch_add(&s_generation_discarded,1);
+                            }
+                        }
+                    }
                     unlock();
                 } else atomic_fetch_add(&s_wire_lock_rejected,1);
             }

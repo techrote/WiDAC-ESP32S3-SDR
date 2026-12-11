@@ -186,3 +186,83 @@ diagnostics. See USB-SERVICE-AUDIT.md for the pre-existing IRQ/consumer race,
 its independently injected fixture, full-slot pressure and the in-flight
 lifecycle limitation. Reference image restoration and original default
 behavior remain available with the option off.
+
+## Disabled reverse-audio experiment
+
+`-DWIDAC_DUPLEX_EXPERIMENT=ON` / `-DuplexExperiment` adds a version-labelled
+reverse direction on UDP49001 while the original UDP49000 path and HID reports
+keep their contracts. Both roles enable microphone epoch fencing, centered
+demand and owned speaker handoff. The exact flags and compiled reverse adapter
+are checked in the receipt. The option is off by default and incompatible with
+compact RX allocation.
+
+On the Source/TX board, the otherwise silent USB capture endpoint receives
+reverse audio using the previously unused s_rx_ring and s_jitter. On the
+Sink/RX board, the otherwise ignored USB playback endpoint sends reverse audio
+using the previously unused s_tx_ring. Playback uses the existing mute/volume
+gain policy. The reverse source and capture ring targets are independently
+720 and 1200 frames. Existing microphone prefill remains unchanged.
+
+Initialization precedes Wi-Fi and UAC activation. Stream and peer events fence
+the reverse epoch; the Source microphone epoch getter also detects accepted new
+reverse-source sessions. The adapter uses nonblocking callback ownership and
+separate zero/rejection counters when it cannot acquire the core. Its single
+8192-byte task, priority 3 on core 1, is additional task-stack memory; the two
+PCM rings and source jitter object are reused rather than duplicated.
+
+The reverse module retains source missing/generated-gap, ring hard-zero,
+callback-lock zero/rejection, socket generation and post-enqueue epoch
+observations. Reverse activation currently clears prebuffer and records resulting
+startup zeros. Full-duplex airtime, contention, USB coexistence and continuity
+remain separate physical qualification requirements. A successful pair of
+target builds or independent one-way runs is not full-duplex acceptance.
+
+## Centered guarded candidates for matched physical comparison
+
+The later balanced-centered and resilient-centered profiles preserve the
+earlier integrated-* profiles as independently buildable negative controls.
+They implement the exact coupled-model configurations agreed with transport:
+cubic kernel 1, original STABLE observer profile 0, normal adaptive PI
+(phase-servo off), adaptive packet reserve with reserve_guard true, microphone
+epoch fencing, demand gating and centered refill. Neither packet concealment
+nor ring concealment is enabled; compact allocation remains off unless
+independently requested.
+
+| Candidate | Ring target | Queue minimum / maximum | Distinguishing behavior |
+|---|---:|---|---|
+| balanced-centered | 1200 frames | 10 / 40 ms | Guarded reserve plus centered UAC |
+| resilient-centered | 1440 frames | 20 / 40 ms | Additional fixed ring and initial queue reserve |
+| fidelity-centered | 1200 frames | 10 / 40 ms | balanced-centered with FIR16 kernel 3 only |
+
+All use the existing 10 ms gap wait, 5 s stable decay, 50 ms outage and 1 ms
+margin. The PCM target remains fixed: queue reserve changes cannot retune the
+ASRC setpoint. Physical strict startup acceptance and original 539-frame
+microphone FIFO prefill remain unchanged.
+
+The coupled model supports comparing centered demand against capacity-induced
+USB rate bias, and guarded queue retention against a no-loss jitter failure.
+It does not establish physical latency or continuity. In the first short
+population balanced operation still produced generated gaps under jitter and
+hard zeros during a 30 ms interruption; the higher-reserve candidate traded
+more modeled latency for better interruption continuity. Retain those results
+and long-run outcomes rather than replacing a missing-data counter with a PASS.
+fidelity-centered needs its own coupled and target cost qualification; the
+kernel-only mapping does not establish its real-time margin.
+
+## Causal predecessor-control option
+
+linear-v2-control differs from linear-v3 only by the adaptive reader's explicit
+predecessor controller option. phase-v2-control differs from estimator-phase
+by that same factor. The option restores predecessor P3/I3 dynamics and an
+immediate bounded correction instead of the new reader's P3/I1 and correction
+slew. Interpolation arithmetic, history and missing-source accounting still
+belong to the selected adaptive reader; this is not a claim of identical PCM
+bits to the historical linear implementation.
+
+`-DWIDAC_RX_V2_CONTROL=ON` / `-RxV2Control` applies this factor independently
+to an adaptive-reader profile, including cubic or FIR candidates. It is off by
+default. Nonadaptive reader profiles and combinations with the independently
+adverse gentle phase servo are rejected. The manifest and compiler receipt
+record asrc_v2_control, and every ASRC lifecycle reset restores the selected
+control flag. Direct and coupled matched populations must qualify it before
+changing a selected candidate.

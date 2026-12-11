@@ -158,7 +158,14 @@ void widac_adaptive_asrc_init(widac_adaptive_asrc_t *s,
     s->recovery_enabled=recovery;
 }
 static int32_t phase_proportional(const widac_adaptive_asrc_t *s,bool rate_valid,bool gentle) {
-    return gentle&&rate_valid?s->core.filtered_error_q8/512:3*s->core.filtered_error_q8/256;
+    return gentle&&rate_valid&&!s->v2_control_dynamics?s->core.filtered_error_q8/512:3*s->core.filtered_error_q8/256;
+}
+void widac_adaptive_asrc_set_v2_control(widac_adaptive_asrc_t *s,bool enabled) {
+    if(!s||s->v2_control_dynamics==enabled)return;
+    int32_t old=phase_proportional(s,s->rate_valid,s->gentle_phase_servo);
+    s->v2_control_dynamics=enabled;
+    int32_t next=phase_proportional(s,s->rate_valid,s->gentle_phase_servo);
+    s->core.integral_ppm_q16=clamp32((int64_t)s->core.integral_ppm_q16+(int64_t)(old-next)*65536,1500*65536);
 }
 void widac_adaptive_asrc_set_phase_servo(widac_adaptive_asrc_t *s,bool enabled) {
     if(!s||s->gentle_phase_servo==enabled)return;
@@ -230,8 +237,9 @@ uint32_t widac_frame_ring_read_adaptive(widac_frame_ring_t *r,widac_adaptive_asr
     int32_t feedforward=s->rate_valid?s->rate_ppm:0;
     int32_t integral=s->core.integral_ppm_q16;
     if(!s->disturbed)
-        integral=clamp32((int64_t)integral+(int64_t)s->core.filtered_error_q8*dt*256/
-            (48000u*(s->gentle_phase_servo&&s->rate_valid?8u:1u)),1500*65536);
+        integral=clamp32((int64_t)integral+(int64_t)s->core.filtered_error_q8*dt*256*
+            (s->v2_control_dynamics?3u:1u)/
+            (48000u*(s->gentle_phase_servo&&s->rate_valid&&!s->v2_control_dynamics?8u:1u)),1500*65536);
     int32_t proposed=prop+integral/65536+feedforward;
     if((proposed>=-2000&&proposed<=2000)||
        (proposed>2000&&integral<s->core.integral_ppm_q16)||
@@ -239,7 +247,8 @@ uint32_t widac_frame_ring_read_adaptive(widac_frame_ring_t *r,widac_adaptive_asr
     int32_t requested=clamp32(prop+s->core.integral_ppm_q16/65536+feedforward,2000);
     int32_t slew=(int32_t)((uint64_t)dt*800/48000);
     if(slew<1)slew=1;
-    s->core.correction_ppm+=clamp32((int64_t)requested-s->core.correction_ppm,slew);
+    if(s->v2_control_dynamics)s->core.correction_ppm=requested;
+    else s->core.correction_ppm+=clamp32((int64_t)requested-s->core.correction_ppm,slew);
     uint64_t step=(uint64_t)(INT64_C(4294967296)+INT64_C(4294967296)*s->core.correction_ppm/1000000);
     uint64_t phase=(s->core.phase_q16<<16)|s->core.phase_sub_q16;
     uint32_t missing=0;

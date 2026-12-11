@@ -12,7 +12,7 @@ permissions:
   actions: read
 concurrency:
   group: widac-r002-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   offline:
     name: Production source and recording evaluator (${{ matrix.os }})
@@ -63,12 +63,13 @@ jobs:
           p = subprocess.run(args)
           assert p.returncode == 4, "Historical FAIL must remain an adverse result"
       - name: Install speech generator for reproducible auditions
-        if: runner.os == 'Linux'
+        if: always() && runner.os == 'Linux'
         shell: bash
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends espeak-ng
       - name: Run DSP kernels, numerical references and matched clock population
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
@@ -112,6 +113,19 @@ jobs:
         shell: bash
         run: |
           python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 30 --sanitize --output "$RUNNER_TEMP/widac-r002/integration-sanitizers.json"
+      - name: Test actual reverse core and ESP-IDF adapter ownership
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" && -d /c/mingw64/bin ]]; then
+            export PATH="/c/mingw64/bin:$PATH"
+          fi
+          python experiments/widac/audio-udp/renaissance-lab/run_reverse.py --output "$RUNNER_TEMP/widac-r002/reverse.json"
+      - name: Sanitize reverse core and adapter
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: python experiments/widac/audio-udp/renaissance-lab/run_reverse.py --sanitize --output "$RUNNER_TEMP/widac-r002/reverse-sanitizers.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -156,16 +170,48 @@ jobs:
           if-no-files-found: error
 
   target:
-    name: ESP32-S3 ${{ matrix.profile }}
+    name: ESP32-S3 ${{ matrix.label }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        profile: [linear-v3, estimator, estimator-q16, estimator-tracking, estimator-phase, observer-servo, resampler, resampler-fir8, resampler-fir16, jitter, lifecycle, usb-demand, usb-demand-centered, diagnostic-centered, compact-rx, packet-recovery, packet-recovery-hold, packet-recovery-guarded, integrated-low, integrated-balanced, integrated-resilient]
+        include:
+          - {profile: original, role: tx, duplex: 'ON', label: duplex-source-tx}
+          - {profile: usb-demand-centered, role: rx, duplex: 'ON', label: duplex-sink-rx}
+          - {profile: linear-v2-control, role: rx, duplex: 'OFF', label: linear-v2-control-rx}
+          - {profile: phase-v2-control, role: rx, duplex: 'OFF', label: phase-v2-control-rx}
+          - {profile: balanced-centered, role: rx, duplex: 'OFF', label: balanced-centered-rx}
+          - {profile: resilient-centered, role: rx, duplex: 'OFF', label: resilient-centered-rx}
+          - {profile: fidelity-centered, role: rx, duplex: 'OFF', label: fidelity-centered-rx}
+          - {profile: original, role: rx, duplex: 'OFF', label: original-rx}
+          - {profile: clock-v2, role: rx, duplex: 'OFF', label: clock-v2-rx}
+          - {profile: linear-v3, role: rx, duplex: 'OFF', label: linear-v3-rx}
+          - {profile: estimator, role: rx, duplex: 'OFF', label: estimator-rx}
+          - {profile: estimator-q16, role: rx, duplex: 'OFF', label: estimator-q16-rx}
+          - {profile: estimator-tracking, role: rx, duplex: 'OFF', label: estimator-tracking-rx}
+          - {profile: estimator-phase, role: rx, duplex: 'OFF', label: estimator-phase-rx}
+          - {profile: observer-servo, role: rx, duplex: 'OFF', label: observer-servo-rx}
+          - {profile: resampler, role: rx, duplex: 'OFF', label: resampler-rx}
+          - {profile: resampler-fir8, role: rx, duplex: 'OFF', label: resampler-fir8-rx}
+          - {profile: resampler-fir16, role: rx, duplex: 'OFF', label: resampler-fir16-rx}
+          - {profile: jitter, role: rx, duplex: 'OFF', label: jitter-rx}
+          - {profile: lifecycle, role: rx, duplex: 'OFF', label: lifecycle-rx}
+          - {profile: usb-demand, role: rx, duplex: 'OFF', label: usb-demand-rx}
+          - {profile: usb-demand-centered, role: rx, duplex: 'OFF', label: usb-demand-centered-rx}
+          - {profile: diagnostic-centered, role: rx, duplex: 'OFF', label: diagnostic-centered-rx}
+          - {profile: compact-rx, role: rx, duplex: 'OFF', label: compact-rx-rx}
+          - {profile: packet-recovery, role: rx, duplex: 'OFF', label: packet-recovery-rx}
+          - {profile: packet-recovery-hold, role: rx, duplex: 'OFF', label: packet-recovery-hold-rx}
+          - {profile: packet-recovery-guarded, role: rx, duplex: 'OFF', label: packet-recovery-guarded-rx}
+          - {profile: integrated-low, role: rx, duplex: 'OFF', label: integrated-low-rx}
+          - {profile: integrated-balanced, role: rx, duplex: 'OFF', label: integrated-balanced-rx}
+          - {profile: integrated-resilient, role: rx, duplex: 'OFF', label: integrated-resilient-rx}
     env:
       PROFILE: ${{ matrix.profile }}
+      ROLE: ${{ matrix.role }}
+      DUPLEX: ${{ matrix.duplex }}
       IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e
       PROJECT: experiments/widac/audio-udp/firmware
     steps:
@@ -199,18 +245,19 @@ jobs:
           build="$RUNNER_TEMP/widac-rx-build"
           source "$sdk/export.sh"
           idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" \
-            -D WIDAC_ROLE=rx -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
+            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
             -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 reconfigure
           python "$PROJECT/patch_tinyusb_hid_instrumentation.py" --component-root "$PROJECT/managed_components/espressif__tinyusb" --lock-path "$PROJECT/dependencies.lock"
           idf.py -C "$PROJECT" -B "$build" -D IDF_TARGET=esp32s3 -D SDKCONFIG="$build/sdkconfig" \
-            -D WIDAC_ROLE=rx -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
+            -D WIDAC_ROLE="$ROLE" -D WIDAC_DUPLEX_EXPERIMENT="$DUPLEX" -D WIDAC_AP_CHANNEL=13 -D CMAKE_EXPORT_COMPILE_COMMANDS=ON -D WIDAC_RX_PROFILE="$PROFILE" \
             -D WIDAC_RX_CLOCK_LOG=OFF -D WIDAC_WIFI_COUNTRY_CODE=GB -D WIDAC_NETWORK_TAG=R18-CH13 build
-          python "$PROJECT/receipt.py" --build "$build" --sdk "$sdk" --role rx --wifi-country-code GB --network-tag R18-CH13 > "$build/receipt.stdout.json"
+          python "$PROJECT/receipt.py" --build "$build" --sdk "$sdk" --role "$ROLE" --ap-channel 13 --wifi-country-code GB --network-tag R18-CH13 > "$build/receipt.stdout.json"
           python - "$build" <<'PY'
           import hashlib, json, os, pathlib, subprocess, sys
           b=pathlib.Path(sys.argv[1])
-          r=json.loads((b/"widac-rx-build-receipt.json").read_text())
-          assert r["rx_profile"]["profile"] == os.environ["PROFILE"], r
+          r=json.loads((b/("widac-"+os.environ["ROLE"]+"-build-receipt.json")).read_text())
+          assert r["role"] == os.environ["ROLE"] and r["rx_profile"]["profile"] == os.environ["PROFILE"], r
+          assert bool(r["rx_profile"]["duplex_experiment"]) == (os.environ["DUPLEX"] == "ON"), r
           assert r["idf_revision"] == os.environ["IDF_SHA"]
           assert r["source_revision"] == subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
           assert r["uac_mic_prefill_on_start"] == "y"
@@ -222,13 +269,13 @@ jobs:
           print("WIDAC_TARGET_RECEIPT " + json.dumps({k:r[k] for k in fields}, sort_keys=True))
           PY
           mkdir -p "$RUNNER_TEMP/widac-r002-target"
-          for file in widac_udp_audio.bin widac_udp_audio.elf widac_udp_audio.map sdkconfig widac-profile.json widac-rx-build-receipt.json widac-hid-report-descriptor.bin; do
+          for file in widac_udp_audio.bin widac_udp_audio.elf widac_udp_audio.map sdkconfig widac-profile.json "widac-$ROLE-build-receipt.json" widac-hid-report-descriptor.bin; do
             cp "$build/$file" "$RUNNER_TEMP/widac-r002-target/"
           done
           git rev-parse HEAD HEAD^{tree} > "$RUNNER_TEMP/widac-r002-target/SOURCE.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: widac-r002-${{ matrix.profile }}-rx-firmware
+          name: widac-r002-${{ matrix.label }}-firmware
           path: ${{ runner.temp }}/widac-r002-target
           if-no-files-found: error
 
