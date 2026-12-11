@@ -14,7 +14,7 @@ import wave
 import numpy as np
 
 FS=48000
-NAMES=["linear_q32_round","cubic_catmull_rom_q20","fir8_lanczos4_q30"]
+NAMES=["linear_q32_round","cubic_catmull_rom_q20","fir8_lanczos4_q30","fir16_lanczos8_q30"]
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -55,7 +55,7 @@ def spectrum(lib):
             sl=slice(16,n-16);truth=truth[sl];pos=position[sl]
             basis=np.column_stack((np.sin(2*np.pi*frequency*pos/FS),
                                    np.cos(2*np.pi*frequency*pos/FS),np.ones(len(pos))))
-            for kind in range(3):
+            for kind in range(len(NAMES)):
                 rendered,clips=render(lib,source,n,ppm,kind,phase)
                 actual=rendered[sl].astype(np.float64)
                 coefficients=np.linalg.lstsq(basis,actual,rcond=None)[0]
@@ -139,7 +139,7 @@ def auditions(lib,out):
     entries=[]
     for name,source in signals.items():
         source_path=out/f"{name}_source.wav";wav(source_path,source)
-        for kind in range(3):
+        for kind in range(len(NAMES)):
             rendered,clips=render(lib,source,int((len(source)-8)/1.0009),900,kind)
             path=out/f"{name}_{NAMES[kind]}.wav";wav(path,rendered)
             entries.append({"file":path.name,"kind":"resampler_audition","input":source_path.name,
@@ -212,7 +212,7 @@ def main():
     report={"schema":1,"evidence_class":"synthetic_host_C_audio","physical_recording":False,
         "sample_rate":FS,"format":"stereo_PCM16","library_sha256":sha(a.library),
         "spectral":frequency,"auditions":audio,"speech":speech,
-        "limits":["FIR8 is near-unity fractional-delay interpolation, not arbitrary-ratio SRC.",
+        "limits":["FIR8/FIR16 are near-unity fractional-delay interpolation, not arbitrary-ratio SRC.",
           "No listening panel or physical CPU/callback timing measured.",
           "High-frequency residual and amplitude response remain explicit; no transparency claim.",
           "Recovery uses a bounded prediction, not reconstruction of missing original samples."]}

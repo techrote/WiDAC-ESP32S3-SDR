@@ -219,7 +219,11 @@ unsigned widac_adaptive_playout_budget(widac_adaptive_playout_t *a,widac_jitter_
         }else if(j->queued>=WIDAC_JITTER_SLOTS-2u)budget=2u;
         else if(a->urgent)budget=2u;
         else if(j->queued>a->reserve_packets+1u)budget=used<=target+480u?2u:1u;
-        else if(j->queued<=a->reserve_packets&&used>=target+WIDAC_PACKET_FRAMES)budget=0u;
+        /* The original opportunistic reserve can drain while the ASRC removes
+         * excess ring phase. Guarded mode keeps this queue delay independent:
+         * emergency refill above still wins, and ring target is unchanged. */
+        else if(j->queued<=a->reserve_packets&&
+            (a->config.reserve_guard||used>=target+WIDAC_PACKET_FRAMES))budget=0u;
         else budget=1u;
     }
     budget=min_u(budget,min_u(room,2u));

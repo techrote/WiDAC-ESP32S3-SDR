@@ -167,10 +167,25 @@ static void budgets(void){
     CHECK(widac_adaptive_playout_budget(&a,&j,4097,1200,1000000)==0);
     CHECK(widac_adaptive_playout_budget(&a,&j,0,4096,1000000)==0);
 }
+
+static void guarded_budgets(void){
+    widac_adaptive_playout_t a;widac_jitter_t j;
+    for(unsigned reserve=1;reserve<=8;reserve*=2){
+        init(&a,&j,false,reserve*5u);
+        a.config.reserve_guard=true;j.have_session=true;j.primed=true;
+        for(unsigned q=0;q<=16;++q)for(unsigned used=0;used<=4096;++used){
+            j.queued=(uint8_t)q;
+            unsigned b=widac_adaptive_playout_budget(&a,&j,used,1200,1000000);
+            CHECK(b<=2);CHECK(b*240u<=4096u-used);
+            if(used<720u)CHECK(b==2u);
+            if(q<=reserve&&used>=720u)CHECK(b==0u);
+        }
+    }
+}
 int main(void){
     for(unsigned k=0;k<sizeof(pcm);++k)pcm[k]=(uint8_t)(k*73+11);
     basics();reorder_and_wrap();resync_and_reprime();gap_repair();
-    quantile_reordering();fault_fuzz();budgets();
+    quantile_reordering();fault_fuzz();budgets();guarded_budgets();
     printf("{\"test\":\"adaptive_transport_boundaries\",\"checks\":%u,\"controller_bytes\":%zu,\"jitter_bytes\":%zu,\"status\":\"PASS\"}\n",
         checks,sizeof(widac_adaptive_playout_t),sizeof(widac_jitter_t));
     return 0;

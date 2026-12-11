@@ -18,17 +18,24 @@ typedef struct {
     uint32_t epoch_resets;
 } widac_packet_recovery_t;
 
-static inline void widac_packet_recovery_init(widac_packet_recovery_t *r)
+static inline void widac_packet_recovery_init_mode(widac_packet_recovery_t *r,
+                                                   widac_audio_recovery_mode_t mode)
 {
     memset(r, 0, sizeof(*r));
-    widac_audio_recovery_init(&r->signal);
+    widac_audio_recovery_init_mode(&r->signal, mode);
+}
+
+static inline void widac_packet_recovery_init(widac_packet_recovery_t *r)
+{
+    widac_packet_recovery_init_mode(r, WIDAC_RECOVERY_AR2);
 }
 
 static inline void widac_packet_recovery_apply(widac_packet_recovery_t *r,
     int16_t *samples, uint32_t frames, bool missing, uint32_t generation)
 {
     if (!r->have_generation || r->generation != generation) {
-        widac_audio_recovery_init(&r->signal);
+        const widac_audio_recovery_mode_t mode = r->signal.mode;
+        widac_audio_recovery_init_mode(&r->signal, mode);
         r->generation = generation;
         r->have_generation = true;
         ++r->epoch_resets;

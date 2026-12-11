@@ -43,6 +43,16 @@ typedef struct {
     uint8_t regression_points;
     uint8_t minimum_points;
     uint8_t smoothing_divisor;
+    /* Optional phase-assisted demand-clock coordinate. Not delivered frames. */
+    uint64_t phase_output_frame;
+    uint64_t phase_output_time_us;
+    uint32_t phase_generation;
+    uint32_t phase_us_per_frame_q16;
+    uint32_t phase_good_intervals;
+    uint32_t phase_projected_observations;
+    uint32_t phase_invalid_intervals;
+    uint32_t phase_monotonic_clamps;
+    bool phase_have_anchor;
 } widac_rate_observer_t;
 void widac_rate_observer_init(widac_rate_observer_t *observer);
 void widac_rate_observer_init_profile(widac_rate_observer_t *observer,
@@ -53,6 +63,17 @@ bool widac_rate_observer_update(widac_rate_observer_t *observer,
                                 uint64_t arrival_time_us,
                                 uint64_t output_frontier,
                                 uint32_t generation, bool eligible);
+/* Additive alternative: timestamp and frontier must be one coherent snapshot
+ * at actual microphone callback demand, in the same monotonic clock domain as
+ * arrival_time_us. Callback phase is projected only as a regression coordinate.
+ * No sample-delivery or loss counter may use the projected coordinate. */
+bool widac_rate_observer_update_phase(widac_rate_observer_t *observer,
+                                      uint64_t source_frontier,
+                                      uint64_t sender_time_us,
+                                      uint64_t arrival_time_us,
+                                      uint64_t output_frontier,
+                                      uint64_t output_event_us,
+                                      uint32_t generation, bool eligible);
 typedef struct {
     widac_asrc_t core; /* Snapshot preserves historical Report 8 field meanings. */
     widac_resampler_kind_t kernel;
@@ -62,7 +83,7 @@ typedef struct {
     bool gentle_phase_servo;
     int32_t rate_ppm;
     uint32_t target_frames;
-    int16_t history[3][2];
+    int16_t history[7][2];
     uint32_t history_count;
     widac_audio_recovery_t recovery;
     uint64_t ring_supported_output_frames;

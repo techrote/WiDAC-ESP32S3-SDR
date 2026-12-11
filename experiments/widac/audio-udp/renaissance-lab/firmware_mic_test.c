@@ -8,6 +8,9 @@ static uint32_t epoch;
 static unsigned callback_calls;
 static unsigned callback_fault;
 static uint8_t sample_byte;
+static unsigned speaker_calls, speaker_fault;
+static uint8_t speaker_before[8], speaker_after[8];
+static size_t speaker_lengths[8];
 #if WIDAC_UAC_MIC_EPOCH
 static void change_epoch_on_write(void){++epoch;}
 #endif
@@ -20,12 +23,41 @@ static esp_err_t input(uint8_t *out,size_t length,size_t *read,void *ctx){
     if(callback_fault==4)*read=length+1;
     return ESP_OK;
 }
+static void speaker_irq(void){
+    fixture_isr=true;
+    CHECK(tud_audio_rx_done_isr(0,192,0,1,1));
+    fixture_isr=false;
+    CHECK(fixture_lock_depth==0);
+#if WIDAC_UAC_MIC_EPOCH || WIDAC_UAC_SPK_HANDOFF
+    CHECK(fixture_task_api_in_isr==0);
+#endif
+}
+static esp_err_t output(uint8_t *data,size_t length,void *ctx){
+    (void)ctx;
+    CHECK(!fixture_isr&&fixture_lock_depth==0);
+    const unsigned at=speaker_calls++;
+    CHECK(at<8&&length>0);
+    speaker_before[at]=data[0];speaker_lengths[at]=length;
+    if(at==0&&speaker_fault){
+        if(speaker_fault==3){
+            uac_device_notify_bus_event(UAC_DEVICE_BUS_SUSPENDED);
+            uac_device_notify_bus_event(UAC_DEVICE_BUS_RESUMED);
+        }else{
+            fixture_spk_available=192;fixture_spk_byte=2;speaker_irq();
+            if(speaker_fault==2){fixture_spk_available=192;fixture_spk_byte=3;speaker_irq();}
+        }
+    }
+    speaker_after[at]=data[0];
+    return ESP_OK;
+}
 static void reset_fixture(void){
     if(s_uac_device){free(s_uac_device);s_uac_device=NULL;}
     fixture_fifo.used=0;fixture_fifo.depth=CFG_TUD_AUDIO_FUNC_1_EP_IN_SW_BUF_SZ;
     fixture_accepted_size=0;fixture_accept_limit=UINT32_MAX;fixture_no_fifo=false;fixture_on_write=NULL;
     fixture_notifications=0;fixture_lock_depth=0;fixture_isr=false;fixture_isr_notifications=0;fixture_task_api_in_isr=0;epoch=1;callback_calls=0;callback_fault=0;sample_byte=0;
-    uac_device_config_t cfg={.skip_tinyusb_init=true,.input_cb=input,.input_epoch_cb=input_epoch,.spk_itf_num=1,.mic_itf_num=2};
+    speaker_calls=0;speaker_fault=0;fixture_spk_available=0;fixture_spk_byte=0;
+    memset(speaker_before,0,sizeof(speaker_before));memset(speaker_after,0,sizeof(speaker_after));
+    uac_device_config_t cfg={.skip_tinyusb_init=true,.output_cb=output,.input_cb=input,.input_epoch_cb=input_epoch,.spk_itf_num=1,.mic_itf_num=2};
     CHECK(uac_device_init(&cfg)==ESP_OK);
     tusb_control_request_t open={.wIndex=2,.wValue=1};
     CHECK(tud_audio_set_itf_cb(0,&open));
@@ -35,12 +67,24 @@ static void produce_once(void){
     if(!setjmp(fixture_task_return))usb_mic_task(NULL);
     fixture_running_task=false;CHECK(fixture_lock_depth==0);
 }
+static void prepare_speaker(void){
+    tusb_control_request_t open={.wIndex=1,.wValue=1};
+    CHECK(tud_audio_set_itf_cb(0,&open));
+    fixture_now_us+=1000000;
+    fixture_spk_available=0;speaker_irq(); /* source-derived new-play clear */
+    fixture_spk_available=960;fixture_spk_byte=1;speaker_irq();
+}
+static void speaker_once(void){
+    fixture_running_task=true;fixture_task_waits=0;
+    if(!setjmp(fixture_task_return))usb_spk_task(NULL);
+    fixture_running_task=false;CHECK(fixture_lock_depth==0);
+}
 static void drain_endpoint(void){
     fixture_isr=true;
     CHECK(tud_audio_tx_done_isr(0,192,0,0x81,1));
     fixture_isr=false;
     CHECK(fixture_lock_depth==0);
-#if WIDAC_UAC_MIC_EPOCH
+#if WIDAC_UAC_MIC_EPOCH || WIDAC_UAC_SPK_HANDOFF
     CHECK(fixture_task_api_in_isr==0);
 #endif
 }
@@ -128,6 +172,37 @@ int main(void){
     reset_fixture();fixture_fifo.used=0;produce_once();uac_device_notify_bus_event(UAC_DEVICE_BUS_UNMOUNTED);drain_endpoint();
     CHECK(s_uac_device->mic_data_size==0);CHECK(s_uac_device->mic_service.discarded_epoch_bytes==1920);
 #endif
-    printf("{\"adapter\":\"production-usb_device_uac.c\",\"epoch\":%d,\"demand\":%d,\"centered\":%d,\"prefill\":%d,\"assertions\":%u,\"status\":\"PASS-scoped-host\"}\n",WIDAC_UAC_MIC_EPOCH,WIDAC_UAC_MIC_DEMAND,WIDAC_UAC_MIC_CENTERED,CONFIG_UAC_MIC_PREFILL_ON_START,test_count);
+    /* An actual RX IRQ while output_cb reads must never mutate its slot. */
+    reset_fixture();prepare_speaker();speaker_fault=1;speaker_once();
+    CHECK(speaker_before[0]==1);
+#if WIDAC_UAC_SPK_HANDOFF
+    CHECK(speaker_after[0]==1&&speaker_calls==2);
+    CHECK(speaker_before[1]==2&&speaker_after[1]==2);
+    CHECK(s_uac_device->spk_service.callback_offered_bytes==1152);
+    reset_fixture();prepare_speaker();speaker_fault=2;speaker_once();
+    CHECK(speaker_after[0]==1&&speaker_calls==2);
+    CHECK(s_uac_device->spk_service.backpressure_events==1);
+    CHECK(fixture_spk_available==192); /* Third block remains in TinyUSB. */
+    speaker_irq();speaker_once();
+    CHECK(speaker_calls==3&&speaker_before[2]==3&&speaker_after[2]==3);
+    CHECK(s_uac_device->spk_service.drained_bytes==1344);
+    CHECK(s_uac_device->spk_service.callback_offered_bytes==1344);
+    reset_fixture();prepare_speaker();speaker_fault=3;speaker_once();
+    CHECK(speaker_calls==1&&speaker_after[0]==1);
+    CHECK(s_uac_device->spk_service.cross_epoch_callback_bytes==960);
+    reset_fixture();prepare_speaker();uac_device_notify_bus_event(UAC_DEVICE_BUS_UNMOUNTED);
+    speaker_once();
+    CHECK(speaker_calls==0&&s_uac_device->spk_service.discarded_epoch_bytes==960);
+    reset_fixture();prepare_speaker();speaker_once();
+    s_uac_device->spk_bytes_per_ms=sizeof(s_uac_device->spk_buf)/2u+1u;
+    fixture_spk_available=(unsigned)s_uac_device->spk_bytes_per_ms;speaker_irq();
+    CHECK(s_uac_device->spk_service.oversize_events==1);
+    CHECK(fixture_spk_available==s_uac_device->spk_bytes_per_ms);
+    CHECK(s_uac_device->spk_service.drained_bytes==s_uac_device->spk_service.callback_offered_bytes);
+#else
+    CHECK(speaker_after[0]==2&&speaker_calls==1); /* Retained overwrite/drop negative. */
+    CHECK(s_uac_device->spk_data_size==0); /* Newly arrived block was erased. */
+#endif
+    printf("{\"adapter\":\"production-usb_device_uac.c\",\"epoch\":%d,\"demand\":%d,\"centered\":%d,\"speaker_owned\":%d,\"prefill\":%d,\"assertions\":%u,\"status\":\"PASS-scoped-host\"}\n",WIDAC_UAC_MIC_EPOCH,WIDAC_UAC_MIC_DEMAND,WIDAC_UAC_MIC_CENTERED,WIDAC_UAC_SPK_HANDOFF,CONFIG_UAC_MIC_PREFILL_ON_START,test_count);
     free(s_uac_device);return 0;
 }

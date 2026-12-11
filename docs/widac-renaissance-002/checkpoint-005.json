@@ -1,0 +1,34 @@
+{
+  "schema": "widac-engineering-checkpoint-v1",
+  "utc": "2026-12-11T01:58:00Z",
+  "disposition": "DRAFT_HOLD",
+  "predecessor": "283271d393c374e559a22b39251cb1d12d4b7a3f",
+  "tree": "644b7a098562312b5a9638f443376c3292c7abca",
+  "donors": {
+    "firmware": "142c3f3701c682413fd8e8aa7659e550d8145f35",
+    "dsp": "c32399906b66798843330d1ef9d5fc47947c5aa9",
+    "transport": "03353a9cc7cba419c1033b2cb701a178ba70bdb0"
+  },
+  "completed": {
+    "target_profiles": 16,
+    "all_target_builds_pass": true,
+    "windows_portable_evaluator": true,
+    "historical_archives_byte_verified": 7,
+    "archived_wavs_reanalysed": 6,
+    "compact_rx_internal_ram_saving_bytes": 16392
+  },
+  "retained_failures": {
+    "coarse_tracking_observer": "400ppm input ->38ppm final; exact <200ppm error selection goal failed; separate candidate FAIL now allows independent experiments",
+    "adaptive_jitter": "e845 120s jitter, zero injected loss, 874 generated gap packets vs clock-v2 zero; reserve guard remains opt-in",
+    "physical_startup": "15/20 historical lifecycle passed;19/20 first10ms slices silent; original acceptance unchanged",
+    "raw_R26_archive_access": "403 draft release download with available token; metadata recovered, raw R26 WAVs unavailable"
+  },
+  "next": [
+    "Run independent DSP, transport, coupled pipeline and sanitizer steps",
+    "Compare phase observer and guarded reserve with unchanged targets",
+    "Compile and test optional reverse audio adapter after UAC hooks",
+    "Select candidates from measured results; write finite CODEX-HANDOVER"
+  ],
+  "reverse_audio": "Core and ESP-IDF adapter implemented but adapter not hooked/build-qualified in this checkpoint",
+  "physical_execution": false
+}

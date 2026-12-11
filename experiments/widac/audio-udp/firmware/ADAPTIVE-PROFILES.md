@@ -37,18 +37,29 @@ non-adaptive rows. Ring targets are pre-read occupancies, not total latency.
 | estimator | 1200 | Same as linear-v3 | original stable observer, original phase gains | Fixed packet path; original UAC |
 | estimator-q16 | 1200 | Same as linear-v3 | stable window with fractional observer smoothing | Otherwise estimator |
 | estimator-tracking | 1200 | Same as linear-v3 | shorter tracking observer window | Otherwise estimator |
+| estimator-phase | 1200 | Same as linear-v3 | tracking plus callback-phase observation | Otherwise estimator-tracking |
 | observer-servo | 1200 | Same as linear-v3 | original stable observer, gentle phase servo while valid | Otherwise estimator |
 | resampler | 1200 | Adaptive reader / cubic | off | Compare with linear-v3 for kernel effect |
+| resampler-fir8 | 1200 | Adaptive reader / eight-tap fractional FIR | off | Same controller and USB as resampler |
+| resampler-fir16 | 1200 | Adaptive reader / sixteen-tap fractional FIR | off | Same controller and USB as resampler |
 | jitter | 1200 | Predecessor Q32 PI / linear | off | Adaptive packet reserve, minimum 10 ms |
 | lifecycle | 1200 | Predecessor Q32 PI / linear | off | Pending-block generation fence, periodic production |
 | usb-demand | 1200 | Predecessor Q32 PI / linear | off | Lifecycle fence plus capacity-gated production |
 | usb-demand-centered | 1200 | Predecessor Q32 PI / linear | off | usb-demand plus centered FIFO low-water |
 | diagnostic-centered | 1200 | Predecessor Q32 PI / linear | off | usb-demand-centered plus optional runtime metrics |
-| packet-recovery | 1200 | Predecessor Q32 PI / linear | off | Isolated stereo-coherent packet concealment |
+| packet-recovery | 1200 | Predecessor Q32 PI / linear | off | Isolated stereo-coherent AR2 packet concealment |
+| packet-recovery-hold | 1200 | Predecessor Q32 PI / linear | off | Held sample with bounded fade |
+| packet-recovery-guarded | 1200 | Predecessor Q32 PI / linear | off | More selective prediction and bounded recovery fade |
 
 The estimator profiles need the new observer implementation, including the
 explicit profile initializer. The phase-servo flag is restored after every
 ASRC reset; observer mode is retained across its generation resets.
+estimator-phase adds a coherent timestamp to the actual callback demand frontier.
+The observer projects only a bounded clock coordinate between callbacks; projected
+frames are never reported as delivered PCM. Source/USB generation changes invalidate
+the timestamp. This tests a proposed remedy for staircase aliasing in the short
+tracking observer, whose failed coarse-frontier accuracy result is retained.
+
 Comparing resampler directly to clock-v2 changes the controller as well as the
 kernel. linear-v3 provides the necessary causal control.
 
@@ -78,7 +89,8 @@ evidence. See USB-SERVICE-AUDIT.md and the coupled transport/USB laboratory.
 The packet-recovery profile modifies generated missing-packet PCM before ring
 admission. It owns a separate recovery state from the ASRC. Source missing,
 generated-gap and receiver counters retain their original meanings. Recovery
-state resets at the transport epoch while lifetime recovery totals remain.
+signal state resets at the transport epoch while the selected algorithm mode
+and lifetime recovery totals remain.
 Optional clock logging exposes generated unavailable, concealed, hard-zero and
 modified-valid frames. Those totals describe generated PCM, not host delivery.
 
@@ -158,3 +170,19 @@ allowance. Compare compact memory, runtime instrumentation and recovery
 separately. The parent CODEX-HANDOVER.md owns exact board identities, excluded
 ports, authorization and restoration instructions. This document does not
 authorize flashing, RF activation, COM access or a physical PASS.
+
+## Independent speaker handoff option
+
+Both device roles accept `-DWIDAC_SPK_HANDOFF=ON` or `-SpeakerHandoff`.
+The manifest and receipt record speaker_handoff and verify the main/component
+compiler flags. It changes ownership of the existing speaker buffer without
+adding PCM storage; it does not silently change an RX resampler or USB
+microphone policy. Compare an otherwise matched TX reference with this flag
+before interpreting a duplex experiment. It is not enabled by any existing
+one-way profile.
+
+The optional uac_device_spk_service_snapshot getter exposes bounded internal
+diagnostics. See USB-SERVICE-AUDIT.md for the pre-existing IRQ/consumer race,
+its independently injected fixture, full-slot pressure and the in-flight
+lifecycle limitation. Reference image restoration and original default
+behavior remain available with the option off.

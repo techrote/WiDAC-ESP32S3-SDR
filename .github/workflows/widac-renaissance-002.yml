@@ -78,15 +78,39 @@ jobs:
           audio=()
           if [[ "$RUNNER_OS" == "Linux" ]]; then audio+=(--audio --require-speech); fi
           python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output "$RUNNER_TEMP/widac-r002/dsp" --clock-seconds 120 "${audio[@]}"
+      - name: Run independent transport reserve comparisons
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" && -d /c/mingw64/bin ]]; then
+            export PATH="/c/mingw64/bin:$PATH"
+          fi
           python experiments/widac/audio-udp/renaissance-lab/run_transport.py --seconds 120 --output "$RUNNER_TEMP/widac-r002/transport.json"
+      - name: Run coupled production pipeline and target sweep
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Windows" && -d /c/mingw64/bin ]]; then
+            export PATH="/c/mingw64/bin:$PATH"
+          fi
           python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 60 --targets --output "$RUNNER_TEMP/widac-r002/integration.json"
-      - name: Sanitize DSP and adaptive transport cores
-        if: runner.os == 'Linux'
+      - name: Sanitize DSP cores
+        if: always() && runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
           python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --sanitize --output "$RUNNER_TEMP/widac-r002/dsp-sanitizers"
+      - name: Sanitize transport cores independently
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: |
           python experiments/widac/audio-udp/renaissance-lab/run_transport.py --sanitize --seconds 40 --output "$RUNNER_TEMP/widac-r002/transport-sanitizers.json"
+      - name: Sanitize coupled production pipeline independently
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: |
           python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 30 --sanitize --output "$RUNNER_TEMP/widac-r002/integration-sanitizers.json"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -114,7 +138,15 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/widac-r002-long"
           python experiments/widac/audio-udp/renaissance-lab/dsp_run.py --output "$RUNNER_TEMP/widac-r002-long/dsp" --clock-seconds 7200
+      - name: Long transport clocks and reserve guard
+        if: always()
+        shell: bash
+        run: |
           python experiments/widac/audio-udp/renaissance-lab/run_transport.py --seconds 120 --long-seconds 7200 --output "$RUNNER_TEMP/widac-r002-long/transport.json"
+      - name: Long coupled USB and network clocks
+        if: always()
+        shell: bash
+        run: |
           python experiments/widac/audio-udp/renaissance-lab/run_integration.py --seconds 60 --long-seconds 7200 --output "$RUNNER_TEMP/widac-r002-long/integration.json"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -131,7 +163,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        profile: [linear-v3, estimator, estimator-q16, estimator-tracking, observer-servo, resampler, jitter, lifecycle, usb-demand, usb-demand-centered, diagnostic-centered, compact-rx, packet-recovery, integrated-low, integrated-balanced, integrated-resilient]
+        profile: [linear-v3, estimator, estimator-q16, estimator-tracking, estimator-phase, observer-servo, resampler, resampler-fir8, resampler-fir16, jitter, lifecycle, usb-demand, usb-demand-centered, diagnostic-centered, compact-rx, packet-recovery, packet-recovery-hold, packet-recovery-guarded, integrated-low, integrated-balanced, integrated-resilient]
     env:
       PROFILE: ${{ matrix.profile }}
       IDF_SHA: 880a203ae603d08a94d06aa01e0d6761958e5e9e

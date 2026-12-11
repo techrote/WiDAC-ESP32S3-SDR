@@ -28,40 +28,61 @@
 #define HIST 512u
 #define SCENARIOS 12u
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
-#define PROFILES 14u
+#define OBSERVER_PROFILES 2u
 #else
-#define PROFILES 12u
+#define OBSERVER_PROFILES 0u
 #endif
+#ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
+#define PHASE_PROFILES 2u
+#else
+#define PHASE_PROFILES 0u
+#endif
+#ifdef WIDAC_INTEGRATION_RESERVE_GUARD
+#define GUARDED_PROFILES 4u
+#else
+#define GUARDED_PROFILES 0u
+#endif
+#define PROFILES (12u+OBSERVER_PROFILES+PHASE_PROFILES+GUARDED_PROFILES)
 
 typedef struct {
     const char *name;
     unsigned asrc,jitter,reserve,target,kernel;
     bool observer,demand,centered,packet_recovery;
-    unsigned observer_profile;bool gentle;
+    unsigned observer_profile;bool gentle,epoch_fence,phase_observer,reserve_guard;
 } profile;
 static const profile profiles[PROFILES]={
-    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false},
-    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false},
-    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false},
-    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false},
-    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false},
-    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false},
-    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false},
-    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false},
-    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false},
-    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false},
-    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false},
-    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false}
+    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false,false,false,false},
+    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false,false,false,false},
+    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false,true,false,false},
+    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false,true,false,false},
+    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,false},
+    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,false},
+    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false,true,false,false},
+    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,false},
+    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,false},
+    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false,true,false,false},
+    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false,true,false,false},
+    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false,true,false,false}
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
-    ,{"integrated-stableq16-centered",2,2,10,1200,1,true,true,true,false,1,true}
-    ,{"integrated-tracking-centered",2,2,10,1200,1,true,true,true,false,2,true}
+    ,{"integrated-stableq16-gentle-centered",2,2,10,1200,1,true,true,true,false,1,true,true,false,false}
+    ,{"integrated-tracking-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,false,false}
+#endif
+#ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
+    ,{"integrated-tracking-phase-centered",2,2,10,1200,1,true,true,true,false,2,false,true,true,false}
+    ,{"integrated-tracking-phase-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,true,false}
+#endif
+#ifdef WIDAC_INTEGRATION_RESERVE_GUARD
+    ,{"integrated-guarded-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true}
+    ,{"integrated-guarded-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true}
+    ,{"integrated-guarded-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,true}
+    ,{"integrated-guarded-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,true}
 #endif
 };
 static const char *scenario_names[SCENARIOS]={
     "nominal","independent_plus200_minus200","independent_minus200_plus200",
     "asymmetric_plus1200_minus300","independent_sinusoidal_drift",
     "ordered13ms_jitter_and_reorder","correlated30ms_network_stall",
-    "usb_service25ms_stall","capture_suspend_and_source_restart",
+    "usb_service25ms_stall","endpoint_close_reopen_and_source_restart",
     "packet_loss_and_bursts","outside_range_2600ppm","partial_endpoint_acceptance"
 };
 /* Source host, TX device, RX device, host USB SOF are distinct clocks. */
@@ -70,9 +91,9 @@ static const int clock_ppm[SCENARIOS][4]={
     {-250,1200,-300,100},{0,0,0,0},{0,0,0,0},{0,0,0,0},
     {0,0,0,0},{0,0,0,0},{0,0,0,0},{0,1800,-800,-800},{0,0,0,0}
 };
-typedef struct { uint8_t kind; uint32_t generation; uint64_t packet_ns,callback_ns; } tag;
+typedef struct { uint8_t kind; uint32_t generation; uint64_t packet_ns,callback_ns,source_ns; } tag;
 typedef struct {
-    uint64_t due,generated,stamp,frame;
+    uint64_t due,generated,stamp,frame,source_ns;
     uint32_t sequence,session;
     int16_t pcm[PACKET*2u];
 } packet;
@@ -92,6 +113,9 @@ typedef struct {
     uint64_t starts,first_slice_count,first_slice_silent,first_slice_frames;
     uint64_t q_hist[17],ring_hist[65],fifo_hist[35],source_hist[33];
     uint64_t queue_age_hist[HIST],asrc_age_hist[HIST],host_age_hist[HIST],usb_age_hist[HIST];
+    uint64_t source_packet_hist[HIST],source_host_hist[HIST];
+    uint64_t source_packet_count,source_host_count,source_packet_sum,source_host_sum;
+    uint64_t source_packet_max,source_host_max;
     uint64_t queue_age_count,asrc_age_count,host_age_count,usb_age_count;
     uint64_t queue_age_sum,asrc_age_sum,host_age_sum,usb_age_sum;
     uint64_t queue_age_max,asrc_age_max,host_age_max,usb_age_max;
@@ -109,8 +133,10 @@ typedef struct {
     widac_packet_recovery_t plc;
     widac_mic_service_t mic;
     metrics m;
-    uint64_t times[7],end,output_frontier,source_wave_frame,source_stamp,source_first_frame;
+    uint64_t times[7],end,output_frontier,output_event_us,source_wave_frame,source_stamp,source_first_frame;
     uint64_t ring_stamp[WIDAC_FRAME_RING_CAPACITY],queue_stamp[16],queue_arrival[16];
+    uint64_t source_fifo_time[SOURCE_FIFO_FRAMES],tx_ring_time[WIDAC_FRAME_RING_CAPACITY];
+    uint64_t rx_ring_source[WIDAC_FRAME_RING_CAPACITY],queue_source[16];
     packet heap[HEAP_CAP];unsigned heap_size;
     int16_t source_fifo[SOURCE_FIFO_FRAMES][2],fifo[USB_FIFO_FRAMES][2],pending[BLOCK][2];
     tag fifo_tags[USB_FIFO_FRAMES],pending_tags[BLOCK];
@@ -137,6 +163,20 @@ static int ppm(const simulation *s,unsigned domain,uint64_t t){
     if(domain==1)return (int)(600*sin(6.283185307179586*(double)t/(120000.0*NS_MS)));
     if(domain==2)return (int)(100*sin(6.283185307179586*(double)t/(73000.0*NS_MS)+0.8));
     return 0;
+}
+/* Local device timestamp clocks follow the same oscillator model as their
+ * scheduled tasks. Integrate the sinusoidal ppm profile analytically rather
+ * than multiplying current ppm by the entire elapsed lifetime. */
+static uint64_t clock_us(const simulation *s,unsigned domain,uint64_t t){
+    double seconds=(double)t/(1000.0*NS_MS),offset;
+    if(s->scenario==4&&domain==1){
+        double omega=6.283185307179586/120.0;
+        offset=600.0/omega*(1.0-cos(omega*seconds));
+    }else if(s->scenario==4&&domain==2){
+        double omega=6.283185307179586/73.0;
+        offset=100.0/omega*(cos(0.8)-cos(omega*seconds+0.8));
+    }else offset=clock_ppm[s->scenario][domain]*seconds;
+    return (uint64_t)(seconds*1000000.0+offset);
 }
 static unsigned hist_bucket(uint64_t ns){
     uint64_t x=ns/NS_MS;return x>=HIST?HIST-1u:(unsigned)x;
@@ -179,7 +219,7 @@ static void reset_asrc(simulation *s){
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
     widac_adaptive_asrc_set_phase_servo(&s->rx_v3,s->p->gentle);
 #endif
-    ++s->observer_generation;s->output_frontier=0;s->previous_correction=0;
+    ++s->observer_generation;s->output_frontier=0;s->output_event_us=0;s->previous_correction=0;
 }
 static void ring_clear(simulation *s){
     s->m.ring_discard+=widac_frame_ring_used(&s->rx);
@@ -195,6 +235,8 @@ static void request_mic(simulation *s,uint64_t t){
         if(s->times[6]>wanted)s->times[6]=wanted;
     }
 }
+/* Endpoint alternate-setting close/open clears the endpoint FIFO. This is not
+ * the bus suspend/resume path, which does not automatically clear or prefill. */
 static void stream_transition(simulation *s,bool active,uint64_t t){
     if(s->active==active)return;
     if(s->active)s->m.active_ns+=t-s->active_start;
@@ -233,33 +275,42 @@ static void source_host(simulation *s,uint64_t t){
         unsigned at=(s->source_write+k)%SOURCE_FIFO_FRAMES;
         s->source_fifo[at][0]=tone[(s->source_wave_frame+k)%48000u];
         s->source_fifo[at][1]=tone[(s->source_wave_frame+k+731u)%48000u];
+        s->source_fifo_time[at]=t;
     }
     s->source_write+=n;s->source_wave_frame+=48u;
     s->m.src_host_frames+=48u;s->m.src_fifo_drop+=48u-n;
 }
 static void source_service(simulation *s,uint64_t t){
     s->times[1]+=period(NS_MS,ppm(s,1,t));
-    unsigned n=min_u(source_used(s),240u);int16_t pcm[480];
+    unsigned n=min_u(source_used(s),240u);int16_t pcm[480];uint64_t timestamps[240];
     for(unsigned k=0;k<n;++k){
         unsigned at=(s->source_read+k)%SOURCE_FIFO_FRAMES;
         pcm[2*k]=s->source_fifo[at][0];pcm[2*k+1]=s->source_fifo[at][1];
+        timestamps[k]=s->source_fifo_time[at];
     }
     s->source_read+=n;s->m.src_fifo_consumed+=n;
+    uint32_t write=atomic_load(&s->tx.write_frame);
     unsigned accepted=widac_frame_ring_write(&s->tx,pcm,n);
+    for(unsigned k=0;k<accepted;++k)s->tx_ring_time[(write+k)%WIDAC_FRAME_RING_CAPACITY]=timestamps[k];
     s->m.tx_written+=accepted;s->m.tx_ring_drop+=n-accepted;
 }
 static void produce_packet(simulation *s,uint64_t t){
     s->times[2]+=period(5*NS_MS,ppm(s,1,t));
     if(s->scenario==8&&!s->source_restarted&&t>=20u*1000u*NS_MS){
-        s->source_restarted=true;++s->session;s->seq=0;s->source_first_frame=0;s->source_stamp=0;
+        s->source_restarted=true;++s->session;s->seq=0;s->source_first_frame=0;s->source_stamp=clock_us(s,1,t);
         s->m.tx_discard+=widac_frame_ring_used(&s->tx);
         widac_frame_ring_keep_latest(&s->tx,0);memset(&s->tx_asrc,0,sizeof(s->tx_asrc));
         s->m.src_fifo_discard+=source_used(s);s->source_read=s->source_write;
     }
-    packet p={.generated=t,.stamp=s->source_stamp,.frame=s->source_first_frame,
-        .sequence=s->seq,.session=s->session};
+    packet p={.generated=t,.stamp=clock_us(s,1,t)-s->source_stamp,.frame=s->source_first_frame,
+        .sequence=s->seq,.session=s->session,.source_ns=NEVER};
     uint32_t before=atomic_load(&s->tx.read_frame),uf=0;bool primed=s->tx_asrc.primed;
+    if(widac_frame_ring_used(&s->tx)>=PACKET&&s->tx_asrc.primed)
+        p.source_ns=s->tx_ring_time[before%WIDAC_FRAME_RING_CAPACITY];
     widac_frame_ring_read_asrc(&s->tx,&s->tx_asrc,p.pcm,PACKET,720u,&uf);
+    if(p.source_ns!=NEVER)
+        age_record(s->m.source_packet_hist,&s->m.source_packet_count,&s->m.source_packet_sum,
+            &s->m.source_packet_max,t-p.source_ns);
     s->m.tx_consumed+=(uint32_t)(atomic_load(&s->tx.read_frame)-before);
     if(primed)s->m.tx_hard_zero+=uf;else s->m.tx_prime_zero+=uf;
     uint32_t random=hash32((uint32_t)s->m.tx_packets^0xb2f813a7u);
@@ -278,41 +329,50 @@ static void produce_packet(simulation *s,uint64_t t){
             p.due+=3*NS_MS;heap_push(s,&p);++s->m.network_duplicates;
         }
     }
-    ++s->m.tx_packets;++s->seq;s->source_first_frame+=PACKET;s->source_stamp+=5000u;
+    ++s->m.tx_packets;++s->seq;s->source_first_frame+=PACKET;
 }
 static void receive_packet(simulation *s,uint64_t t){
     packet p=heap_pop(s);
     bool had=s->jitter.have_session;uint32_t old=s->jitter.session_id;
     widac_packet_view_t view={.session_id=p.session,.sequence=p.sequence,.first_frame=p.frame,
         .sender_time_us=p.stamp,.frames=PACKET,.pcm=(uint8_t *)p.pcm,.pcm_bytes=PACKET*4u};
-    bool accepted=s->p->jitter==2?widac_adaptive_playout_push(&s->playout,&s->jitter,&view,t/NS_US):
+    bool accepted=s->p->jitter==2?widac_adaptive_playout_push(&s->playout,&s->jitter,&view,clock_us(s,2,t)):
         widac_jitter_push(&s->jitter,&view);
     if(!accepted){++s->m.rx_rejected;return;}
-    ++s->m.rx_accepted;s->queue_stamp[p.sequence%16u]=p.generated;s->queue_arrival[p.sequence%16u]=t;
+    ++s->m.rx_accepted;s->queue_stamp[p.sequence%16u]=p.generated;s->queue_arrival[p.sequence%16u]=t;s->queue_source[p.sequence%16u]=p.source_ns;
     if(had&&old!=s->jitter.session_id){
         ++s->generation;ring_clear(s);reset_asrc(s);s->reset_pending=true;
-        widac_mic_service_transition(&s->mic,s->active,s->generation,true);
+        if(s->p->epoch_fence)
+            widac_mic_service_transition(&s->mic,s->active,s->generation,true);
     }
-    if(s->p->observer)
-        widac_rate_observer_update(&s->observer,p.frame+PACKET,p.stamp,t/NS_US,
-            s->output_frontier,s->observer_generation,s->active);
+    if(s->p->observer){
+#ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
+        if(s->p->phase_observer)
+            widac_rate_observer_update_phase(&s->observer,p.frame+PACKET,p.stamp,clock_us(s,2,t),
+                s->output_frontier,s->output_event_us,s->observer_generation,s->active);
+        else
+#endif
+            widac_rate_observer_update(&s->observer,p.frame+PACKET,p.stamp,clock_us(s,2,t),
+                s->output_frontier,s->observer_generation,s->active);
+    }
 }
 static void playout(simulation *s,uint64_t t){
     s->times[3]+=period(5*NS_MS,ppm(s,2,t));
     unsigned used=widac_frame_ring_used(&s->rx);
     unsigned budget=s->p->jitter==0?1u:s->p->jitter==1?
         widac_clock_playout_budget(s->jitter.primed,s->jitter.queued,used,s->p->target):
-        widac_adaptive_playout_budget(&s->playout,&s->jitter,used,s->p->target,t/NS_US);
+        widac_adaptive_playout_budget(&s->playout,&s->jitter,used,s->p->target,clock_us(s,2,t));
     int16_t pcm[PACKET*2u];widac_playout_info_t info;
     for(unsigned k=0;k<budget;++k){
         bool ready=s->p->jitter==2?
-            widac_adaptive_playout_pop(&s->playout,&s->jitter,(uint8_t *)pcm,&info,t/NS_US):
+            widac_adaptive_playout_pop(&s->playout,&s->jitter,(uint8_t *)pcm,&info,clock_us(s,2,t)):
             widac_jitter_pop(&s->jitter,(uint8_t *)pcm,&info);
         if(!ready)break;
-        uint64_t stamp=0;
+        uint64_t stamp=0,source_stamp=NEVER;
         if(info.concealed)++s->m.packet_gap;
         else{
             ++s->m.packet_original;stamp=s->queue_stamp[info.sequence%16u];
+            source_stamp=s->queue_source[info.sequence%16u];
             age_record(s->m.queue_age_hist,&s->m.queue_age_count,&s->m.queue_age_sum,
                 &s->m.queue_age_max,t-s->queue_arrival[info.sequence%16u]);
         }
@@ -320,7 +380,10 @@ static void playout(simulation *s,uint64_t t){
             widac_packet_recovery_apply(&s->plc,pcm,PACKET,info.concealed,s->generation);
         uint32_t write=atomic_load(&s->rx.write_frame);
         unsigned accepted=widac_frame_ring_write(&s->rx,pcm,PACKET);
-        for(unsigned n=0;n<accepted;++n)s->ring_stamp[(write+n)%WIDAC_FRAME_RING_CAPACITY]=stamp;
+        for(unsigned n=0;n<accepted;++n){
+            s->ring_stamp[(write+n)%WIDAC_FRAME_RING_CAPACITY]=stamp;
+            s->rx_ring_source[(write+n)%WIDAC_FRAME_RING_CAPACITY]=source_stamp;
+        }
         s->m.ring_written+=accepted;s->m.ring_drop+=PACKET-accepted;
     }
     if(!s->active){
@@ -339,6 +402,7 @@ static void mic_produce(simulation *s,uint64_t t,bool notified){
     bool primed=s->p->asrc==2?s->rx_v3.core.primed:s->rx_v1.primed;
     uint64_t packet_stamp=widac_frame_ring_used(&s->rx)?
         s->ring_stamp[before%WIDAC_FRAME_RING_CAPACITY]:0;
+    uint64_t source_stamp=widac_frame_ring_used(&s->rx)?s->rx_ring_source[before%WIDAC_FRAME_RING_CAPACITY]:NEVER;
     int16_t output[BLOCK*2u];bool reset=s->reset_pending;
     if(reset){memset(output,0,sizeof(output));s->reset_pending=false;s->m.session_zero+=BLOCK;packet_stamp=0;}
     else if(s->p->asrc==0)
@@ -348,9 +412,9 @@ static void mic_produce(simulation *s,uint64_t t,bool notified){
     else{
         bool disturbed=s->p->jitter==2&&!widac_adaptive_playout_healthy(&s->playout);
         widac_adaptive_asrc_set_rate(&s->rx_v3,s->observer.estimate_ppm,
-            s->p->observer&&s->observer.valid,disturbed);
+            s->p->observer&&(s->observer.valid&&s->observer.generation==s->observer_generation),disturbed);
         widac_frame_ring_read_adaptive(&s->rx,&s->rx_v3,output,BLOCK,s->p->target,&uf);
-        if(s->observer.valid)++s->m.observer_valid_callbacks;
+        if((s->observer.valid&&s->observer.generation==s->observer_generation))++s->m.observer_valid_callbacks;
         if(disturbed)++s->m.integral_frozen_callbacks;
     }
     uint32_t after=atomic_load(&s->rx.read_frame);
@@ -360,20 +424,22 @@ static void mic_produce(simulation *s,uint64_t t,bool notified){
     int64_t change=(int64_t)correction-s->previous_correction;
     s->m.correction_change_sum+=(uint64_t)(change<0?-change:change);s->previous_correction=correction;
     if(correction>=1990||correction<=-1990)++s->m.correction_saturated_callbacks;
-    if(s->observer.valid&&((correction>100&&s->observer.estimate_ppm< -100)||
+    if((s->observer.valid&&s->observer.generation==s->observer_generation)&&((correction>100&&s->observer.estimate_ppm< -100)||
         (correction< -100&&s->observer.estimate_ppm>100)))++s->m.feedforward_opposed_callbacks;
     if(s->last_callback!=NEVER){
         uint64_t d=t-s->last_callback;s->m.callback_interval_sum+=d;++s->m.callback_interval_count;
         if(d>s->m.callback_interval_max)s->m.callback_interval_max=d;
     }
     s->last_callback=t;++s->m.mic_callbacks;s->m.mic_frames+=BLOCK;s->output_frontier+=BLOCK;
+    s->output_event_us=clock_us(s,2,t);
     bool published=widac_mic_service_publish(&s->mic,ticket,sizeof(output),sizeof(output),s->p->demand);
     if(published){
         for(unsigned k=0;k<BLOCK;++k){
             s->pending[k][0]=output[2*k];s->pending[k][1]=output[2*k+1u];
             unsigned kind=reset?3u:k>=BLOCK-uf?(primed?2u:1u):0u;
             s->pending_tags[k]=(tag){.kind=(uint8_t)kind,.generation=s->generation,
-                .packet_ns=k==0&&kind==0?packet_stamp:0,.callback_ns=k==0?t:0};
+                .packet_ns=k==0&&kind==0?packet_stamp:0,.callback_ns=k==0?t:0,
+                .source_ns=k==0&&kind==0?source_stamp:NEVER};
         }
     }
     if(packet_stamp&&uf<BLOCK)
@@ -434,6 +500,9 @@ static void host_usb(simulation *s,uint64_t t){
         }
         if(g->packet_ns)age_record(s->m.host_age_hist,&s->m.host_age_count,&s->m.host_age_sum,
             &s->m.host_age_max,t-g->packet_ns);
+        if(g->kind==0&&g->source_ns!=NEVER)
+            age_record(s->m.source_host_hist,&s->m.source_host_count,&s->m.source_host_sum,
+                &s->m.source_host_max,t-g->source_ns);
         if(g->callback_ns)age_record(s->m.usb_age_hist,&s->m.usb_age_count,&s->m.usb_age_sum,
             &s->m.usb_age_max,t-g->callback_ns);
     }
@@ -480,7 +549,7 @@ static void observe(simulation *s,uint64_t t,unsigned event){
             int32_t correction=s->p->asrc==2?s->rx_v3.core.correction_ppm:s->rx_v1.correction_ppm;
             fprintf(s->trace,"%.3f,%u,%u,%u,%u,%u,%d,%d,%u,%"PRIu64",%"PRIu64",%"PRIu64"\n",
                 (double)t/NS_MS,q,ring,fifo,source,s->playout.reserve_packets,correction,
-                s->observer.estimate_ppm,s->observer.valid?1u:0u,s->m.ring_hard_zero,
+                s->observer.estimate_ppm,(s->observer.valid&&s->observer.generation==s->observer_generation)?1u:0u,s->m.ring_hard_zero,
                 s->m.usb_no_packet_events,s->m.packet_gap);
             s->last_trace=t;
         }
@@ -506,6 +575,9 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
     widac_adaptive_asrc_set_phase_servo(&s.rx_v3,p.gentle);
 #endif
     widac_adaptive_playout_config_t cfg=widac_adaptive_playout_defaults(true,p.reserve);
+#ifdef WIDAC_INTEGRATION_RESERVE_GUARD
+    cfg.reserve_guard=p.reserve_guard;
+#endif
     assert(widac_adaptive_playout_init(&s.playout,&cfg));
     if(trace_directory){
         char path[1024];
@@ -602,7 +674,19 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
     for(unsigned k=0;k<65;++k)printf("%s%"PRIu64,k?",":"",m->ring_hist[k]);
     printf("],\"usb_fifo_histogram_32frames\":[");
     for(unsigned k=0;k<35;++k)printf("%s%"PRIu64,k?",":"",m->fifo_hist[k]);
-    printf("],\"ownership_conservation\":\"PASS\",\"physical\":\"NOT RUN\"}\n");
+    printf("],\"source_usb_to_packet_p50_ms_lower\":%.0f,\"source_usb_to_packet_p99_ms_lower\":%.0f,"
+        "\"source_usb_to_packet_max_ms\":%.3f,\"source_usb_to_host_p50_ms_lower\":%.0f,"
+        "\"source_usb_to_host_p99_ms_lower\":%.0f,\"source_usb_to_host_max_ms\":%.3f",
+        pct(m->source_packet_hist,HIST,m->source_packet_count,50),pct(m->source_packet_hist,HIST,m->source_packet_count,99),
+        (double)m->source_packet_max/NS_MS,pct(m->source_host_hist,HIST,m->source_host_count,50),
+        pct(m->source_host_hist,HIST,m->source_host_count,99),(double)m->source_host_max/NS_MS);
+    printf(",\"source_epoch_fence\":%s,\"reserve_guard\":%s,\"phase_observer\":%s",
+        p.epoch_fence?"true":"false",p.reserve_guard?"true":"false",p.phase_observer?"true":"false");
+#ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
+    printf(",\"phase_projected_observations\":%u,\"phase_invalid_intervals\":%u,\"phase_monotonic_clamps\":%u",
+        s.observer.phase_projected_observations,s.observer.phase_invalid_intervals,s.observer.phase_monotonic_clamps);
+#endif
+    printf(",\"ownership_conservation\":\"PASS\",\"physical\":\"NOT RUN\"}\n");
 }
 static void policy_tests(void){
     simulation x={0};
@@ -620,6 +704,11 @@ static void policy_tests(void){
     assert(!widac_mic_service_can_produce(4312,2396,1920,192,false));
 }
 int main(int argc,char **argv){
+    if(argc>1&&strcmp(argv[1],"--profiles")==0){
+        putchar('[');
+        for(unsigned k=0;k<PROFILES;++k)printf("%s\"%s\"",k?",":"",profiles[k].name);
+        puts("]");return 0;
+    }
     if(argc>1&&strcmp(argv[1],"--policy-test")==0){
         policy_tests();
         printf("{\"status\":\"PASS\",\"pinned_fifo_bytes\":4312,\"preserved_prefill_frames\":539,"

@@ -38,9 +38,9 @@ python experiments/widac/audio-udp/renaissance-lab/run_transport.py --seconds 12
 python experiments/widac/audio-udp/renaissance-lab/run_transport.py --seconds 40 --sanitize --output transport-san.json
 ```
 
-C11 GCC or Clang is required; MinGW-w64 GCC is supported on Windows. There are eight implemented modes: legacy, predecessor clock-v2, four fixed reserve policies and adaptive 5–40/10–40 ms policies. New transport modes retain the predecessor's actual Q32 ASRC to isolate transport changes; integrated DSP/USB candidates need their own cumulative comparison.
+C11 GCC or Clang is required; MinGW-w64 GCC is supported on Windows. There are fourteen implemented modes: legacy, predecessor clock-v2, four fixed reserve policies, adaptive 5–40/10–40 ms policies, and six opt-in guarded variants of the new policies. New transport modes retain the predecessor's actual Q32 ASRC to isolate transport changes; integrated DSP/USB candidates need their own cumulative comparison.
 
-Each mode receives identical packet-indexed populations: nominal timing; TX+200/RX−200 ppm; opposite skew; independent sinusoidal drift; variable network delay; loss/duplication/reordering; delayed source production; delayed playout service; sender/receiver restarts and retired-session packets; and an 80 ms correlated network stall. The long option adds twelve separate two-hour cases. The source-stall population intentionally reduces average generation rate beyond the ASRC ±2,000 ppm range; it is retained as an adverse capacity case, not a no-loss acceptance requirement.
+Each mode receives identical packet-indexed populations: nominal timing; TX+200/RX−200 ppm; opposite skew; independent sinusoidal drift; variable network delay; loss/duplication/reordering; delayed source production; delayed playout service; sender/receiver restarts and retired-session packets; and an 80 ms correlated network stall. The long option adds eighteen separate two-hour cases. The source-stall population intentionally reduces average generation rate beyond the ASRC ±2,000 ppm range; it is retained as an adverse capacity case, not a no-loss acceptance requirement.
 
 The predeclared gates require bounded ownership and memory, boundary fixtures, and zero post-priming hard zeros/ring drops for new modes in nominal and constant ±200 ppm cases. Intentional fault results remain visible regardless of quality. A green gate does not mean every scenario is continuous.
 
@@ -58,4 +58,23 @@ The one-hour virtual scheduler fixture verifies two continuously active 200-pack
 
 The initial local controller/fixture completed 6,566,711 checks before the shared workspace went offline. Source was reconstructed through the authorized specialist branch, including subsequent corrections, and hosted qualification is authoritative for exact published commits. Do not transfer the earlier local result to a different source identity.
 
-The first cumulative head 5baaba32e250988ee5e456791542578b120bcbe9 passed Linux and Windows 80×120 s transport populations plus Linux 80×40 s ASan/UBSan, with all four scoped gates true. That head used the earlier urgency policy. The corrected post-read policy must receive its own matched qualification before being selected. Numerical details and exact final selection belong to the cumulative mission report.
+The first cumulative head 5baaba32e250988ee5e456791542578b120bcbe9 passed Linux and Windows 80×120 s transport populations plus Linux 80×40 s ASan/UBSan, with all four scoped gates true. That head used the earlier urgency policy. The corrected post-read policy was subsequently tested at e8453b12df8483d88244191d0cc8848be39a28b0. Linux, Windows and the two-hour transport cases passed the scoped gates, but the disturbance results below disqualify interpreting that green gate as adaptive resilience. Numerical details and exact final selection belong to the cumulative mission report.
+
+## Retained negative: nominal reserve did not persist
+
+The exact e8453b12 transport [Linux job 149662460200](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48689946597/job/149662460200) retained these 120-second outcomes. All modes received the same packet-indexed inputs; no network packet was deliberately lost in the jitter scenario.
+
+| Mode | Jitter generated gaps | Late/rejected packets | Packet-to-ASRC median/p99 lower bounds |
+|---|---:|---:|---:|
+| clock-v2 | 0 | 0 | 60 / 65 ms |
+| fixed 5 ms | 825 | 825 | 45 / 50 ms |
+| fixed 10 ms | 886 | 886 | 45 / 55 ms |
+| fixed 20 ms | 874 | 874 | 45 / 65 ms |
+| fixed 40 ms | 797 | 797 | 45 / 85 ms |
+| adaptive 10–40 ms | 874 | 874 | 45 / 65 ms |
+
+Every new mode had zero ring hard-zero frames in this jitter case because generated gap packets occupied the ring. That is an audio-data continuity failure despite favorable underflow accounting. The loss/duplicate/reorder population generated 1,374 gap packets for adaptive 10–40 ms with only 114 injected losses, compared with 114 gaps for clock-v2. In the two-hour low-jitter populations, adaptive 5–40 ms also repeatedly changed its reserve (over 1,000 increases and decreases); adaptive 10–40 ms did not. These observations remain adverse findings.
+
+Source review identifies a plausible mechanism: the original hold rule required ring occupancy at least one packet above the ASRC pre-read target. The ASRC then removes excess ring phase and the packet reserve drains. Merely increasing the requested queue reserve does not maintain its latency; all fixed policies settled to a nominal median age around 35 ms in this population.
+
+The independently selectable `reserve_guard` flag changes only the hold decision: when the queue is at or below its requested reserve, service pauses unless the ring is below its post-read safety floor. The bounded emergency refill and fixed ASRC ring target remain unchanged. Existing defaults leave this flag false. Six guarded laboratory modes replay the exact same populations, so this mechanism can be tested rather than presumed fixed. It may trade additional realized queue latency for fewer late rejections; it must not be promoted from a profile label alone.

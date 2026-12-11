@@ -25,6 +25,11 @@ def run(command, log):
     result = subprocess.run([str(x) for x in command], capture_output=True, text=True)
     log.write_text(result.stdout + result.stderr, encoding="utf-8")
     if result.returncode:
+        # Preserve full artifacts and expose bounded diagnostics in hosted logs.
+        # An assertion failure must identify itself even without ZIP access.
+        print("WIDAC_DSP_COMMAND_FAILURE " + json.dumps({"returncode": result.returncode,
+            "command": [str(x) for x in command], "log": str(log)}), file=sys.stderr)
+        print((result.stdout + result.stderr)[-16000:], file=sys.stderr, flush=True)
         raise RuntimeError(f"command failed ({result.returncode}): {command}; see {log}")
     return result.stdout
 
@@ -49,6 +54,8 @@ def main():
     report = {"schema": 1, "disposition": "Experimental/Draft/HOLD", "evidence_class": "host_C_execution",
         "physical_execution": False, "target_cycles_measured": False, "platform": platform.platform(),
         "compiler": compiler, "command": command, "core_sha256": digest(executable), "core": rows}
+    report["candidate_selection_failures"] = [row for row in rows if row.get("accuracy_goal_pass") is False]
+    report["candidate_selection_status"] = "REJECTED_CANDIDATES_PRESENT" if report["candidate_selection_failures"] else "NO_CORE_ACCURACY_FAILURES"
     if a.clock_seconds:
         clock = a.output / ("dsp-clock.exe" if os.name == "nt" else "dsp-clock")
         run(cc+flags+[str(x) for x in SOURCES]+[str(HERE/"dsp_clock_lab.c"),"-lm","-o",str(clock)], a.output/"build-clock.log")
@@ -86,7 +93,9 @@ def main():
             print("WIDAC_DSP_RECOVERY_RESULT " + json.dumps(row, separators=(",", ":")))
     if "quality" in report:
         print("WIDAC_DSP_SPEECH_RESULT " + json.dumps(report["quality"]["speech"], separators=(",", ":")))
+    print("WIDAC_DSP_SELECTION_RESULT " + json.dumps({"status": report["candidate_selection_status"],
+        "failed_goals": report["candidate_selection_failures"], "scope": "experimental_accuracy_goals_only"}, separators=(",", ":")))
     (a.output/"summary.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
-    print(json.dumps({"status":"PASS","summary":str(a.output/"summary.json"),"physical":"NOT_RUN","scope":"execution_and_accounting_not_strict_continuity"}))
+    print(json.dumps({"status":"PASS","summary":str(a.output/"summary.json"),"physical":"NOT_RUN","scope":"execution_and_accounting_not_strict_continuity","failed_candidate_goals":len(report["candidate_selection_failures"])}))
 if __name__ == "__main__":
     main()

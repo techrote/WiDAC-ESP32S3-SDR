@@ -15,7 +15,7 @@
 #define PENDING 64u
 #define HIST 512u
 #define SCENARIOS 10u
-#define MODES 8u
+#define MODES 14u
 typedef struct {
     uint64_t due,generated,stamp,frame;
     uint32_t seq,session;
@@ -36,8 +36,10 @@ static const char *scenarios[SCENARIOS]={
     "source_and_receiver_restart","correlated_80ms_network_stall"};
 static const char *modes[MODES]={
     "legacy","clock_v2","fixed_5ms","fixed_10ms","fixed_20ms","fixed_40ms",
-    "adaptive_5_to40ms","adaptive_10_to40ms"};
-static unsigned reserves[MODES]={0,0,5,10,20,40,5,10};
+    "adaptive_5_to40ms","adaptive_10_to40ms",
+    "guarded_fixed_5ms","guarded_fixed_10ms","guarded_fixed_20ms","guarded_fixed_40ms",
+    "guarded_adaptive_5_to40ms","guarded_adaptive_10_to40ms"};
+static unsigned reserves[MODES]={0,0,5,10,20,40,5,10,5,10,20,40,5,10};
 static const char *trace_directory;
 static int16_t tones[48000];
 static uint32_t hash32(uint32_t x){
@@ -100,7 +102,8 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
     widac_jitter_t j;widac_jitter_init(&j);
     widac_frame_ring_t r;widac_frame_ring_init(&r);
     widac_asrc_t asrc={0};widac_adaptive_playout_t a;
-    widac_adaptive_playout_config_t cfg=widac_adaptive_playout_defaults(mode>=6,reserves[mode]);
+    widac_adaptive_playout_config_t cfg=widac_adaptive_playout_defaults(mode==6u||mode==7u||mode>=12u,reserves[mode]);
+    cfg.reserve_guard=mode>=8u;
     assert(widac_adaptive_playout_init(&a,&cfg));
     delivery pending[PENDING];
     for(unsigned k=0;k<PENDING;++k)pending[k].due=NEVER;
