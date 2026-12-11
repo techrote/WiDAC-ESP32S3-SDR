@@ -2,7 +2,7 @@
 """Build actual C cores and replay fixed independent disturbance populations.
 
 Requires C11 GCC/Clang (MinGW-w64 GCC on Windows). No device, socket or RF use.
-The optional long campaign is additional to the same 80-case short population.
+The optional long campaign is additional to the same 140-case short population, including the unguarded reserve reference.
 Strict physical startup acceptance is neither emulated nor altered.
 """
 import argparse
@@ -70,6 +70,7 @@ def main():
             "nominal": "all new modes: zero ring drops and post-priming hard zeros",
             "constant_clock": "all new modes: zero ring drops and hard zeros at TX/RX +/-200 ppm",
             "faults": "retain every outcome; no blanket no-loss gate for intentional faults",
+            "reserve_guard_hypothesis": "fixed queue reserve above ring low water should reduce late rejection; compare six guarded modes with the six exact unguarded modes on identical packet populations",
             "physical": "NOT RUN, cannot be inferred from these gates",
         },
     }
@@ -105,7 +106,7 @@ def main():
         receipt["cases"] = [json.loads(line) for line in run([lab, args.seconds, -1, -1, *trace_args]).splitlines() if line]
         receipt["long_cases"] = []
         if args.long_seconds:
-            for mode in (1, 3, 6, 7):
+            for mode in (1, 3, 6, 7, 9, 13):
                 for scenario in (1, 2, 3):
                     row = json.loads(run([lab, args.long_seconds, mode, scenario, *trace_args]))
                     receipt["long_cases"].append(row)
@@ -134,7 +135,8 @@ def main():
     receipt["limitations"] = [
         "ASRC and packet cores are real; FreeRTOS scheduling, USB FIFOs and Windows buffering are not emulated.",
         "The 250 ms pre-capture warmup excludes strict startup qualification; first app audio is not host startup.",
-        "Queue reserve is requested/attained opportunistically; reported age is packet generation to ASRC pre-read.",
+        "Unguarded queue reserve is opportunistic; guarded modes hold a low queue except ring emergency. Reported age ends at ASRC pre-read.",
+        "Guarded modes are opt-in experiments; production defaults preserve the previously measured opportunistic behavior pending qualification.",
         "Age/residence quantiles are lower bounds of 1 ms histogram buckets; final bucket includes ages >=511 ms.",
         "Source-stall scenario deliberately delays production by 15 ms every 400 packets; average rate exceeds the +/-2000 ppm ASRC correction range.",
         "Sequence gaps cannot identify source omission versus network loss without independent source evidence.",

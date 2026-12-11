@@ -16,6 +16,7 @@ typedef struct {
     bool adaptive;
     uint8_t min_reserve_packets; /* 1/2/4/8 = 5/10/20/40 ms */
     uint8_t max_reserve_packets; /* <=12; actual initial capacity is bounded */
+    bool reserve_guard; /* Opt-in hold below reserve except ring safety emergency. */
     uint32_t gap_wait_us;
     uint32_t stable_decay_us;
     uint32_t outage_us;
