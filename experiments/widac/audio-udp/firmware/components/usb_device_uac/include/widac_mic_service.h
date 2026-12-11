@@ -35,6 +35,41 @@ typedef struct {
 /* The centered policy aligns the 10 ms producer's sawtooth with TinyUSB's
  * half-FIFO flow-control setpoint. Half an endpoint interval accounts for
  * request/production/enqueue phasing. Actual task stalls remain measurable. */
+/* Optional recovery experiment: a pending production need persisting for
+ * three milliseconds permits capacity refill for 250 ms. One trigger per need
+ * episode; no buffer growth. Caller serializes this with the microphone state. */
+#define WIDAC_MIC_NEED_TIMEOUT_US UINT64_C(3000)
+#define WIDAC_MIC_RECOVERY_WINDOW_US UINT64_C(250000)
+typedef struct {
+    uint64_t need_since_us, boost_since_us, last_observation_us;
+    uint32_t activations, resets;
+    bool waiting, triggered, have_boost, have_observation;
+} widac_mic_recovery_window_t;
+static inline void widac_mic_recovery_window_reset(widac_mic_recovery_window_t *s)
+{
+    s->waiting = false; s->triggered = false; s->have_boost = false;
+    s->have_observation = false; ++s->resets;
+}
+static inline void widac_mic_recovery_window_note_need(widac_mic_recovery_window_t *s,
+                                                       uint64_t now_us, bool needed)
+{
+    if (s->have_observation && now_us - s->last_observation_us > UINT64_MAX / 2u)
+        widac_mic_recovery_window_reset(s);
+    s->last_observation_us = now_us; s->have_observation = true;
+    if (!needed) { s->waiting = false; s->triggered = false; return; }
+    if (!s->waiting) {
+        s->waiting = true; s->triggered = false; s->need_since_us = now_us;
+    } else if (!s->triggered && now_us - s->need_since_us >= WIDAC_MIC_NEED_TIMEOUT_US) {
+        s->have_boost = true; s->boost_since_us = now_us; s->triggered = true;
+        ++s->activations;
+    }
+}
+static inline bool widac_mic_recovery_window_boosted(const widac_mic_recovery_window_t *s,
+                                                      uint64_t now_us)
+{
+    return s->have_boost && now_us - s->boost_since_us < WIDAC_MIC_RECOVERY_WINDOW_US;
+}
+
 static inline bool widac_mic_service_can_produce(size_t depth, size_t used,
     size_t block_bytes, size_t bytes_per_ms, bool centered)
 {
