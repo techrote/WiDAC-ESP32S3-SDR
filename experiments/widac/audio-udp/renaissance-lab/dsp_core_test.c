@@ -166,11 +166,20 @@ static void benchmark(void){
     int16_t w[8][2],out[2];volatile int64_t checksum=0;
     for(unsigned j=0;j<8;++j){w[j][0]=(int16_t)(j*6000-21000);w[j][1]=-w[j][0];}
     for(unsigned kind=0;kind<3;++kind){
-        double t=seconds();uint32_t phase=0;
-        for(unsigned n=0;n<1000000;++n){phase+=UINT32_C(429497);widac_resampler_stereo(w,phase,(widac_resampler_kind_t)kind,out,NULL);checksum+=out[0];}
-        printf("{\"test\":\"host_kernel_cost\",\"kernel\":\"%s\",\"ns_per_stereo_frame\":%.3f,\"checksum\":%" PRId64 ",\"target_cycles\":\"UNMEASURED\"}\n",widac_resampler_name((widac_resampler_kind_t)kind),(seconds()-t)*1000,checksum);
+        double costs[9],sorted[9];
+        for(unsigned trial=0;trial<9;++trial){
+            double t=seconds();uint32_t phase=trial*UINT32_C(429497);
+            for(unsigned n=0;n<1000000;++n){phase+=UINT32_C(429497);widac_resampler_stereo(w,phase,(widac_resampler_kind_t)kind,out,NULL);checksum+=out[0];}
+            costs[trial]=(seconds()-t)*1000;
+            unsigned i=trial;while(i&&sorted[i-1]>costs[trial]){sorted[i]=sorted[i-1];--i;}sorted[i]=costs[trial];
+        }
+        printf("{\"test\":\"host_kernel_cost\",\"kernel\":\"%s\",\"trials\":9,\"frames_per_trial\":1000000,\"ns_per_stereo_frame_p50\":%.3f,\"ns_per_stereo_frame_p95\":%.3f,\"ns_per_stereo_frame_max\":%.3f,\"samples_ns\":[",
+            widac_resampler_name((widac_resampler_kind_t)kind),sorted[4],sorted[8],sorted[8]);
+        for(unsigned i=0;i<9;++i)printf("%s%.3f",i?",":"",costs[i]);
+        printf("],\"checksum\":%" PRId64 ",\"target_cycles\":\"UNMEASURED\"}\n",checksum);
     }
 }
+
 int main(void){
     kernel_tests();recovery_tests();ring_tests();reader_oracle_tests();observer_tests();benchmark();
     printf("{\"test\":\"state_sizes\",\"asrc_bytes\":%zu,\"observer_bytes\":%zu,\"recovery_bytes\":%zu,\"fir_table_bytes\":2080,\"heap_allocations\":0,\"evidence_class\":\"host_build\"}\n",sizeof(widac_adaptive_asrc_t),sizeof(widac_rate_observer_t),sizeof(widac_audio_recovery_t));

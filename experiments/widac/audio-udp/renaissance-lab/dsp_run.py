@@ -63,9 +63,28 @@ def main():
         report["quality"] = json.loads((a.output/"audio"/"quality.json").read_text(encoding="utf-8"))
         report["probe_sha256"] = digest(shared)
     tracked = list(SOURCES)+list(PROTOCOL.glob("widac_*clock.h"))+[PROTOCOL/"widac_frame_ring.h",
-        PROTOCOL/"widac_resampler.h",PROTOCOL/"widac_audio_recovery.h"]+list(HERE.glob("dsp_*"))
+        PROTOCOL/"widac_resampler.h",PROTOCOL/"widac_audio_recovery.h",PROTOCOL/"widac_clock_candidate.h"]+list(HERE.glob("dsp_*"))
     report["source_sha256"] = {str(x.relative_to(HERE.parent)):digest(x) for x in sorted(set(tracked)) if x.is_file()}
+    for key, rev in [("git_commit", "HEAD"), ("git_tree", "HEAD^{tree}")]:
+        try:
+            identity = subprocess.run(["git", "rev-parse", rev], cwd=HERE, capture_output=True, text=True)
+            report[key] = identity.stdout.strip() if identity.returncode == 0 else None
+        except OSError:
+            report[key] = None
+    # Bounded structured log evidence remains accessible when artifact readers
+    # are offline. Full waveforms and receipts remain in the artifact.
+    for row in rows:
+        print("WIDAC_DSP_CORE_RESULT " + json.dumps(row, separators=(",", ":")))
+    for row in report.get("clock", []):
+        print("WIDAC_DSP_CLOCK_RESULT " + json.dumps(row, separators=(",", ":")))
+    for row in report.get("quality", {}).get("spectral", []):
+        print("WIDAC_DSP_SPECTRAL_RESULT " + json.dumps(row, separators=(",", ":")))
+    for row in report.get("quality", {}).get("auditions", []):
+        if row.get("kind") == "recovery_audition":
+            print("WIDAC_DSP_RECOVERY_RESULT " + json.dumps(row, separators=(",", ":")))
+    if "quality" in report:
+        print("WIDAC_DSP_SPEECH_RESULT " + json.dumps(report["quality"]["speech"], separators=(",", ":")))
     (a.output/"summary.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
-    print(json.dumps({"status":"PASS","summary":str(a.output/"summary.json"),"physical":"NOT_RUN"}))
+    print(json.dumps({"status":"PASS","summary":str(a.output/"summary.json"),"physical":"NOT_RUN","scope":"execution_and_accounting_not_strict_continuity"}))
 if __name__ == "__main__":
     main()
