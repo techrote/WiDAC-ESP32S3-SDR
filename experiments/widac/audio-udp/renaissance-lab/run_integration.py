@@ -181,7 +181,8 @@ def main():
                 if name in profile_ids:
                     receipt["long_cases"] += replay(args.long_seconds, profile_ids[name], 4, group="long-observers")
             for name in ("integrated-guarded-centered", "integrated-guarded-resilient-centered",
-                         "integrated-guarded-v2-centered", "integrated-guarded-resilient-v2-centered"):
+                         "integrated-guarded-v2-centered", "integrated-guarded-resilient-v2-centered",
+                         "guarded-balanced-v2-no-feedforward", "guarded-resilient-v2-no-feedforward"):
                 if name in profile_ids:
                     for scenario in (1, 2, 4):
                         receipt["long_cases"] += replay(
@@ -193,7 +194,8 @@ def main():
                       "integrated-fir8-centered", "integrated-guarded-centered",
                       "integrated-guarded-resilient-centered", "integrated-guarded-recovery-centered",
                       "integrated-guarded-recovery-resilient-centered", "integrated-guarded-v2-centered",
-                      "integrated-guarded-resilient-v2-centered")
+                      "integrated-guarded-resilient-v2-centered", "guarded-balanced-v2-no-feedforward",
+                      "guarded-resilient-v2-no-feedforward")
     nominal = [r for r in actual if r["profile"] in centered_names and r["scenario"] == "nominal"]
     constant = [r for r in actual if r["profile"] in centered_names and
                 r["scenario"] in ("independent_plus200_minus200", "independent_minus200_plus200")]
@@ -262,6 +264,7 @@ def main():
         "Time-varying drift and severe loss can fail quality while all accounting gates pass; inspect every retained case.",
         "Observer variants name their combined factors; phase projection and gentle servo are separately selectable. They remain laboratory candidates.",
         "Guarded profiles change only the explicit queue reserve hold rule, leaving the ASRC target fixed. Default transport remains unguarded until comparison justifies selection.",
+        "The two no-feedforward v2-control candidates still run the STABLE rate observer for diagnostics, but never apply its estimate. Available observer estimates and applied-rate callback counts are separate.",
     ]
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print("INTEGRATION_POLICY " + json.dumps(receipt["policy_boundaries"], sort_keys=True))
@@ -279,7 +282,8 @@ def main():
             "source_usb_to_packet_p50_ms_lower", "source_usb_to_packet_p99_ms_lower",
             "source_usb_to_host_p50_ms_lower", "source_usb_to_host_p99_ms_lower", "source_usb_to_host_max_ms",
             "first_10ms_silent_slices", "first_10ms_slices", "fault_phase",
-            "microphone_task_block_episodes", "mic_recovery_activations", "mic_recovery_boosted_productions", "v2_control")
+            "microphone_task_block_episodes", "mic_recovery_activations", "mic_recovery_boosted_productions",
+            "v2_control", "feedforward_enabled", "applied_rate_callbacks")
     for row in all_rows:
         print("INTEGRATION_CASE " + json.dumps({k: row[k] for k in keys}, sort_keys=True))
     print(json.dumps({"output": str(args.output), "gates": receipt["gates"],
