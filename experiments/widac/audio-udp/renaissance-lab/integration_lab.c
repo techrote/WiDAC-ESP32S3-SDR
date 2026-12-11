@@ -26,7 +26,7 @@
 #define PACKET 240u
 #define HEAP_CAP 32u
 #define HIST 512u
-#define SCENARIOS 12u
+#define SCENARIOS 14u
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
 #define OBSERVER_PROFILES 2u
 #else
@@ -42,54 +42,65 @@
 #else
 #define GUARDED_PROFILES 0u
 #endif
-#define PROFILES (12u+OBSERVER_PROFILES+PHASE_PROFILES+GUARDED_PROFILES)
+#ifdef WIDAC_INTEGRATION_MIC_RECOVERY
+#define MIC_RECOVERY_PROFILES 2u
+#else
+#define MIC_RECOVERY_PROFILES 0u
+#endif
+#define PROFILES (12u+OBSERVER_PROFILES+PHASE_PROFILES+GUARDED_PROFILES+MIC_RECOVERY_PROFILES)
 
 typedef struct {
     const char *name;
     unsigned asrc,jitter,reserve,target,kernel;
     bool observer,demand,centered,packet_recovery;
-    unsigned observer_profile;bool gentle,epoch_fence,phase_observer,reserve_guard;
+    unsigned observer_profile;bool gentle,epoch_fence,phase_observer,reserve_guard,mic_recovery;
 } profile;
 static const profile profiles[PROFILES]={
-    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false,false,false,false},
-    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false,false,false,false},
-    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false,true,false,false},
-    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false,true,false,false},
-    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,false},
-    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,false},
-    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false,true,false,false},
-    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,false},
-    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,false},
-    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false,true,false,false},
-    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false,true,false,false},
-    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false,true,false,false}
+    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false,false,false,false,false},
+    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false,false,false,false,false},
+    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false,true,false,false,false},
+    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false,true,false,false,false},
+    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,false,false},
+    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,false,false},
+    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false,true,false,false,false},
+    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,false,false},
+    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,false,false},
+    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false,true,false,false,false},
+    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false,true,false,false,false},
+    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false,true,false,false,false}
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
-    ,{"integrated-stableq16-gentle-centered",2,2,10,1200,1,true,true,true,false,1,true,true,false,false}
-    ,{"integrated-tracking-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,false,false}
+    ,{"integrated-stableq16-gentle-centered",2,2,10,1200,1,true,true,true,false,1,true,true,false,false,false}
+    ,{"integrated-tracking-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,false,false,false}
 #endif
 #ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
-    ,{"integrated-tracking-phase-centered",2,2,10,1200,1,true,true,true,false,2,false,true,true,false}
-    ,{"integrated-tracking-phase-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,true,false}
+    ,{"integrated-tracking-phase-centered",2,2,10,1200,1,true,true,true,false,2,false,true,true,false,false}
+    ,{"integrated-tracking-phase-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,true,false,false}
 #endif
 #ifdef WIDAC_INTEGRATION_RESERVE_GUARD
-    ,{"integrated-guarded-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true}
-    ,{"integrated-guarded-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true}
-    ,{"integrated-guarded-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,true}
-    ,{"integrated-guarded-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,true}
+    ,{"integrated-guarded-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true,false}
+    ,{"integrated-guarded-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true,false}
+    ,{"integrated-guarded-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,true,false}
+    ,{"integrated-guarded-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,true,false}
+#endif
+#ifdef WIDAC_INTEGRATION_MIC_RECOVERY
+    ,{"integrated-guarded-recovery-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true,true}
+    ,{"integrated-guarded-recovery-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true,true}
 #endif
 };
 static const char *scenario_names[SCENARIOS]={
     "nominal","independent_plus200_minus200","independent_minus200_plus200",
     "asymmetric_plus1200_minus300","independent_sinusoidal_drift",
     "ordered13ms_jitter_and_reorder","correlated30ms_network_stall",
-    "usb_service25ms_stall","endpoint_close_reopen_and_source_restart",
-    "packet_loss_and_bursts","outside_range_2600ppm","partial_endpoint_acceptance"
+    "abstract_endpoint_handoff25ms_stall","endpoint_close_reopen_and_source_restart",
+    "packet_loss_and_bursts","outside_range_2600ppm","partial_endpoint_acceptance",
+    "microphone_task25ms_stall","microphone_task_clustered25ms_stalls"
 };
 /* Source host, TX device, RX device, host USB SOF are distinct clocks. */
 static const int clock_ppm[SCENARIOS][4]={
     {0,0,0,0},{100,200,-200,-100},{-100,-200,200,100},
     {-250,1200,-300,100},{0,0,0,0},{0,0,0,0},{0,0,0,0},
-    {0,0,0,0},{0,0,0,0},{0,0,0,0},{0,1800,-800,-800},{0,0,0,0}
+    {0,0,0,0},{0,0,0,0},{0,0,0,0},{0,1800,-800,-800},{0,0,0,0},
+    {0,0,0,0},{0,0,0,0}
 };
 typedef struct { uint8_t kind; uint32_t generation; uint64_t packet_ns,callback_ns,source_ns; } tag;
 typedef struct {
@@ -107,7 +118,7 @@ typedef struct {
     uint64_t usb_frames,usb_events,usb_no_packet_events,usb_47,usb_48,usb_49;
     uint64_t usb_zero_pcm_frames,usb_prefill_frames,usb_ring_hard_frames,usb_prime_frames,usb_reset_frames;
     uint64_t underfilled_transfer_frames,preceding_epoch_fifo_frames,first_slice_unknown_frames;
-    uint64_t partial_suffix_discard_frames;
+    uint64_t partial_suffix_discard_frames,mic_task_block_episodes,mic_recovery_boosted_productions;
     uint64_t observer_valid_callbacks,integral_frozen_callbacks,correction_saturated_callbacks;
     uint64_t feedforward_opposed_callbacks,correction_change_sum,callback_interval_sum,callback_interval_count;
     uint64_t starts,first_slice_count,first_slice_silent,first_slice_frames;
@@ -132,6 +143,9 @@ typedef struct {
     widac_adaptive_playout_t playout;
     widac_packet_recovery_t plc;
     widac_mic_service_t mic;
+#ifdef WIDAC_INTEGRATION_MIC_RECOVERY
+    widac_mic_recovery_window_t mic_recovery;
+#endif
     metrics m;
     uint64_t times[7],end,output_frontier,output_event_us,source_wave_frame,source_stamp,source_first_frame;
     uint64_t ring_stamp[WIDAC_FRAME_RING_CAPACITY],queue_stamp[16],queue_arrival[16];
@@ -146,6 +160,7 @@ typedef struct {
     unsigned blackout;
     bool active,reset_pending,source_restarted,first_slice_open;
     uint64_t capture_start,active_start,last_callback,first_slice_nonzero;
+    uint64_t periodic_deadline,last_task_block_end;
     int32_t previous_correction;
     FILE *trace;uint64_t last_trace;
 } simulation;
@@ -153,6 +168,7 @@ static int16_t tone[48000];
 static const char *trace_directory;
 static unsigned target_override;
 static bool fixed48;
+static unsigned fault_phase;
 static uint32_t hash32(uint32_t x){
     x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;
 }
@@ -225,12 +241,26 @@ static void ring_clear(simulation *s){
     s->m.ring_discard+=widac_frame_ring_used(&s->rx);
     widac_frame_ring_keep_latest(&s->rx,0);
 }
-static bool can_produce(const simulation *s){
+static bool mic_recovery_boosted(const simulation *s,uint64_t t){
+#ifdef WIDAC_INTEGRATION_MIC_RECOVERY
+    return s->p->mic_recovery&&widac_mic_recovery_window_boosted(&s->mic_recovery,clock_us(s,2,t));
+#else
+    (void)s;(void)t;return false;
+#endif
+}
+static bool can_produce(const simulation *s,uint64_t t){
     return widac_mic_service_can_produce(USB_FIFO_FRAMES*4u,fifo_used(s)*4u,
-        BLOCK*4u,192u,s->p->centered);
+        BLOCK*4u,192u,s->p->centered&&!mic_recovery_boosted(s,t));
+}
+static void reset_mic_recovery(simulation *s){
+#ifdef WIDAC_INTEGRATION_MIC_RECOVERY
+    widac_mic_recovery_window_reset(&s->mic_recovery);
+#else
+    (void)s;
+#endif
 }
 static void request_mic(simulation *s,uint64_t t){
-    if(s->p->demand&&s->active&&!s->mic.pending_bytes&&can_produce(s)){
+    if(s->p->demand&&s->active&&!s->mic.pending_bytes&&can_produce(s,t)){
         uint64_t wanted=t+100*NS_US;
         if(s->times[6]>wanted)s->times[6]=wanted;
     }
@@ -240,7 +270,7 @@ static void request_mic(simulation *s,uint64_t t){
 static void stream_transition(simulation *s,bool active,uint64_t t){
     if(s->active==active)return;
     if(s->active)s->m.active_ns+=t-s->active_start;
-    s->active=active;
+    s->active=active;reset_mic_recovery(s);
     widac_mic_service_transition(&s->mic,active,s->generation,true);
     s->m.fifo_epoch_discard+=fifo_used(s);s->fifo_read=s->fifo_write=0;
     if(!active){s->times[6]=NEVER;return;}
@@ -255,7 +285,7 @@ static void stream_transition(simulation *s,bool active,uint64_t t){
     }
     s->fifo_write=USB_PREFILL_FRAMES;s->m.prefill_inserted+=USB_PREFILL_FRAMES;
     if(s->p->demand)request_mic(s,t);
-    else s->times[4]=t+100*NS_US;
+    else s->times[4]=s->periodic_deadline=t+100*NS_US;
 }
 /* Exact pinned 48 kHz flow-control specialization. The blackout persists across
  * ordinary stream transitions, matching the static source variable. */
@@ -341,7 +371,7 @@ static void receive_packet(simulation *s,uint64_t t){
     if(!accepted){++s->m.rx_rejected;return;}
     ++s->m.rx_accepted;s->queue_stamp[p.sequence%16u]=p.generated;s->queue_arrival[p.sequence%16u]=t;s->queue_source[p.sequence%16u]=p.source_ns;
     if(had&&old!=s->jitter.session_id){
-        ++s->generation;ring_clear(s);reset_asrc(s);s->reset_pending=true;
+        ++s->generation;ring_clear(s);reset_asrc(s);s->reset_pending=true;reset_mic_recovery(s);
         if(s->p->epoch_fence)
             widac_mic_service_transition(&s->mic,s->active,s->generation,true);
     }
@@ -392,11 +422,36 @@ static void playout(simulation *s,uint64_t t){
         s->m.ring_discard+=before-widac_frame_ring_used(&s->rx);
     }
 }
+/* Separate, causal producer-task outage: TinyUSB consumes and endpoint
+ * callbacks continue while microphone production is unavailable. The clustered
+ * population spans all one-millisecond phases of the ten-millisecond producer
+ * cycle; it is not a packetizer/ISR blackout. */
+static uint64_t microphone_block_end(const simulation *s,uint64_t t){
+    if(s->scenario!=12u&&s->scenario!=13u)return t;
+    uint64_t phase=t%(20u*1000u*NS_MS);
+    uint64_t starts[3]={10000u*NS_MS,(10061u+fault_phase)*NS_MS,
+        (10122u+(fault_phase*7u)%10u)*NS_MS};
+    unsigned count=s->scenario==12u?1u:3u;
+    for(unsigned k=0;k<count;++k)
+        if(phase>=starts[k]&&phase<starts[k]+25u*NS_MS)
+            return t+starts[k]+25u*NS_MS-phase;
+    return t;
+}
 static void mic_produce(simulation *s,uint64_t t,bool notified){
+    uint64_t blocked=microphone_block_end(s,t);
+    if(s->active&&blocked>t){
+        if(s->last_task_block_end!=blocked){++s->m.mic_task_block_episodes;s->last_task_block_end=blocked;}
+        if(notified)s->times[6]=blocked;else s->times[4]=blocked;
+        return;
+    }
     if(notified)s->times[6]=NEVER;
-    else s->times[4]+=period(10*NS_MS,ppm(s,2,t));
+    else{
+        s->periodic_deadline+=period(10*NS_MS,ppm(s,2,t));
+        s->times[4]=s->periodic_deadline>t?s->periodic_deadline:t;
+    }
     if(!s->active)return;
-    if(s->p->demand&&(s->mic.pending_bytes||!can_produce(s)))return;
+    if(s->p->demand&&(s->mic.pending_bytes||!can_produce(s,t)))return;
+    if(mic_recovery_boosted(s,t))++s->m.mic_recovery_boosted_productions;
     widac_mic_ticket_t ticket=widac_mic_service_ticket(&s->mic);
     uint32_t before=atomic_load(&s->rx.read_frame),uf=0;
     bool primed=s->p->asrc==2?s->rx_v3.core.primed:s->rx_v1.primed;
@@ -461,6 +516,13 @@ static void endpoint_service(simulation *s,uint64_t t){
         if(!s->p->demand)s->m.partial_suffix_discard_frames+=wanted-accepted;
         widac_mic_service_written(&s->mic,accepted*4u,s->p->demand);
     }
+#ifdef WIDAC_INTEGRATION_MIC_RECOVERY
+    if(s->p->mic_recovery){
+        bool needed=s->active&&!s->mic.pending_bytes&&
+            widac_mic_service_can_produce(USB_FIFO_FRAMES*4u,fifo_used(s)*4u,BLOCK*4u,192u,true);
+        widac_mic_recovery_window_note_need(&s->mic_recovery,clock_us(s,2,t),needed);
+    }
+#endif
     request_mic(s,t);
 }
 static void host_usb(simulation *s,uint64_t t){
@@ -686,6 +748,15 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
     printf(",\"phase_projected_observations\":%u,\"phase_invalid_intervals\":%u,\"phase_monotonic_clamps\":%u",
         s.observer.phase_projected_observations,s.observer.phase_invalid_intervals,s.observer.phase_monotonic_clamps);
 #endif
+    printf(",\"microphone_task_block_episodes\":%"PRIu64",\"mic_recovery_boosted_productions\":%"PRIu64","
+        "\"fault_phase\":%u,\"mic_recovery_activations\":%u",
+        m->mic_task_block_episodes,m->mic_recovery_boosted_productions,fault_phase,
+#ifdef WIDAC_INTEGRATION_MIC_RECOVERY
+        s.mic_recovery.activations
+#else
+        0u
+#endif
+    );
     printf(",\"ownership_conservation\":\"PASS\",\"physical\":\"NOT RUN\"}\n");
 }
 static void policy_tests(void){
@@ -723,8 +794,9 @@ int main(int argc,char **argv){
     trace_directory=argc>4&&argv[4][0]?argv[4]:NULL;
     target_override=argc>5?(unsigned)strtoul(argv[5],NULL,10):0;
     fixed48=argc>6&&atoi(argv[6])!=0;
+    fault_phase=argc>7?(unsigned)strtoul(argv[7],NULL,10):0u;
     if(seconds<30||seconds>21600||selected>=(int)PROFILES||scenario>=(int)SCENARIOS||
-        (target_override&&(target_override<480||target_override>2400)))return 2;
+        (target_override&&(target_override<480||target_override>2400))||fault_phase>9u)return 2;
     for(unsigned k=0;k<48000;++k)tone[k]=(int16_t)(12000*sin(6.283185307179586*997*k/48000));
     for(unsigned m=0;m<PROFILES;++m)if(selected<0||m==(unsigned)selected)
         for(unsigned q=0;q<SCENARIOS;++q)if(scenario<0||q==(unsigned)scenario)run(seconds,m,q);
