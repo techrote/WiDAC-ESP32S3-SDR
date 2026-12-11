@@ -1,5 +1,6 @@
 /* Actual kernels vs independent double formulae. Synthetic host evidence. */
 #include "widac_adaptive_clock.h"
+#include "widac_clock_candidate.h"
 #include <assert.h>
 #include <inttypes.h>
 #include <math.h>
@@ -179,6 +180,34 @@ static void phase_observer_tests(void){
     }
 }
 
+static void v2_dynamics_equivalence(void){
+    widac_frame_ring_t old_ring,new_ring;
+    widac_frame_ring_init(&old_ring);widac_frame_ring_init(&new_ring);
+    uint32_t begin=UINT32_MAX-2048u;
+    atomic_store(&old_ring.read_frame,begin);atomic_store(&old_ring.write_frame,begin);
+    atomic_store(&new_ring.read_frame,begin);atomic_store(&new_ring.write_frame,begin);
+    widac_asrc_t old={0};widac_adaptive_asrc_t candidate;
+    widac_adaptive_asrc_init(&candidate,WIDAC_RESAMPLER_LINEAR_Q32,false);
+    widac_adaptive_asrc_set_v2_control(&candidate,true);
+    int16_t input[1920],a[960],b[960];uint64_t written=0,missing_total=0;
+    for(unsigned block=0;block<5000u;++block){
+        unsigned n=block%137u==0?0u:block%137u==1?960u:480u;
+        if(n==480u&&block%71u==0)++n;
+        for(unsigned i=0;i<n;++i){input[2u*i]=(int16_t)((written+i)*97u);input[2u*i+1u]=(int16_t)((written+i)*131u);}
+        uint32_t na=widac_frame_ring_write(&old_ring,input,n),nb=widac_frame_ring_write(&new_ring,input,n);
+        assert(na==nb);written+=na;
+        uint32_t ua=0,ub=0;
+        uint32_t ra=widac_frame_ring_read_asrc_v2(&old_ring,&old,a,480u,1200u,&ua);
+        uint32_t rb=widac_frame_ring_read_adaptive(&new_ring,&candidate,b,480u,1200u,&ub);
+        assert(ra==rb&&ua==ub);missing_total+=ua;
+        assert(atomic_load(&old_ring.read_frame)==atomic_load(&new_ring.read_frame));
+        assert(old.phase_q16==candidate.core.phase_q16&&old.phase_sub_q16==candidate.core.phase_sub_q16);
+        assert(old.primed==candidate.core.primed&&old.correction_ppm==candidate.core.correction_ppm);
+        assert(old.integral_ppm_q16==candidate.core.integral_ppm_q16&&old.filtered_error_q8==candidate.core.filtered_error_q8);
+    }
+    printf("{\"test\":\"v2_dynamics_equivalence\",\"callbacks\":5000,\"output_frames\":2400000,\"identical_phase_control_and_accounting\":true,\"sample_bit_identity_required\":false,\"underflow_including_priming\":%" PRIu64 ",\"status\":\"PASS\"}\n",missing_total);
+}
+
 static int16_t source_sample(int64_t index,unsigned c){
     if(index<0)index=0;
     uint64_t v=(uint64_t)index;
@@ -246,7 +275,7 @@ static void benchmark(void){
 
 int main(void){
     setvbuf(stdout,NULL,_IONBF,0); /* Retain partial receipts on assertion failure. */
-    kernel_tests();recovery_tests();recovery_alternative_tests();ring_tests();reader_oracle_tests();observer_tests();phase_observer_tests();benchmark();
+    kernel_tests();recovery_tests();recovery_alternative_tests();ring_tests();reader_oracle_tests();observer_tests();phase_observer_tests();v2_dynamics_equivalence();benchmark();
     printf("{\"test\":\"state_sizes\",\"asrc_bytes\":%zu,\"observer_bytes\":%zu,\"recovery_bytes\":%zu,\"fir_table_bytes\":6240,\"fir8_table_bytes\":2080,\"fir16_table_bytes\":4160,\"heap_allocations\":0,\"evidence_class\":\"host_build\"}\n",sizeof(widac_adaptive_asrc_t),sizeof(widac_rate_observer_t),sizeof(widac_audio_recovery_t));
     return 0;
 }

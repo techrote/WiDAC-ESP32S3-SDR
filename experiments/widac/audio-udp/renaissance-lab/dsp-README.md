@@ -23,9 +23,9 @@ python experiments/widac/audio-udp/renaissance-lab/dsp_generate_tables.py --veri
 
 Each output is a **new directory**, not a JSON filename. The runner refuses to
 overwrite evidence. It records commands, compiler, platform, Git commit/tree,
-source and executable SHA-256, JSONL metrics, and a summary. Its current 80-case
-clock population totals 160 virtual hours when each case runs for 7,200 seconds.
-Earlier 40- and 64-case receipts retain their original case counts. Duration
+source and executable SHA-256, JSONL metrics, and a summary. Its current 96-case
+clock population totals 192 virtual hours when each case runs for 7,200 seconds.
+Earlier 40-, 64- and 80-case receipts retain their original case counts. Duration
 means virtual event time, never physical board streaming.
 
 Native failures retain complete logs and print bounded failure diagnostics.
@@ -120,6 +120,15 @@ ppm/frame/second. It tests whether packet-sized occupancy variation should
 have less authority once an independent rate estimate is available. Gain
 transitions compensate the integral; it is not a renamed preset.
 
+A separate `widac_adaptive_asrc_set_v2_control` option reproduces predecessor
+P3/I3 gains and immediate bounded correction. With feedforward disabled and a
+fixed target, a 5,000-callback fixture requires identical controller state,
+Q32 phase, frame consumption and underflow to the actual predecessor function.
+Rounded interpolation can differ in PCM value; bit identity is not that gate.
+The clock population isolates this reference dynamics with and without the
+phase-assisted observer, at the same 1,200-frame target. This addresses a
+concrete v3 difference: I1 and the extra slew may reduce disturbance response.
+
 The packet controller owns packet reserve. The ASRC owns the PCM-ring target.
 Transport disturbance freezes integral growth. Explicitly changing the PCM
 target resets its error filter/integral; it must not be interpreted as clock
@@ -130,7 +139,8 @@ cooperate in firmware.
 The direct-ring clock population compares original, clock-v2, occupancy-only
 adaptive PI/slew, original observer+PI, Q16 observer+PI, tracking+PI,
 tracking+gentle servo, phase-assisted tracking+PI, and phase-assisted
-tracking+gentle servo. All new controller comparisons use the same 1,200-frame
+tracking+gentle servo, v2 dynamics with rounded linear, and phase-assisted v2
+dynamics. All new controller comparisons use the same 1,200-frame
 target. Four additional target pairs compare clock-v2 and the original observer
 at 720, 960, 1,440 and 2,400 frames.
 
@@ -226,11 +236,63 @@ retains a failed native test campaign. Its added tracking observer used an
 unearned final-error expectation below 200 ppm. Independent arithmetic
 reproduction identified callback-staircase aliasing: at 400 ppm truth after
 75 seconds the tracking estimate was 38 ppm, while the same-window Q16 stable
-estimate was 407 ppm. The exact native assertion must be confirmed from the
-retained artifact or an exposed rerun; the reproduction is not mislabelled C
-execution. The original accuracy threshold remains an explicit candidate
+estimate was 407 ppm. The exposed Windows rerun at
+[e94737cb / job 149676312801](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48693988384/job/149676312801)
+confirmed the same 38 ppm result and explicitly rejected that accuracy goal. The original accuracy threshold remains an explicit candidate
 selection gate. Timestamp-assisted projection is a different implemented
 architecture, not a revised label on that failed candidate.
+
+## Checkpoint 005: qualified alternatives and retained failures
+
+The cumulative e94737cb Linux job
+[149676312786](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48693988384/job/149676312786)
+completed native execution, audio generation and sanitizer fixtures. The
+[34 MB artifact](https://github.com/techrote/WiDAC-ESP32S3-SDR/actions/runs/48693988384/artifacts/16477753195)
+contains complete receipts and synthetic auditions. It predates the full
+65,536-corner extension and v2-dynamics comparison; those require later receipts.
+
+FIR16 passed 240,000 isolated formula comparisons (7.91 LSB maximum) and
+478,080 actual-reader comparisons (7.56 LSB maximum). Linux median costs were
+3.517, 7.108, 15.999 and 26.788 ns/stereo frame for linear, cubic, FIR8 and FIR16;
+these are host values. State sizes were 384 bytes ASRC, 696 observer and 256
+recovery on that ABI.
+
+| Frequency, +900 ppm | Cubic ideal error dB | FIR8 ideal error dB | FIR16 ideal error dB |
+|---|---:|---:|---:|
+| 997 Hz | −85.59 | −57.73 | −65.14 |
+| 6,001 Hz | −42.09 | −48.43 | −77.26 |
+| 12,001 Hz | −21.15 | −44.89 | −62.98 |
+| 16,001 Hz | −12.88 | −56.23 | −43.71 |
+| 20,003 Hz | −7.08 | −13.31 | −60.12 |
+| 22,003 Hz | −4.86 | −7.17 | −13.31 |
+
+FIR16 improves most high-band cases substantially, with +0.0046 dB gain at
+20,003 Hz instead of cubic's −3.33 dB. Its 16 kHz result is worse than FIR8,
+and its 22 kHz result still has −1.44 dB gain. Kernel selection therefore
+remains a quality/target-timing choice, not a universal transparency claim.
+
+Synthetic speech was actually generated by espeak-ng 1.52.0, voice en-gb,
+155 words/minute, with source SHA-256
+`572adf53ccc80b040c56d223a2e4a2e20c27bf70bd84cf2f305d9e3aea72a095`.
+The original 22,050 Hz mono fixture was independently converted to 48 kHz and
+copied to stereo before C processing.
+
+Guarded recovery reduced the one-ms sweep return-window RMSE from 6,262 to
+979 LSB, and the speech return RMSE from 11,625 to 7,591 LSB. However speech
+gap RMSE remained 13,146 LSB versus 8,205 for literal zero, so waveform recovery
+was worse than silence under that metric. No mode may count concealment as
+delivery or claim perceptual transparency. The three stimuli's actual WAVs and
+per-gap errors, including adverse music and rapid-switch cases, are retained.
+
+The phase-assisted observer achieved p95 error at most 1 ppm in both nominal
+±200 ppm clock relationships. Under different source/sink sinusoidal drift,
+observer p95 improved from 531 to 212 ppm and RMSE from 334.5 to 143.2 ppm.
+That did not by itself improve continuity: variable-drift hard zeros were
+clock-v2 0, original observer+PI 16 and phase+PI 25 at unchanged target. The
+gentle phase servo is rejected for selection: phase+gentle produced 12 hard
+zeros even in the nominal −200/+200 case, 740 with adverse jitter and 414
+with variable drift. These failures motivate the isolated predecessor-dynamics
+comparison; they are not hidden by more buffering.
 
 ## Remaining qualification and custody
 
