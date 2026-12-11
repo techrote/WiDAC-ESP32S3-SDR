@@ -103,7 +103,16 @@ static void observer_tests(void){
     assert(o.rejected_observations==rejected+1&&o.valid);
     (void)widac_rate_observer_update(&o,0,10,20,0,2,true);assert(!o.valid&&o.point_count==0&&o.generation==2);
     (void)widac_rate_observer_update(&o,240,5010,5020,480,2,false);assert(!o.valid&&!o.have_origin);
-    printf("{\"test\":\"observer_wrap_lifecycle_reorder\",\"status\":\"PASS\"}\n");
+    for(unsigned k=0;k<100;++k)
+        (void)widac_rate_observer_update(&o,480+k*240,10010+k*5000,10020+k*5000,480,2,true);
+    assert(!o.valid);
+    widac_adaptive_asrc_t a;widac_adaptive_asrc_init(&a,WIDAC_RESAMPLER_LINEAR_Q32,false);
+    a.core.integral_ppm_q16=400*65536;a.core.correction_ppm=400;
+    widac_adaptive_asrc_set_rate(&a,400,true,false);
+    assert(a.core.integral_ppm_q16==0&&a.core.correction_ppm==400);
+    widac_adaptive_asrc_set_rate(&a,0,false,false);
+    assert(a.core.integral_ppm_q16==400*65536&&a.core.correction_ppm==400);
+    printf("{\"test\":\"observer_wrap_lifecycle_reorder_stale_and_bumpless\",\"status\":\"PASS\"}\n");
 }
 static double seconds(void){struct timespec t;timespec_get(&t,TIME_UTC);return t.tv_sec+t.tv_nsec*1e-9;}
 static void benchmark(void){

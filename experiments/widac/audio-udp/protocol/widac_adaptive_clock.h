@@ -17,6 +17,7 @@ typedef struct {
     uint64_t last_sender_us;
     uint64_t last_arrival_us;
     uint64_t last_output;
+    uint64_t last_output_change_us;
     uint64_t bin_start_us;
     uint64_t bin_source_sum;
     uint64_t bin_output_sum;

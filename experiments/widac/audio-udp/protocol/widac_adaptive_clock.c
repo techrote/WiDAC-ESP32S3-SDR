@@ -14,20 +14,20 @@ static bool observer_fit(widac_rate_observer_t *o) {
     /* Source-output phase vs USB output count over 8..16 seconds.
      * Center coordinates; x uses 16-frame units to bound int64 products. */
     uint32_t n=o->point_count;
-    if(n<16u)return false;
+    if(n<16u){o->valid=false;return false;}
     uint32_t oldest=n==WIDAC_RATE_POINTS?o->next_point:0;
     uint64_t bs=o->source[oldest],bo=o->output[oldest];
     int64_t sx=0,sy=0,sxx=0,sxy=0;
     for(uint32_t k=0;k<n;++k) {
         uint32_t p=(oldest+k)%WIDAC_RATE_POINTS;
         uint64_t od=o->output[p]-bo,sd=o->source[p]-bs;
-        if(od>2000000u||sd>2000000u)return false;
+        if(od>2000000u||sd>2000000u){o->valid=false;return false;}
         int64_t x=(int64_t)(od/16u),y=(int64_t)sd-(int64_t)od;
-        if(y< -10000||y>10000)return false;
+        if(y< -10000||y>10000){o->valid=false;return false;}
         sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;
     }
     int64_t denominator=(int64_t)n*sxx-sx*sx;
-    if(denominator<=0)return false;
+    if(denominator<=0){o->valid=false;return false;}
     int64_t numerator=(int64_t)n*sxy-sx*sy;
     int64_t ppm=numerator*1000000/(denominator*16);
     if(ppm< -5000||ppm>5000) {o->valid=false;return false;}
@@ -49,11 +49,13 @@ bool widac_rate_observer_update(widac_rate_observer_t *o,
            da>UINT64_MAX/2||dout>UINT64_MAX/2) {
             ++o->rejected_observations;return false;
         }
-        if(dt>500000u||da>500000u||ds>24000u||dout>24000u)observer_restart(o);
+        if(dout)o->last_output_change_us=arrival_us;
+        if(dt>500000u||da>500000u||ds>24000u||dout>24000u||
+           arrival_us-o->last_output_change_us>100000u)observer_restart(o);
     }
     if(!o->have_origin) {
         o->source_origin=source;o->output_origin=output;o->bin_start_us=arrival_us;
-        o->generation=generation;o->have_origin=true;
+        o->generation=generation;o->have_origin=true;o->last_output_change_us=arrival_us;
     }
     o->last_source=source;o->last_sender_us=sender_us;
     o->last_arrival_us=arrival_us;o->last_output=output;
@@ -81,7 +83,13 @@ void widac_adaptive_asrc_init(widac_adaptive_asrc_t *s,
 void widac_adaptive_asrc_set_rate(widac_adaptive_asrc_t *s,
                                  int32_t rate_ppm,bool valid,bool disturbed) {
     if(!s)return;
-    s->rate_ppm=clamp32(rate_ppm,1800);s->rate_valid=valid;s->disturbed=disturbed;
+    int32_t old_feedforward=s->rate_valid?s->rate_ppm:0;
+    int32_t new_rate=clamp32(rate_ppm,1800);
+    int32_t new_feedforward=valid?new_rate:0;
+    if(valid!=s->rate_valid)
+        s->core.integral_ppm_q16=clamp32((int64_t)s->core.integral_ppm_q16+
+            (int64_t)(old_feedforward-new_feedforward)*65536,1500*65536);
+    s->rate_ppm=new_rate;s->rate_valid=valid;s->disturbed=disturbed;
 }
 static void remember(widac_adaptive_asrc_t *s,const int16_t frame[2]) {
     s->history[0][0]=s->history[1][0];s->history[0][1]=s->history[1][1];
