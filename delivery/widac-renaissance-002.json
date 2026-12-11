@@ -5,5 +5,9 @@
   "run_id": 48704598018,
   "expected_target_count": 39,
   "disposition": "EXPERIMENTAL_DRAFT_HOLD",
-  "physical_execution": false
+  "physical_execution": false,
+  "additional_qualification_runs": [
+    48704598065,
+    48704598011
+  ]
 }

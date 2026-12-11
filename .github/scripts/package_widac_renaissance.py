@@ -93,6 +93,7 @@ def firmware(folder, commit, tree):
     need(desc["sha256"] == HID and desc["size_bytes"] == 79, "HID contract changed")
     verify(folder, desc["artifact"], HID, 79)
     need((folder / "SOURCE.txt").read_text().splitlines() == [commit, tree], "SOURCE.txt mismatch")
+    need(bool(profile["duplex_experiment"]) == (folder.name in {"duplex-source-tx", "duplex-sink-rx"}), "Artifact label/duplex flag mismatch")
     if profile["duplex_experiment"]:
         rev = r["reverse_configuration"]
         need(rev["udp_port"] == 49001 and rev["version"] == 1, "Reverse protocol mismatch")
@@ -103,7 +104,7 @@ def firmware(folder, commit, tree):
             "source_commit": commit, "source_tree": tree, "application_sha256": r["image_sha256"],
             "application_bytes": r["image_size_bytes"], "compiled_role_product_strings_verified": True, "microphone_prefill": r["uac_mic_prefill_on_start"], "elf_sha256": r["elf_sha256"],
             "sdkconfig_sha256": r["sdkconfig_sha256"], "profile_manifest_sha256": r["profile_manifest_sha256"],
-            "linked_dram_data_bss_bytes": dram, "memory_scope": "Static linked DRAM; excludes runtime heaps and stacks",
+            "linked_dram_data_bss_bytes": dram, "static_object_sizes": {k: v["size_bytes"] for k, v in r["elf_static_objects"].items()}, "memory_scope": "Static linked DRAM; excludes runtime heaps and stacks",
             "reverse_configuration": r["reverse_configuration"]}
 def evaluator(folder, commit, tree):
     r = json.loads((folder / "delivery-receipt.json").read_text())
@@ -142,6 +143,15 @@ def main():
     need(run["name"] == "WiDAC Renaissance 002", "Wrong qualification workflow")
     jobs = pages(f"repos/{repo}/actions/runs/{run_id}/jobs", "jobs")
     need(jobs and all(j["conclusion"] == "success" for j in jobs), "Failed/incomplete qualification job")
+    additional_runs = []
+    for identifier in request.get("additional_qualification_runs", []):
+        need(isinstance(identifier, int), "Invalid additional run")
+        other_run = api(f"repos/{repo}/actions/runs/{identifier}")
+        need(other_run["head_sha"] == commit and other_run["status"] == "completed" and other_run["conclusion"] == "success", "Additional regression run is not qualified")
+        other_jobs = pages(f"repos/{repo}/actions/runs/{identifier}/jobs", "jobs")
+        additional_runs.append({"id": identifier, "name": other_run["name"], "url": other_run["html_url"],
+                                "head_sha": other_run["head_sha"], "conclusion": other_run["conclusion"],
+                                "jobs": [{k: j[k] for k in ("name", "id", "conclusion", "html_url")} for j in other_jobs]})
     targets = [j for j in jobs if j["name"].startswith("ESP32-S3 ")]
     need(len(targets) == request["expected_target_count"], "Target matrix population changed")
     artifacts = [x for x in pages(f"repos/{repo}/actions/runs/{run_id}/artifacts", "artifacts") if x["name"].startswith("widac-r002-")]
@@ -170,6 +180,7 @@ def main():
         unpack(archive, destination)
         if name.endswith("-firmware"):
             images.append(firmware(destination, commit, tree))
+            print("WIDAC_VERIFIED_IMAGE " + json.dumps(images[-1], sort_keys=True), flush=True)
         elif name == "widac-r002-windows-evaluator":
             evaluator(destination, commit, tree)
         archives.append({k: artifact[k] for k in ("id", "name", "size_in_bytes", "digest", "created_at", "expires_at")})
@@ -228,6 +239,18 @@ def main():
     ]
     for name in document_sources:
         shutil.copy2(a.source / name, docs / pathlib.Path(name).name)
+    final_docs = docs / "final-selection"
+    final_docs.mkdir()
+    final_doc_entries = []
+    for name in ("transport-selection-007.json", "transport-selection-007.md", "transport-selection-009.json", "transport-selection-009.md"):
+        relative = "experiments/widac/audio-udp/renaissance-lab/" + name
+        source_document = a.delivery / relative
+        need(source_document.is_file(), "Missing final selection document")
+        shutil.copy2(source_document, final_docs / name)
+        final_doc_entries.append({"path": "docs/final-selection/" + name, "sha256": sha(final_docs / name),
+                                  "documentation_commit": os.environ["GITHUB_SHA"],
+                                  "compiled_source_commit": commit})
+    write(docs / "FINAL-DOCUMENT-IDENTITIES.json", {"files": final_doc_entries})
     source_zip = cache / "WiDAC-exact-source.zip"
     subprocess.run(["git", "-C", str(a.source), "archive", "--format=zip", "-o", str(source_zip.resolve()), commit], check=True)
     unpack(source_zip, bundle / "source")
@@ -237,7 +260,7 @@ def main():
         "source_commit": commit, "source_tree": tree, "delivery_commit": os.environ["GITHUB_SHA"],
         "qualification_run": run_id, "qualification_url": run["html_url"],
         "jobs": [{k: j[k] for k in ("name", "id", "conclusion", "html_url")} for j in jobs],
-        "artifacts": archives, "compiled_targets": len(images), "physical_execution": False,
+        "artifacts": archives, "additional_qualification_runs": additional_runs, "compiled_targets": len(images), "physical_execution": False,
         "physical_acceptance": "HOLD", "full_duplex_qualified": False,
         "scope": "Engineering success retains rejected accuracy, recovery, continuity and latency candidates; read the report and original JSON values.",
         "request": request,
@@ -261,7 +284,7 @@ Write-Host ("Verified {0} files. Physical acceptance remains HOLD." -f $manifest
         "**Experimental / Draft / HOLD. No physical board execution or acceptance occurred in this cloud mission.**\n\n"
         "Start with CODEX-HANDOVER.md for board identities, exclusions, existing local authorization and the R27/R28-first campaign. ENGINEERING-REPORT.md explains measured trade-offs and retained failures.\n\n"
         "QUALIFICATION.json binds the CI run and source. FIRMWARE-INDEX.json binds every compiled image and its settings. Each firmware directory contains its ELF, app, map, sdkconfig, profile manifest and build receipt.\n\n"
-        "Extract to a short path such as C:/WiDAC002. Launch Windows-Evaluator/WiDAC-Evaluate.exe. Keep its complete _internal directory intact. This offline tool is optional for ordinary audio use.\n\n"
+        "Extract to a short path such as C:/WiDAC002. Double-click OPEN-EVALUATOR.cmd or launch Windows-Evaluator/WiDAC-Evaluate.exe. Keep its complete _internal directory intact. This offline tool is optional for ordinary audio use.\n\n"
         "Generated auditions are under evidence/offline-ubuntu-latest/dsp/audio. The DSP quality.json describes their comparisons; these are not board recordings. Available historical originals and unchanged outcomes are under evidence/historical-recovery.\n\n"
         "The source directory is the exact compiled repository. Change into source before executing repository-relative handover commands. Root delivery documents may be newer; both identities are recorded. Root handover links point into source.\n\n"
         "Run VERIFY-PACKAGE.ps1 to check every manifest entry. Verification never flashes, opens audio endpoints or changes boards.\n\n"
@@ -269,6 +292,7 @@ Write-Host ("Verified {0} files. Physical acceptance remains HOLD." -f $manifest
         "No automatic merge or release promotion is authorized.\n"
     )
     (bundle / "START-HERE.md").write_text(readme, encoding="utf-8")
+    (bundle / "OPEN-EVALUATOR.cmd").write_bytes(b'@echo off\r\nstart "" "%~dp0Windows-Evaluator\\WiDAC-Evaluate.exe"\r\n')
     handover = bundle / "CODEX-HANDOVER.md"
     text = handover.read_text(encoding="utf-8")
     for prefix in ("docs/", "evidence/", "experiments/"):
