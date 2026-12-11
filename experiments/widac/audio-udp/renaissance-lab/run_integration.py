@@ -63,7 +63,10 @@ def main():
     helper = (UAC / "widac_mic_service.h").read_text()
     if "widac_mic_service_can_produce" not in helper:
         raise SystemExit("Requires the production centered-demand helper from firmware donor 16f4345 or successor.")
-    observer_candidates = "WIDAC_RATE_OBSERVER_TRACKING" in (CORE / "widac_adaptive_clock.h").read_text()
+    clock_header = (CORE / "widac_adaptive_clock.h").read_text()
+    observer_candidates = "WIDAC_RATE_OBSERVER_TRACKING" in clock_header
+    phase_observer = "widac_rate_observer_update_phase" in clock_header
+    reserve_guard = "bool reserve_guard;" in (CORE / "widac_adaptive_playout.h").read_text()
     cc = os.environ.get("CC") or shutil.which("gcc") or shutil.which("cc")
     if not cc:
         raise SystemExit("A C11 GCC/Clang compiler is required.")
@@ -71,6 +74,10 @@ def main():
              "-I", str(MAIN), "-I", str(UAC)]
     if observer_candidates:
         flags += ["-DWIDAC_INTEGRATION_OBSERVER_CANDIDATES=1"]
+    if phase_observer:
+        flags += ["-DWIDAC_INTEGRATION_PHASE_OBSERVER=1"]
+    if reserve_guard:
+        flags += ["-DWIDAC_INTEGRATION_RESERVE_GUARD=1"]
     flags += ["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if args.sanitize else ["-O3"]
     trace_root = args.output.with_suffix("").with_name(args.output.stem + "-traces")
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -99,6 +106,7 @@ def main():
             "adverse_cases": "all outcomes retained, including capacity demand bias and out-of-range clocks",
         },
         "observer_candidates_available": observer_candidates,
+        "phase_observer_available": phase_observer, "reserve_guard_available": reserve_guard,
     }
     try:
         receipt["git_head"] = command(["git", "-C", str(HERE), "rev-parse", "HEAD"]).strip()
@@ -111,6 +119,8 @@ def main():
         command([cc, *flags, *CFILES, HERE / "integration_lab.c", "-lm", "-o", binary])
         receipt["binary_sha256"] = sha(binary)
         receipt["policy_boundaries"] = json.loads(command([binary, "--policy-test"]))
+        receipt["profile_names"] = json.loads(command([binary, "--profiles"]))
+        profile_ids = {name: i for i, name in enumerate(receipt["profile_names"])}
 
         def replay(seconds, mode=-1, scenario=-1, target=0, counterfactual=False, group="pinned"):
             directory = trace_root / group
@@ -141,14 +151,20 @@ def main():
             for mode in (1, 2, 3, 4, 5, 8):
                 for scenario in (1, 2, 4):
                     receipt["long_cases"] += replay(args.long_seconds, mode, scenario, group="long")
-            if observer_candidates:
-                for mode in (12, 13):
-                    receipt["long_cases"] += replay(args.long_seconds, mode, 4, group="long-observers")
+            for name in ("integrated-stableq16-gentle-centered", "integrated-tracking-gentle-centered",
+                         "integrated-tracking-phase-centered", "integrated-tracking-phase-gentle-centered"):
+                if name in profile_ids:
+                    receipt["long_cases"] += replay(args.long_seconds, profile_ids[name], 4, group="long-observers")
+            if "integrated-guarded-centered" in profile_ids:
+                for scenario in (1, 2, 4):
+                    receipt["long_cases"] += replay(
+                        args.long_seconds, profile_ids["integrated-guarded-centered"], scenario, group="long-guarded")
     actual = receipt["cases"] + receipt["long_cases"]
     all_rows = actual + receipt["fixed48_counterfactual"] + receipt["target_sweep"]
     centered_names = ("integrated-centered", "integrated-low-centered",
                       "integrated-resilient-centered", "integrated-linear-centered",
-                      "integrated-fir8-centered")
+                      "integrated-fir8-centered", "integrated-guarded-centered",
+                      "integrated-guarded-resilient-centered")
     nominal = [r for r in actual if r["profile"] in centered_names and r["scenario"] == "nominal"]
     constant = [r for r in actual if r["profile"] in centered_names and
                 r["scenario"] in ("independent_plus200_minus200", "independent_minus200_plus200")]
@@ -188,7 +204,8 @@ def main():
         "First 10 ms startup silence retains default 539-frame FIFO prefill. No strict R27/R28 startup acceptance is established.",
         "Higher-order resampling and PLC do not turn ring-supported or generated frames into proven original-source delivery.",
         "Time-varying drift and severe loss can fail quality while all accounting gates pass; inspect every retained case.",
-        "Observer variants combine changed smoothing with the gentle phase servo, as labeled. Target sweeps and combined variants are laboratory candidates, not implied firmware defaults.",
+        "Observer variants name their combined factors; phase projection and gentle servo are separately selectable. They remain laboratory candidates.",
+        "Guarded profiles change only the explicit queue reserve hold rule, leaving the ASRC target fixed. Default transport remains unguarded until comparison justifies selection.",
     ]
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print("INTEGRATION_POLICY " + json.dumps(receipt["policy_boundaries"], sort_keys=True))

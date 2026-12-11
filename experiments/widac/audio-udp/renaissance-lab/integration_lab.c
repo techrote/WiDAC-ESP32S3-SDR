@@ -28,33 +28,54 @@
 #define HIST 512u
 #define SCENARIOS 12u
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
-#define PROFILES 14u
+#define OBSERVER_PROFILES 2u
 #else
-#define PROFILES 12u
+#define OBSERVER_PROFILES 0u
 #endif
+#ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
+#define PHASE_PROFILES 2u
+#else
+#define PHASE_PROFILES 0u
+#endif
+#ifdef WIDAC_INTEGRATION_RESERVE_GUARD
+#define GUARDED_PROFILES 4u
+#else
+#define GUARDED_PROFILES 0u
+#endif
+#define PROFILES (12u+OBSERVER_PROFILES+PHASE_PROFILES+GUARDED_PROFILES)
 
 typedef struct {
     const char *name;
     unsigned asrc,jitter,reserve,target,kernel;
     bool observer,demand,centered,packet_recovery;
-    unsigned observer_profile;bool gentle,epoch_fence;
+    unsigned observer_profile;bool gentle,epoch_fence,phase_observer,reserve_guard;
 } profile;
 static const profile profiles[PROFILES]={
-    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false,false},
-    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false,false},
-    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false,true},
-    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false,true},
-    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false,true},
-    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false,true},
-    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false,true},
-    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true},
-    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false,true},
-    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false,true},
-    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false,true},
-    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false,true}
+    {"original-periodic",0,0,0,960,0,false,false,false,false,0,false,false,false,false},
+    {"clock-v2-periodic",1,1,0,1200,0,false,false,false,false,0,false,false,false,false},
+    {"usb-demand-capacity",1,1,0,1200,0,false,true,false,false,0,false,true,false,false},
+    {"usb-demand-centered",1,1,0,1200,0,false,true,true,false,0,false,true,false,false},
+    {"integrated-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,false},
+    {"integrated-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,false},
+    {"integrated-low-centered",2,2,5,1200,1,true,true,true,false,0,false,true,false,false},
+    {"integrated-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,false},
+    {"integrated-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,false},
+    {"integrated-linear-centered",2,2,10,1200,0,true,true,true,false,0,false,true,false,false},
+    {"integrated-fir8-centered",2,2,10,1200,2,true,true,true,false,0,false,true,false,false},
+    {"integrated-packet-recovery-centered",2,2,10,1200,1,true,true,true,true,0,false,true,false,false}
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
-    ,{"integrated-stableq16-gentle-centered",2,2,10,1200,1,true,true,true,false,1,true,true}
-    ,{"integrated-tracking-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true}
+    ,{"integrated-stableq16-gentle-centered",2,2,10,1200,1,true,true,true,false,1,true,true,false,false}
+    ,{"integrated-tracking-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,false,false}
+#endif
+#ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
+    ,{"integrated-tracking-phase-centered",2,2,10,1200,1,true,true,true,false,2,false,true,true,false}
+    ,{"integrated-tracking-phase-gentle-centered",2,2,10,1200,1,true,true,true,false,2,true,true,true,false}
+#endif
+#ifdef WIDAC_INTEGRATION_RESERVE_GUARD
+    ,{"integrated-guarded-centered",2,2,10,1200,1,true,true,true,false,0,false,true,false,true}
+    ,{"integrated-guarded-resilient-centered",2,2,20,1440,1,true,true,true,false,0,false,true,false,true}
+    ,{"integrated-guarded-periodic",2,2,10,1200,1,true,false,false,false,0,false,true,false,true}
+    ,{"integrated-guarded-capacity",2,2,10,1200,1,true,true,false,false,0,false,true,false,true}
 #endif
 };
 static const char *scenario_names[SCENARIOS]={
@@ -109,7 +130,7 @@ typedef struct {
     widac_packet_recovery_t plc;
     widac_mic_service_t mic;
     metrics m;
-    uint64_t times[7],end,output_frontier,source_wave_frame,source_stamp,source_first_frame;
+    uint64_t times[7],end,output_frontier,output_event_us,source_wave_frame,source_stamp,source_first_frame;
     uint64_t ring_stamp[WIDAC_FRAME_RING_CAPACITY],queue_stamp[16],queue_arrival[16];
     packet heap[HEAP_CAP];unsigned heap_size;
     int16_t source_fifo[SOURCE_FIFO_FRAMES][2],fifo[USB_FIFO_FRAMES][2],pending[BLOCK][2];
@@ -193,7 +214,7 @@ static void reset_asrc(simulation *s){
 #ifdef WIDAC_INTEGRATION_OBSERVER_CANDIDATES
     widac_adaptive_asrc_set_phase_servo(&s->rx_v3,s->p->gentle);
 #endif
-    ++s->observer_generation;s->output_frontier=0;s->previous_correction=0;
+    ++s->observer_generation;s->output_frontier=0;s->output_event_us=0;s->previous_correction=0;
 }
 static void ring_clear(simulation *s){
     s->m.ring_discard+=widac_frame_ring_used(&s->rx);
@@ -310,9 +331,16 @@ static void receive_packet(simulation *s,uint64_t t){
         if(s->p->epoch_fence)
             widac_mic_service_transition(&s->mic,s->active,s->generation,true);
     }
-    if(s->p->observer)
-        widac_rate_observer_update(&s->observer,p.frame+PACKET,p.stamp,clock_us(s,2,t),
-            s->output_frontier,s->observer_generation,s->active);
+    if(s->p->observer){
+#ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
+        if(s->p->phase_observer)
+            widac_rate_observer_update_phase(&s->observer,p.frame+PACKET,p.stamp,clock_us(s,2,t),
+                s->output_frontier,s->output_event_us,s->observer_generation,s->active);
+        else
+#endif
+            widac_rate_observer_update(&s->observer,p.frame+PACKET,p.stamp,clock_us(s,2,t),
+                s->output_frontier,s->observer_generation,s->active);
+    }
 }
 static void playout(simulation *s,uint64_t t){
     s->times[3]+=period(5*NS_MS,ppm(s,2,t));
@@ -384,6 +412,7 @@ static void mic_produce(simulation *s,uint64_t t,bool notified){
         if(d>s->m.callback_interval_max)s->m.callback_interval_max=d;
     }
     s->last_callback=t;++s->m.mic_callbacks;s->m.mic_frames+=BLOCK;s->output_frontier+=BLOCK;
+    s->output_event_us=clock_us(s,2,t);
     bool published=widac_mic_service_publish(&s->mic,ticket,sizeof(output),sizeof(output),s->p->demand);
     if(published){
         for(unsigned k=0;k<BLOCK;++k){
@@ -523,6 +552,9 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
     widac_adaptive_asrc_set_phase_servo(&s.rx_v3,p.gentle);
 #endif
     widac_adaptive_playout_config_t cfg=widac_adaptive_playout_defaults(true,p.reserve);
+#ifdef WIDAC_INTEGRATION_RESERVE_GUARD
+    cfg.reserve_guard=p.reserve_guard;
+#endif
     assert(widac_adaptive_playout_init(&s.playout,&cfg));
     if(trace_directory){
         char path[1024];
@@ -619,8 +651,13 @@ static void run(unsigned seconds,unsigned mode,unsigned scenario){
     for(unsigned k=0;k<65;++k)printf("%s%"PRIu64,k?",":"",m->ring_hist[k]);
     printf("],\"usb_fifo_histogram_32frames\":[");
     for(unsigned k=0;k<35;++k)printf("%s%"PRIu64,k?",":"",m->fifo_hist[k]);
-    printf("],\"source_epoch_fence\":%s,\"ownership_conservation\":\"PASS\",\"physical\":\"NOT RUN\"}\n",
-        p.epoch_fence?"true":"false");
+    printf("],\"source_epoch_fence\":%s,\"reserve_guard\":%s,\"phase_observer\":%s",
+        p.epoch_fence?"true":"false",p.reserve_guard?"true":"false",p.phase_observer?"true":"false");
+#ifdef WIDAC_INTEGRATION_PHASE_OBSERVER
+    printf(",\"phase_projected_observations\":%u,\"phase_invalid_intervals\":%u,\"phase_monotonic_clamps\":%u",
+        s.observer.phase_projected_observations,s.observer.phase_invalid_intervals,s.observer.phase_monotonic_clamps);
+#endif
+    printf(",\"ownership_conservation\":\"PASS\",\"physical\":\"NOT RUN\"}\n");
 }
 static void policy_tests(void){
     simulation x={0};
@@ -638,6 +675,11 @@ static void policy_tests(void){
     assert(!widac_mic_service_can_produce(4312,2396,1920,192,false));
 }
 int main(int argc,char **argv){
+    if(argc>1&&strcmp(argv[1],"--profiles")==0){
+        putchar('[');
+        for(unsigned k=0;k<PROFILES;++k)printf("%s\"%s\"",k?",":"",profiles[k].name);
+        puts("]");return 0;
+    }
     if(argc>1&&strcmp(argv[1],"--policy-test")==0){
         policy_tests();
         printf("{\"status\":\"PASS\",\"pinned_fifo_bytes\":4312,\"preserved_prefill_frames\":539,"
