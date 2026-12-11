@@ -26,7 +26,8 @@ def main():
     flags = ['-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
              '-Wno-unused-parameter', '-Wno-unused-variable', '-Wno-sign-compare']
     if args.sanitize:
-        flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
+        flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer',
+                  '-fno-sanitize-recover=all']
     cases = []
     run_env = os.environ.copy()
     if args.disable_leak_check:
