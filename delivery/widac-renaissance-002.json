@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "repository": "techrote/WiDAC-ESP32S3-SDR",
+  "source_commit": "a5a88a0646856794abb8f7a605ec3d865a0269e5",
+  "run_id": 48702644699,
+  "expected_target_count": 37,
+  "disposition": "EXPERIMENTAL_DRAFT_HOLD",
+  "physical_execution": false
+}

@@ -1,0 +1,54 @@
+name: WiDAC verified owner delivery
+on:
+  push:
+    branches: ['delivery/adaptive-wireless-audio-002']
+    paths: ['.github/workflows/widac-renaissance-delivery.yml', '.github/scripts/package_widac_renaissance.py', 'delivery/widac-renaissance-002.json', 'ENGINEERING-REPORT.md', 'CODEX-HANDOVER.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    name: Verify compiled specimens and assemble owner package
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: delivery-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read exact request
+        id: request
+        shell: python
+        run: |
+          import json, os, pathlib, re
+          r=json.loads(pathlib.Path("delivery-source/delivery/widac-renaissance-002.json").read_text())
+          assert r["repository"] == os.environ["GITHUB_REPOSITORY"]
+          assert re.fullmatch(r"[a-f0-9]{40}",r["source_commit"])
+          assert isinstance(r["run_id"],int) and r["run_id"]>0
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f: f.write("source="+r["source_commit"]+"\n")
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.request.outputs.source }}
+          path: compiled-source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify and package complete evidence
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          python delivery-source/.github/scripts/package_widac_renaissance.py
+          --request delivery-source/delivery/widac-renaissance-002.json
+          --source compiled-source --delivery delivery-source
+          --output "${{ runner.temp }}/widac-owner-delivery"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WiDAC-Renaissance-002-Owner-Evaluation
+          path: |
+            ${{ runner.temp }}/widac-owner-delivery/WiDAC-Renaissance-002-Evaluation.zip
+            ${{ runner.temp }}/widac-owner-delivery/DELIVERY-RECEIPT.json
+          if-no-files-found: error
+          compression-level: 0
